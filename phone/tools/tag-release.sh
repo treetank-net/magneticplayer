@@ -14,5 +14,4 @@ fi
 TAG="v1.$(date +%y%m%d.%H%M)"
 git tag -a "$TAG" -m "MagneticPlayer ${TAG#v}${1:+: $1}"
 git push -q origin "$TAG"
-git push -q ovh "$TAG" 2>/dev/null || true
 echo "$TAG pushed; CI: https://gitlab.com/treetank/magneticplayer/-/pipelines"
