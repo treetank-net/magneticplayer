@@ -116,6 +116,14 @@ yet: renaming to `Title (year)/…`, TMDB posters, Windows self-update. Stage 8 
       when it does HEVC B-frames (RTX 20xx and newer); on jmpc a GTX 970 (no B-frames, 8-bit only) stays on the CPU
       by default. Encoding goes on while somebody watches; see architecture.md for how it yields to the stream.
       AV1 (SVT-AV1) where the household's players handle it.
+    - Archiving in "low-power mode" (idea, the owner's wish, 2026-11-29): for copies kept for years size matters
+      more than time, so SVT-AV1 at a slow preset (p6 or slower) on a capped CPU: 1–2 threads at `nice 19`
+      (`taskset` / systemd `CPUQuota=`), at night, when the fan must stay quiet (full CPU at night wakes people up;
+      at night only the graphics card may work hard). Measured on jmpc (i7-6700, one minute of Tears of Steel
+      1080p, 8 threads): p6 ~40 s and ~10.2 MB at VMAF 95, against p10 ~20.5 MB and NVENC HEVC on the GTX 970
+      ~16.8 MB. With the cap a 2-hour film takes many hours (estimate; time, CPU temperature and fan noise with the
+      cap are still to be measured). Archive copies are for keeping, not casting: the Chromecast with Google TV 4K
+      doesn't play AV1 (devices.md), so watching one goes through "Prepare".
     - Old formats (agent 1.8.2): DivX 3, WMV, RealVideo and the like are re-encoded even when it saves nothing, so a
       collection does not rot as players drop old decoders; "Old formats" in Disks finds them across the library.
     - Compatibility: the agent knows the household's players (Chromecast profiles, the DLNA TV, phones). If one of

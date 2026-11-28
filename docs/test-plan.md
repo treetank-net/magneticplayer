@@ -1035,6 +1035,10 @@ agent's refit queue and job errors, the Kotlin compile check, the string checks,
 
 ## Re-encode, advanced (stage 6: F3 + B6, agent 1.18.1)
 
+Wish (2026-11-29, not built): an archive profile in "low-power mode": SVT-AV1 p6 or slower on 1–2 CPU threads at
+`nice 19`, allowed at night (plan-library.md, storage profiles).
+- [ ] measure on jmpc with the cap: time per minute of 1080p, CPU temperature, whether the fan stays quiet
+
 A1/E2:
 - [x] an "ADVANCED" label and a "Re-encode" row at the end of Renovation (only with agent 1.18.1+) (2026-11-22, Pixel, v1.261122.1956)
 - [ ] the counter "N sets" greyed out; the row opens B6; an E2 scope carries into B6

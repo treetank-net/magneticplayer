@@ -33,7 +33,7 @@ the receiver's code, and we use the stock "Default Media Receiver". That's why t
 
 | `product_name` | device | video | audio decoded on-device | source |
 |---|---|---|---|---|
-| `sabrina` | Chromecast with Google TV 4K (2020) | H.264 and HEVC 10-bit up to 2160p, VP9 P2 | AAC, MP3, Opus, Vorbis, FLAC, **AC3, E-AC3** | Google documentation; **tested by us: MKV H.264 + AC3 5.1 played** |
+| `sabrina` | Chromecast with Google TV 4K (2020) | H.264 and HEVC 10-bit up to 2160p, VP9 P2 | AAC, MP3, Opus, Vorbis, FLAC, **AC3, E-AC3** | Google documentation; **tested by us: MKV H.264 + AC3 5.1 played; AV1 (MP4 and WebM, Default Media Receiver) rejected with an error, H.264 from the same server played (2026-11-29)** |
 | `boreal` | Chromecast with Google TV HD (2022) | H.264, HEVC 10-bit, VP9, **AV1**, all up to 1080p | as above | Google Store specs |
 | `kirkwood` | Google TV Streamer (2024) | H.264, HEVC, VP9, AV1 up to 2160p | as above (+ Dolby Atmos without passthrough) | Google documentation |
 | (model "Chromecast Ultra") | Chromecast Ultra | H.264 up to 1080p, HEVC and VP9 10-bit up to 2160p | AAC, MP3, Opus, Vorbis, FLAC; AC3/E-AC3 passthrough to the TV only | Google documentation |
