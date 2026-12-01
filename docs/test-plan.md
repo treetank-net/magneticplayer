@@ -1458,3 +1458,10 @@ are fixed as they come and reported, not only noted.
   The number isn't folders at all: for "Subtitles" it counts subtitle files fitted before (left out), for "Get
   subtitles" the videos that already have them ("Checked 664 folders" on jmpc). Fixed in the next app: "N subtitle
   files fitted before, left out" / "N videos already have them", and no subtitle-file size in the summary.
+
+## Where to watch (`plan-streaming.md`, not started)
+
+- [ ] Wish (2026-12-01): a title page, a magnet and the wishlist show which streaming services have the title in the
+  household's country (checked by the agent on the services' public pages, no keys, no subscription list) and open
+  the service's app on it on the phone, or its page in the computer's browser. No playback of the services in our
+  player.

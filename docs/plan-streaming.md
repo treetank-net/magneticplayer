@@ -1,0 +1,169 @@
+# Plan: where to watch (streaming services)
+
+The owner's idea (2026-12-01): a title the household wants to watch may be on a streaming service (Netflix, Disney+,
+Crunchyroll, HBO Max, Prime Video…). MagneticPlayer should say where it can be watched in the household's country and
+open the service's own app on that title, on the device that will play it. It adds one row and one button to screens
+that already exist. It is not a new screen and not a new player.
+
+## Decisions (owner, 2026-12-01)
+
+- **Only availability and a hand-off.** Playback of the services in our player (with the user's credentials) is out
+  of scope for good:
+  - the services stream with Widevine DRM, so playing them in our player means circumventing DRM (EU InfoSoc art. 6,
+    US DMCA §1201) or impersonating their client (breaks every service's terms);
+  - the agent would keep passwords to other people's accounts;
+  - accounts get banned for unofficial clients;
+  - this is the territory of the unofficial Kodi add-ons.
+- **No "my subscriptions".** A subscription may have lapsed and no service has an API to check it, so the app doesn't
+  ask which services the user pays for and doesn't say "in your plan". It says where the title is, and the service's
+  app tells the user whether they can play it.
+- **Services per streaming device.** The device that plays the title is the phone (below); whether its service app
+  is installed decides only the button's label, never what is shown.
+- **Hand-off to the phone only** (2026-12-01). The link opens the title's page in the service's app on the phone;
+  from there the user streams or casts with the service's own app. No starting apps on TVs (adb over the network was
+  the only general way). Our mpv on the computer can't play DRM streams.
+- **No JustWatch.** It has no public API; the owner agrees to stay away from it.
+- **Keys live in one menu.** Optional keys (OpenSubtitles, Streaming Availability API, TMDB, any later one) are
+  gathered in one Settings menu "Services and keys", not scattered over the screens that use them.
+- **No API keys required.** Most users, the owner included, won't have a TMDB key, so availability must work without one.
+  The agent checks the services themselves (below). Optional keys (below) are an extra source, never a requirement.
+
+## How the agent finds out (no keys)
+
+Two steps, both keyed by the IMDb id the catalog already has. No file names or device details are sent anywhere.
+
+1. **Candidates from Wikidata.** The services' own ids of a title come from Wikidata, fetched in the same style as
+   the other catalog queries (`mp_catalog`, `ident_online`). The properties were checked on 2026-12-01; formatter URLs
+   are in Wikidata (P1630):
+
+   | service | property | page |
+   |---|---|---|
+   | Netflix | P1874 | `https://www.netflix.com/title/$1` |
+   | Disney+ | P7595 (movie), P7596 (series) | `https://www.disneyplus.com/movies/wd/$1`, `…/series/wp/$1` |
+   | Crunchyroll | P11330 (series; P4110 is deprecated) | `https://www.crunchyroll.com/series/$1` |
+   | HBO Max (Max in 2023–2025) | P8298 | `https://play.hbomax.com/$1` (redirects to `hbomax.com` now) |
+   | Prime Video | P14440 (P8055 is the old amazon.com one) | `https://www.primevideo.com/detail/$1` |
+   | Apple TV | P9586 (movie), P9751 (show) | `https://tv.apple.com/movie/$1`, `…/show/$1` |
+   | Paramount+ | P13147 | |
+   | Hulu | P6466, P6467 | US only, not checked |
+
+   An id alone means only that the service has, or once had, the title somewhere. In a sample of 12 films with a
+   Netflix id, 10 pages answered 404 from Poland. Ids are candidates, never shown as availability without a check.
+2. **A check on the service's public page.** One verifier per service reads the title's public page (no login) and
+   answers `here`, `not_here` or `unknown`. Two places run them:
+   - **the agent**, for services whose page answers a plain HTTP request (Netflix). It runs at home, so it sees what
+     the household's country sees; no country setting and no geo database are needed;
+   - **the phone** (owner, 2026-12-01), for services that need a real browser: a hidden WebView loads the page and
+     reads the result. Bot checks (Cloudflare) usually pass on their own in a real browser. When a service shows a
+     challenge the user has to answer, the app says "Crunchyroll wants to check you're human · Open" and shows the
+     page; the user answers it, the WebView keeps the service's cookie and later checks go through. Nothing solves a
+     challenge automatically. The phone sends its results to the agent (`POST /api/catalog/watch`), so other devices
+     and the web page get them from the cache. The phone checks only while the user looks at a title (title page,
+     magnet), not in the background.
+
+   What a first probe from Poland showed (2026-12-01, a handful of requests by hand; "browser" = desktop Chrome,
+   standing in for the phone's WebView):
+
+   | service | what the page says | verdict |
+   |---|---|---|
+   | Netflix | 404 = not in this country; 200 with `"isAvailable":true/false` in the page's data (also `isPlayableOnAdsPlan`, `availabilityStartTime`) | **works**, three clear states |
+   | HBO Max | plain HTTP: a title page answers with the title; one stale id redirected to the home page | likely works on the agent: redirect to home = `not_here`; to confirm |
+   | Disney+ | plain HTTP: every id redirects to `/browse/entity-<uuid>` with 200. Browser: an available title shows its page (title, seasons, description; a Disney+ original series was used), a stale id a 404 page "The page you were looking for cannot be found" | **works on the phone** |
+   | Prime Video | plain HTTP: 200 for one title, 503 "Website Temporarily Unavailable" (bot protection) for the next | phone; browser not probed yet |
+   | Crunchyroll | plain HTTP: 403 Cloudflare challenge. Browser: the challenge passed by itself (200), but after 8 s both a surely available series and a stale id showed only the site's shell | phone; reading the result needs a closer look (wait for the series data, or its JSON request) |
+   | Apple TV, Paramount+ | not probed yet | |
+
+   Rules for the verifiers:
+   - at most one request per service per second, on demand (title page) or, on the agent only, in a slow background
+     pass (wishlist);
+   - results cached on disk per title for a day (`unknown` for an hour);
+   - a browser User-Agent and nothing else: no login, no cookies kept, no bypassing a challenge (a Cloudflare page
+     or a 503 means `unknown`, never a retry loop);
+   - a verifier that keeps answering `unknown` for a week switches itself off and says so in the agent's status.
+
+   This reads public pages, so it is scraping. It is low volume and for personal use, but against the letter of most
+   services' terms. The worst realistic outcome is the home IP being challenged by that service's website (the apps
+   use other endpoints). Each verifier can be turned off in the config (`watch_check: {"netflix": false}`).
+
+**Titles without a Wikidata id** (most Polish services: Player, Canal+ Online, SkyShowtime, Polsat Box Go, CDA
+Premium, and titles a service added recently): the phone's WebView searches the service's public search page by the
+title and year (owner, 2026-12-01) and opens the best match to confirm it. Only services with a search that works
+without a login; Netflix's needs one, so Netflix stays on Wikidata ids. A match found this way is cached like an id
+from Wikidata. Which services have a usable public search is probed service by service (stage 4 below).
+
+## Wide coverage (owner, 2026-12-01)
+
+Every service with a public title page is welcome, not only the big subscriptions:
+- **subscriptions:** Netflix, HBO Max, Disney+, Prime Video, Apple TV, SkyShowtime, MUBI, Crunchyroll, Curiosity
+  Stream (the services a commercial where-to-watch API lists for Poland), plus Player, Canal+ Online, Polsat Box Go,
+  CDA Premium;
+- **rent or buy:** YouTube (Movies), Google TV (the former Play Movies), CHILI, Rakuten TV, Apple TV, Prime Video
+  Store. The offer row shows them apart from subscriptions ("Rent from 14.99 zł") when the page gives a price.
+
+Each service is one verifier (agent or phone) and, without a Wikidata id, one search (phone). A service is added only
+after a probe like the one above, and the table in this file says how it was checked.
+
+**Optional key-based sources**, for those who want completeness without the scrapers (never required):
+- Streaming Availability API (movieofthenight, via RapidAPI): about 60 countries including Poland, a free plan of
+  100 requests a day without a card. With the agent's day-long cache that covers a household's lookups;
+- TMDB watch providers (JustWatch data, attribution required).
+
+A key, when set, answers first; the verifiers fill what it doesn't know.
+
+## Agent
+
+- `mp_watch.py` (new): candidates (Wikidata, batched SPARQL) and verifiers (one small function per service, with a
+  fixture-based unit test on saved pages in `server/tests/`; fixtures use public-domain or service-original titles).
+- `GET /api/catalog/watch?imdb=tt…` (`features.watch_where`) → `{checked_at, offers: [{service, state: "here"|
+  "not_here"|"unknown", link, ads?, since?}]}`, sorted `here` first. `not_here` offers are returned so the app can
+  hide them; the web page and the API show the full picture. The first answer for a title waits for the agent's checks
+  (a few seconds), later ones come from the cache. Offers the agent can't check itself come with `state: "phone"` and
+  the page URL, so the app knows what to check in its WebView.
+- `POST /api/catalog/watch` `{imdb, service, state, link, id?}`: a phone's result (also a service id found by
+  search), cached like the agent's own; `state` only `here`/`not_here`, the latest answer wins.
+- `GET /api/catalog/watch?imdb=tt1,tt2,…` (up to 50) for lists (wishlist, Discover rows): cache only plus a
+  background fill, never waits; `pending: [...]` for ids not known yet.
+- `ident_online: false` turns it off. `docs/network-and-security.md`: the agent opens the services' public title
+  pages for titles the user looks at (no account, no cookies).
+
+## App
+
+**Where it shows (existing screens, one row each):**
+
+1. **Title page** (`CatalogScreens.kt`, on the disks or not): a row "Watch on" with the services that have the title
+   here (logo, "with ads" when the page says so). A small "Checking…" while the agent checks. Nothing when no service
+   has it. `unknown` shows as a faded logo "couldn't check".
+2. **Magnet screen** (`MagnetActivity.kt`): once recognition gives an IMDb id and a service has the title here, one
+   line above "Download": "Also on Netflix · Open". Download stays the main button and nothing is asked.
+3. **Wishlist and Discover rows** ("not on your disks"): a small logo on the card, from the batched cache-only
+   endpoint.
+4. **Web page** (`server/web/index.html`): the same row on the title view. Low priority.
+
+**Hand-off.** Tapping a logo opens the title on the phone:
+- **This phone:** `ACTION_VIEW` on the service's link. An installed app that owns the domain (Android App Links)
+  opens on the title, otherwise the browser does. Whether the app is installed is checked with `PackageManager`
+  (`<queries>` for the services' package names, checked on the phone at implementation), only to label the
+  button "Open in Netflix" vs "Open in the browser". It never filters what is shown.
+- **On computer** (owner, 2026-12-01): the agent opens the service's page in the computer's default browser in the
+  graphical session, as "On computer" does for mpv (Chrome on Linux plays Netflix and Disney+ with Widevine, at a
+  lower resolution). The user logs in and presses play there.
+
+**Not doing:** "in your plan" or any subscription list, playback in our player, "continue watching" across services
+(Google TV does that from data the services give only to Google), per-episode availability.
+
+## Order of work
+
+1. Agent: `mp_watch.py` with Wikidata candidates and the Netflix verifier (the only one proven), endpoint, tests.
+2. App: the title page row with hand-off on this phone.
+3. Phone verifiers in a hidden WebView, with the "check you're human" step: Disney+ (proven in a browser), then
+   Crunchyroll and Prime Video after a probe on the phone; HBO Max on the agent if its redirect holds; Apple TV and
+   Paramount+ after a probe.
+4. Search on the phone for titles without an id, service by service, starting with the Polish ones.
+5. Magnet screen line; wishlist and Discover logos.
+6. Web page; "Open on computer".
+
+Each step is a release of its own.
+
+## Open questions for the owner
+
+None at the moment.

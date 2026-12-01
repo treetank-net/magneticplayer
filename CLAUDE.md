@@ -14,6 +14,8 @@ the phone as a remote. The human-facing description is in `README.md` and `docs/
   acceptance item, the order of work and the questions still open for the owner.
 - `docs/plan-after-download.md`: steps for every new video, any torrent client (move, subtitles, Chromecast, shrink,
   end seeding); stage 1 (server, `mp_afterdl.py`) shipped, stage 2 (app screens) next.
+- `docs/plan-streaming.md`: where to watch (the agent checks the services' public pages, no keys, no subscription
+  list; hand-off to the service's app; playback with credentials is out of scope), designed, not started.
 - `docs/test-plan.md`: what the next release must be checked for on hardware, and the user's wishes noted while
   testing. Add every change and every wish there as it comes; tick items only after seeing them work.
 
