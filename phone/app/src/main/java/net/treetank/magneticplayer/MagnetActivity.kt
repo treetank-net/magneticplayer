@@ -210,6 +210,11 @@ private fun MagnetDialog(magnet: String?, archive: ArchivePick? = null, archiveS
                         Text(stringResource(R.string.media_magnet_unsure), style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.error)
                     }
+                    // "Also on Netflix · Open" when a streaming service has the recognised title here (agent 1.26+)
+                    g.raw.optStr("imdb")?.takeIf { it.startsWith("tt") }?.let { imdb ->
+                        Spacer(Modifier.height(8.dp))
+                        WhereMagnetLine(api, imdb) { autoClose = false }
+                    }
                 }
                 if (picking && g != null && tid != null) {
                     TargetPicker(g.targets, dest, { picking = false }) { t ->

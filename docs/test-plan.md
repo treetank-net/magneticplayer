@@ -1472,4 +1472,22 @@ Agent 1.26.0 (`mp_where.py`; not deployed: jmpc busy with codec tests):
       `phone`; the batched form answers from the cache with `pending`; `/where/open` refuses a non-service address
       (2026-12-01, laptop, API only)
 - [ ] the same on jmpc after deploy; `features.where_to_watch`, `where_open` true there
-- [ ] "Open on computer" really opens the page in the browser on jmpc's screen (and wakes it)
+- [x] "Open on computer" on the laptop (throwaway agent, Xfce): `xdg-open` → `exo-open` opened the Netflix page in
+      Firefox on the screen (2026-12-01, laptop, API call, window seen with `wmctrl`)
+- [ ] the same on jmpc's screen (Cinnamon), and that it wakes the screen
+
+App (next release, `Where.kt`; compiled only):
+- [ ] title page, not on the disks: "Watch on" row under the buttons; Netflix from the agent ("also with ads"),
+      Disney+ "checking…" then here / gone, others faded "not checked"; no row when nothing has the title
+- [ ] title page on the disks: the same row above the Folder / What next buttons
+- [ ] tapping a service: the sheet with "Open in the <service> app" (or "in the browser" without the app) and
+      "Open on <server>" (only with `where_open`); without a screen the app opens at once
+- [ ] the app opens on the title (App Link / `setPackage`), the browser when the app is missing
+- [ ] a bot check: the yellow "<service> wants to check you're human · Check" line, the full-screen page, Done →
+      checked again
+- [ ] magnet: "Also on <service> · Open" under the recognised title; tapping it stops the auto-close
+- [ ] wishlist: service badges on the rows (filled in within ~20 s for new titles)
+- [ ] Settings → Search → "Services and keys": OpenSubtitles row, the switch and per-service switches (saved on the
+      server: `/api/config/where`)
+- [ ] Wish (2026-12-01): "Want to watch" also on the page of a title on the disks (button next to Folder / What next);
+      the owner hasn't tried the wishlist itself yet (Library → the chips under the carousel → "Want to watch (N)")

@@ -63,6 +63,18 @@ def opensubtitles_set(req, a, **_):
     return req.send_json({"ok": True})
 
 
+# where to watch (agent 1.26+): the switch and each service's check
+def where(req, a, **_):
+    return req.send_json(a.where.settings())
+
+
+def where_set(req, a, **_):
+    try:
+        return req.send_json(a.where.set_settings(req.body(), save_config))
+    except ValueError:
+        raise ApiError(T("unknown service", "nieznany serwis"), 400)
+
+
 # after download (agent 1.23+, mp_afterdl): the steps for every new video
 def afterdl(req, a, **_):
     return req.send_json(mp_afterdl.public_settings(a.cfg))

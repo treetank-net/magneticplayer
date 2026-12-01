@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Where to watch (Where.kt, docs/plan-streaming.md) -->
+<resources>
+    <string name="wh_watch_on">Watch on</string>
+    <string name="wh_with_ads">also with ads</string>
+    <string name="wh_checking">checking…</string>
+    <string name="wh_unchecked">not checked</string>
+    <string name="wh_source">Checked on the services\' own pages, from home</string>
+    <string name="wh_challenge">%1$s wants to check you\'re human</string>
+    <string name="wh_challenge_open">Check</string>
+    <string name="wh_challenge_hint">Answer the check, then tap Done</string>
+    <string name="wh_challenge_done">Done</string>
+    <string name="wh_sheet_here">It is available in your country. Whether you can play it depends on your account.</string>
+    <string name="wh_sheet_maybe">The service has this title somewhere, but it couldn\'t be checked for your country.</string>
+    <string name="wh_open_app">Open in the %1$s app</string>
+    <string name="wh_open_browser">Open in the browser</string>
+    <string name="wh_open_phone_hint">on this phone; cast from there to a TV</string>
+    <string name="wh_open_pc">Open on %1$s</string>
+    <string name="wh_open_pc_hint">in the browser on its screen; log in and press play there</string>
+    <string name="wh_opened_pc">Opened on %1$s</string>
+    <string name="wh_magnet_also">Also on %1$s</string>
+    <string name="wh_magnet_open">Open</string>
+    <string name="wh_services_title">Services and keys</string>
+    <string name="wh_services_summary">OpenSubtitles, where to watch</string>
+    <string name="wh_settings_subs">Subtitles (OpenSubtitles)</string>
+    <string name="wh_settings_heading">Where to watch</string>
+    <string name="wh_settings_check">Check streaming services</string>
+    <string name="wh_settings_check_hint">On the services\' public pages, from home, without logging in. The services see only your home address and the title.</string>
+    <string name="wh_settings_by_server">checked by the server</string>
+    <string name="wh_settings_by_phone">checked by the phone while you look at a title</string>
+    <string name="wh_settings_offline">Online lookups are off on this server (ident_online), so nothing is checked.</string>
+</resources>

@@ -22,6 +22,19 @@
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" tools:ignore="ScopedStorage" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
 
+    <!-- where to watch (Where.kt): whether a streaming service's app is installed, only to label the button -->
+    <queries>
+        <package android:name="com.netflix.mediaclient" />
+        <package android:name="com.disney.disneyplus" />
+        <package android:name="com.wbd.stream" />
+        <package android:name="com.hbo.hbonow" />
+        <package android:name="com.amazon.avod.thirdpartyclient" />
+        <package android:name="com.apple.atve.androidtv.appletv" />
+        <package android:name="com.apple.atve.amazon.appletv" />
+        <package android:name="com.crunchyroll.crunchyroid" />
+        <package android:name="com.cbs.app" />
+    </queries>
+
     <application
         android:allowBackup="true"
         android:localeConfig="@xml/locales_config"

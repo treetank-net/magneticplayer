@@ -1252,6 +1252,18 @@ private fun SettingsTab(api: Api, ver: Int, snack: SnackbarHostState, openAdd: B
             return SearchEnginesScreen(a, ::back)
         }
         "subs" -> return SettingsPage(R.string.st4_sub_langs, ::back) { if (api.configured) OpenSubsSettings(api, snack) }
+        // Services and keys (agent 1.26+): OpenSubtitles and where to watch in one place
+        "services" -> return SettingsPage(R.string.wh_services_title, ::back) {
+            if (api.configured) {
+                androidx.compose.material3.Card(Modifier.fillMaxWidth()) {
+                    SettingsRow(stringResource(R.string.wh_settings_subs), null) { SettingsNav.page.value = "subs" }
+                }
+                if (api.srv.hasWhere && !api.srv.isGuest) {
+                    Text(stringResource(R.string.wh_settings_heading), style = MaterialTheme.typography.titleSmall)
+                    WhereSettings(api, snack)
+                }
+            }
+        }
         "space" -> return SettingsPage(R.string.st4_space, ::back) { SpaceSettings() }
         "player" -> return SettingsPage(R.string.st4_player, ::back) { PlayerSettings(s) }
         "downloads" -> return SettingsPage(R.string.st4_downloads, ::back) { DownloadSettings(s, ver, onSaved) }
@@ -1286,6 +1298,8 @@ private fun SettingsTab(api: Api, ver: Int, snack: SnackbarHostState, openAdd: B
             SettingsRow(stringResource(R.string.st4_sub_langs),
                 s.subLanguages.split(',').map { it.trim() }.filter { it.isNotEmpty() }.map { langName(it) }.joinToString(", "),
                 enabled = api.configured) { SettingsNav.page.value = "subs" }
+            if (api.srv.hasWhere && !api.srv.isGuest)
+                SettingsRow(stringResource(R.string.wh_services_title), stringResource(R.string.wh_services_summary)) { SettingsNav.page.value = "services" }
         }
         SettingsHeading(R.string.st4_section_phone)
         androidx.compose.material3.Card(Modifier.fillMaxWidth()) {

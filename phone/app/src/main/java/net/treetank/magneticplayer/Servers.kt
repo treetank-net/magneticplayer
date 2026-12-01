@@ -110,6 +110,10 @@ data class Server(
     val searchEngines get() = features?.optInt("search_engines", 0) ?: 0
     /** The built-in "Internet Archive" search site: `/api/archive/search`, `torrent_url` in POST /api/torrents (agent 1.19+). */
     val archiveSearch get() = features?.optBoolean("archive_search", false) ?: false
+    /** Where to watch: GET/POST /api/catalog/where, /api/config/where (agent 1.26+). */
+    val hasWhere get() = features?.optBoolean("where_to_watch", false) ?: false
+    /** "Open on computer": POST /api/catalog/where/open, the server has a graphical session (agent 1.26+). */
+    val whereOpen get() = features?.optBoolean("where_open", false) ?: false
     /** Can install the agent on another computer (`/api/install/code`, agent 1.3+). */
     val canInstall get() = features?.optBoolean("install", false) ?: false
     val canAccessRequests get() = features?.optBoolean("access_requests", false) ?: false

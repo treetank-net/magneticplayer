@@ -175,6 +175,8 @@ ROUTES = [
     ("POST", "/api/agent/update", config.agent_update, {}),
     ("GET", "/api/config/opensubtitles", config.opensubtitles, {}),
     ("POST", "/api/config/opensubtitles", config.opensubtitles_set, {}),
+    ("GET", "/api/config/where", config.where, {}),
+    ("POST", "/api/config/where", config.where_set, {}),
     ("GET", "/api/config/subtitles", config.subtitles, {}),
     ("POST", "/api/config/subtitles", config.subtitles_set, {}),
     ("GET", "/api/config/afterdl", config.afterdl, {}),

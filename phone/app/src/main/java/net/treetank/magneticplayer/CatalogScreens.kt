@@ -916,11 +916,21 @@ private fun TitleScreen(c: CatCtx, x: CatItem, focusPath: String? = null, fromPh
                 MetaRow(stringResource(R.string.cat_where)) {
                     Text(listOfNotNull(Servers.get(ctx, xs)?.name, px.rootName, humanBytes(x.size)).joinToString(" · "))
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // where to watch (agent 1.26+): also for a title on the disks (a better copy, another language)
+                if (x.imdb != null) WhereRow(xa, x.imdb, c.snack)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (x.dir != null) OutlinedButton({ c.onOpenFolder(x.root, x.dir) }) {
                         Text(stringResource(if (x.series) R.string.cat_episodes_open else R.string.cat_open_folder))
                     }
                     if (x.imdb != null) OutlinedButton({ c.push(Nav.next(x.imdb)) }) { Text(stringResource(R.string.cat_what_next)) }
+                    // the shared "want to watch" list takes titles on the disks too (owner, 2026-12-01)
+                    if (x.imdb != null && c.wish != null) {
+                        val listed = c.listed(x.imdb)
+                        OutlinedButton({ c.toggleWish(ctx, x.imdb, x.title, x.year, x.genres, null) }) {
+                            if (listed) { Icon(Icons.Filled.Bookmark, null); Spacer(Modifier.width(6.dp)) }
+                            Text(stringResource(if (listed) R.string.cat_want_on else R.string.cat_want_add))
+                        }
+                    }
                 }
             }
         }
@@ -1175,6 +1185,8 @@ private fun MissingScreen(c: CatCtx, imdb: String, why: String?) {
                     }, Modifier.weight(1f).height(48.dp)) { Text(stringResource(R.string.main_paste_magnet), maxLines = 1) }
                 }
             }
+            // where to watch (agent 1.26+): streaming services that have the title here
+            WhereRow(c.api, t.imdb, c.snack)
             // the description (agent 1.17+: the lead of the Wikipedia article)
             t.about?.let { about ->
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1390,6 +1402,18 @@ private fun WishlistScreen(c: CatCtx) {
             }
         }
         if (all == null) return@Column Hint(stringResource(R.string.media_loading))
+        // where to watch (agent 1.26+): the agent's cache only, asked again while it fills the rest in the background
+        val srv = Servers.get(ctx, c.api.srv.key) ?: c.api.srv
+        var where by remember { mutableStateOf<Map<String, List<WhereOffer>>>(emptyMap()) }
+        if (srv.hasWhere && !srv.isGuest) LaunchedEffect(all.map { it.imdb }) {
+            val ids = all.map { it.imdb }.filter { it.startsWith("tt") }
+            for (i in 0 until 4) {
+                val got = withContext(Dispatchers.IO) { runCatching { c.api.whereMany(ids) }.getOrNull() } ?: break
+                where = where + got
+                if (ids.all { it in where }) break
+                delay(5000)
+            }
+        }
         val tabs = listOf(Triple("all", R.string.cat_want_tab_all, all.size), Triple("have", R.string.cat_want_tab_have, all.count { it.have }),
             Triple("missing", R.string.cat_want_tab_missing, all.count { !it.have }))
         LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1405,6 +1429,7 @@ private fun WishlistScreen(c: CatCtx) {
                 FilmRow(w.title, w.year, w.genres, !w.have, w.year?.toString().orEmpty(), state,
                     lineColor = if (w.have) OK_GREEN else MaterialTheme.colorScheme.onSurfaceVariant,
                     onClick = { if (w.have && w.id != null) c.push(Nav.title(w.id)) else c.push(Nav.missing(w.imdb, w.why.ifEmpty { null })) }) {
+                    WhereBadges(where[w.imdb])
                     IconButton({ c.toggleWish(ctx, w.imdb, w.title, w.year, w.genres, null) }) {
                         Icon(Icons.Filled.Delete, stringResource(R.string.cat_want_remove))
                     }

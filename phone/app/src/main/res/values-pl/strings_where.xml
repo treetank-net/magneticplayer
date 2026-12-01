@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Where to watch (Where.kt, docs/plan-streaming.md) -->
+<resources>
+    <string name="wh_watch_on">Obejrzyj na</string>
+    <string name="wh_with_ads">także z reklamami</string>
+    <string name="wh_checking">sprawdzam…</string>
+    <string name="wh_unchecked">nie sprawdzono</string>
+    <string name="wh_source">Sprawdzone na stronach serwisów, z domu</string>
+    <string name="wh_challenge">%1$s chce sprawdzić, czy jesteś człowiekiem</string>
+    <string name="wh_challenge_open">Sprawdź</string>
+    <string name="wh_challenge_hint">Przejdź sprawdzenie, potem stuknij Gotowe</string>
+    <string name="wh_challenge_done">Gotowe</string>
+    <string name="wh_sheet_here">Jest dostępny w twoim kraju. Czy możesz go obejrzeć, zależy od twojego konta.</string>
+    <string name="wh_sheet_maybe">Serwis ma ten tytuł, ale nie udało się sprawdzić, czy w twoim kraju.</string>
+    <string name="wh_open_app">Otwórz w aplikacji %1$s</string>
+    <string name="wh_open_browser">Otwórz w przeglądarce</string>
+    <string name="wh_open_phone_hint">na tym telefonie; stamtąd też na telewizor</string>
+    <string name="wh_open_pc">Otwórz na: %1$s</string>
+    <string name="wh_open_pc_hint">w przeglądarce na jego ekranie; zaloguj się i naciśnij play przy komputerze</string>
+    <string name="wh_opened_pc">Otwarte na: %1$s</string>
+    <string name="wh_magnet_also">Jest też na %1$s</string>
+    <string name="wh_magnet_open">Otwórz</string>
+    <string name="wh_services_title">Usługi i klucze</string>
+    <string name="wh_services_summary">OpenSubtitles, gdzie obejrzeć</string>
+    <string name="wh_settings_subs">Napisy (OpenSubtitles)</string>
+    <string name="wh_settings_heading">Gdzie obejrzeć</string>
+    <string name="wh_settings_check">Sprawdzaj serwisy streamingowe</string>
+    <string name="wh_settings_check_hint">Na publicznych stronach serwisów, z domu, bez logowania. Serwisy widzą tylko adres domu i tytuł.</string>
+    <string name="wh_settings_by_server">sprawdza serwer</string>
+    <string name="wh_settings_by_phone">sprawdza telefon, gdy oglądasz stronę tytułu</string>
+    <string name="wh_settings_offline">Ten serwer ma wyłączone zapytania do sieci (ident_online), więc nic nie jest sprawdzane.</string>
+</resources>

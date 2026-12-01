@@ -141,6 +141,19 @@ class WhereTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 w.report(bad)
 
+    def test_settings(self):
+        saved = []
+        w = self.make([row("tt0000001", "P1874", "1")], {NF + "1": HERE_PAGE})
+        out = w.set_settings({"checks": {"netflix": False}}, saved.append)
+        self.assertEqual([x["on"] for x in out["services"] if x["service"] == "netflix"], [False])
+        self.assertEqual(w.title("tt0000001")["offers"][0]["state"], "unknown")
+        w.set_settings({"checks": {"netflix": True}, "enabled": False}, saved.append)
+        self.assertEqual(w.cfg, {"where": False, "where_check": {}})
+        self.assertTrue(w.title("tt0000001")["offline"])
+        self.assertEqual(len(saved), 2)
+        with self.assertRaises(ValueError):
+            w.set_settings({"checks": {"nope": True}}, saved.append)
+
     def test_open_only_service_pages(self):
         self.assertTrue(mp_where.can_open(NF + "1"))
         self.assertTrue(mp_where.can_open("https://www.disneyplus.com/browse/entity-x"))

@@ -159,7 +159,9 @@ A key, when set, answers first; the verifiers fill what it doesn't know.
 
 1. Agent: `mp_where.py` with Wikidata candidates and the Netflix verifier (the only one proven), endpoint, tests.
    Done in agent 1.26.0.
-2. App: the title page row with hand-off on this phone.
+2. App: the title page row with hand-off on this phone. Written with steps 3 (Disney+ only), 5 and the settings menu:
+   `Where.kt` (row, sheet "this phone / On <server>", hidden-WebView checks with the "check you're human" dialog,
+   the magnet line, wishlist badges, Settings → Services and keys); not on a phone yet.
 3. Phone verifiers in a hidden WebView, with the "check you're human" step: Disney+ (proven in a browser), then
    Crunchyroll and Prime Video after a probe on the phone; HBO Max on the agent if its redirect holds; Apple TV and
    Paramount+ after a probe.

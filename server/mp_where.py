@@ -166,10 +166,34 @@ class Where:
             self.log("where: can't save:", e)
 
     def online(self):
-        return bool(self.ident.online)
+        return bool(self.ident.online) and self.cfg.get("where", True) is not False
 
     def _enabled(self, key):
         return (self.cfg.get("where_check") or {}).get(key, True) is not False
+
+    def settings(self):
+        """For the app's "Services and keys": the switch, each service's check and where it runs."""
+        return {"enabled": self.cfg.get("where", True) is not False, "online": bool(self.ident.online),
+                "services": [{"service": k, "name": s["name"], "check": s["check"], "on": self._enabled(k)}
+                             for k, s in SERVICES.items()]}
+
+    def set_settings(self, d, save):
+        """{"enabled"?: bool, "checks"?: {service: bool}} → settings(); `save` writes the config."""
+        if "enabled" in d:
+            self.cfg["where"] = bool(d["enabled"])
+        checks = d.get("checks") or {}
+        if not isinstance(checks, dict) or any(k not in SERVICES for k in checks):
+            raise ValueError("unknown service")
+        if checks:
+            cur = dict(self.cfg.get("where_check") or {})
+            for k, v in checks.items():
+                if v:
+                    cur.pop(k, None)
+                else:
+                    cur[k] = False
+            self.cfg["where_check"] = cur
+        save(self.cfg)
+        return self.settings()
 
     # ---- step 1: Wikidata
     def _candidates(self, imdbs):
@@ -244,7 +268,7 @@ class Where:
                 state = r["state"]
             elif s["check"] == "agent" and self._enabled(key):
                 state = "unknown"
-            elif s["check"] == "phone":
+            elif s["check"] == "phone" and self._enabled(key):
                 state = "phone"
             else:
                 state = "unknown"
