@@ -1465,3 +1465,11 @@ are fixed as they come and reported, not only noted.
   household's country (checked by the agent on the services' public pages, no keys, no subscription list) and open
   the service's app on it on the phone, or its page in the computer's browser. No playback of the services in our
   player.
+
+Agent 1.26.0 (`mp_where.py`; not deployed: jmpc busy with codec tests):
+- [x] `GET /api/catalog/where` on a throwaway agent on the laptop: Netflix checked live from the home IP (a series on
+      Netflix PL → `here` with `ads`; a public-domain film with a stale Netflix id → `not_here`), other services
+      `phone`; the batched form answers from the cache with `pending`; `/where/open` refuses a non-service address
+      (2026-12-01, laptop, API only)
+- [ ] the same on jmpc after deploy; `features.where_to_watch`, `where_open` true there
+- [ ] "Open on computer" really opens the page in the browser on jmpc's screen (and wakes it)

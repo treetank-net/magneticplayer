@@ -2,6 +2,9 @@
 is a route of mp_routes.ROUTES: (req = the Handler, a = the App, method, p = path, q = query lists, qd = query
 values, path parameters)."""
 import mp_i18n
+import mp_platform
+import mp_where
+from mp_power import wake_screen
 from mp_core import ApiError
 from mp_i18n import T
 
@@ -53,6 +56,34 @@ def suggest(req, a, qd, **_):
         return req.send_json(a.catalog.suggest(qd.get("imdb", ""), mp_i18n.lang(), qd.get("limit") or 20))
     except ValueError:
         raise ApiError(T("bad IMDb id", "zły numer IMDb"), 400)
+
+
+# where to watch (agent 1.26+, features.where_to_watch, docs/plan-streaming.md)
+def where(req, a, qd, **_):
+    ids = [i for i in (qd.get("imdb") or "").split(",") if i]
+    if len(ids) > 1:
+        return req.send_json(a.where.many(ids))
+    try:
+        return req.send_json(a.where.title(ids[0] if ids else ""))
+    except ValueError:
+        raise ApiError(T("bad IMDb id", "zły numer IMDb"), 400)
+
+
+def where_report(req, a, **_):
+    try:
+        return req.send_json(a.where.report(req.body(), req.device_name()))
+    except ValueError:
+        raise ApiError(T("bad report", "złe zgłoszenie"), 400)
+
+
+def where_open(req, a, **_):
+    url = req.body().get("url")
+    if not mp_where.can_open(url):
+        raise ApiError(T("only a streaming service's page can be opened", "otworzyć można tylko stronę serwisu streamingowego"), 400)
+    wake_screen()
+    if not mp_platform.open_browser(url):
+        raise ApiError(T(f"{a.name()} has no screen to open it on", f"{a.name()} nie ma ekranu, na którym można to otworzyć"), 409)
+    return req.send_json({"ok": True})
 
 
 def wishlist(req, a, **_):

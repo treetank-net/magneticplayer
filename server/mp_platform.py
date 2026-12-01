@@ -113,6 +113,25 @@ def wake_screen(unlock):
     return unlock_screen() if unlock else False
 
 
+def can_open_browser():
+    """Whether a web page can be opened on this computer's screen (a graphical session, or Windows)."""
+    if WINDOWS:
+        return True
+    return LINUX and bool(shutil.which("xdg-open")) and (_session_env() is not None or bool(os.environ.get("DISPLAY")))
+
+
+def open_browser(url):
+    """Opens `url` in the default browser on this computer's screen (in the user's graphical session); no wait."""
+    if WINDOWS:
+        os.startfile(url)  # noqa: S606 (the caller checks the address)
+        return True
+    if not can_open_browser():
+        return False
+    subprocess.Popen(["xdg-open", url], env=graphical_env(), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, start_new_session=True)
+    return True
+
+
 # ---------------------------------------------------------------- suspend and power
 
 def can_power():

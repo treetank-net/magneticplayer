@@ -57,7 +57,7 @@ Two steps, both keyed by the IMDb id the catalog already has. No file names or d
      reads the result. Bot checks (Cloudflare) usually pass on their own in a real browser. When a service shows a
      challenge the user has to answer, the app says "Crunchyroll wants to check you're human · Open" and shows the
      page; the user answers it, the WebView keeps the service's cookie and later checks go through. Nothing solves a
-     challenge automatically. The phone sends its results to the agent (`POST /api/catalog/watch`), so other devices
+     challenge automatically. The phone sends its results to the agent (`POST /api/catalog/where`), so other devices
      and the web page get them from the cache. The phone checks only while the user looks at a title (title page,
      magnet), not in the background.
 
@@ -110,21 +110,25 @@ after a probe like the one above, and the table in this file says how it was che
 
 A key, when set, answers first; the verifiers fill what it doesn't know.
 
-## Agent
+## Agent (1.26.0, `server/mp_where.py`)
 
-- `mp_watch.py` (new): candidates (Wikidata, batched SPARQL) and verifiers (one small function per service, with a
-  fixture-based unit test on saved pages in `server/tests/`; fixtures use public-domain or service-original titles).
-- `GET /api/catalog/watch?imdb=tt…` (`features.watch_where`) → `{checked_at, offers: [{service, state: "here"|
-  "not_here"|"unknown", link, ads?, since?}]}`, sorted `here` first. `not_here` offers are returned so the app can
-  hide them; the web page and the API show the full picture. The first answer for a title waits for the agent's checks
-  (a few seconds), later ones come from the cache. Offers the agent can't check itself come with `state: "phone"` and
-  the page URL, so the app knows what to check in its WebView.
-- `POST /api/catalog/watch` `{imdb, service, state, link, id?}`: a phone's result (also a service id found by
-  search), cached like the agent's own; `state` only `here`/`not_here`, the latest answer wins.
-- `GET /api/catalog/watch?imdb=tt1,tt2,…` (up to 50) for lists (wishlist, Discover rows): cache only plus a
-  background fill, never waits; `pending: [...]` for ids not known yet.
-- `ident_online: false` turns it off. `docs/network-and-security.md`: the agent opens the services' public title
-  pages for titles the user looks at (no account, no cookies).
+- Candidates from Wikidata (one SPARQL query per batch of up to 50 titles; for Disney+ the newer browse id P13902 wins
+  over the old ones) and verifiers: one small function per service checked on the agent (`VERIFIERS`), tested
+  against canned pages in `server/tests/test_where.py`. Netflix's page is fetched gzipped: the plain chunked answer
+  (~2.4 MB) broke off midway for urllib.
+- `GET /api/catalog/where?imdb=tt…` (`features.where_to_watch`) → `{imdb, checked_at, offers: [{service, name, kind:
+  "sub"|"rent", state: "here"|"phone"|"unknown"|"not_here", link, ads?}]}`, sorted in that order of states. `phone`:
+  the agent can't check this service, the phone checks `link` in its WebView. The first answer for a title waits for
+  the agent's checks (a few seconds), later ones come from the cache.
+- `GET /api/catalog/where?imdb=tt1,tt2,…` (up to 50) for lists: `{items: {imdb: offers}, pending: [...]}` from the
+  cache only, the rest filled in the background.
+- `POST /api/catalog/where` `{imdb, service, state: "here"|"not_here", link?, ads?}`: a phone's result (with `link`
+  also a page it found by search), cached like the agent's own; the latest answer wins.
+- `POST /api/catalog/where/open` `{url}` ("Open on computer", `features.where_open`): wakes the screen and opens the
+  page in the default browser of the graphical session (`xdg-open`; Windows `os.startfile`). Only the services' sites
+  (`mp_where.OPEN_HOSTS`), never an arbitrary address.
+- `ident_online: false` turns it off; `where_check: {"netflix": false}` turns one service's check off.
+- The agent keeps no subscriptions and no country: its home IP is the country.
 
 ## App
 
@@ -153,7 +157,8 @@ A key, when set, answers first; the verifiers fill what it doesn't know.
 
 ## Order of work
 
-1. Agent: `mp_watch.py` with Wikidata candidates and the Netflix verifier (the only one proven), endpoint, tests.
+1. Agent: `mp_where.py` with Wikidata candidates and the Netflix verifier (the only one proven), endpoint, tests.
+   Done in agent 1.26.0.
 2. App: the title page row with hand-off on this phone.
 3. Phone verifiers in a hidden WebView, with the "check you're human" step: Disney+ (proven in a browser), then
    Crunchyroll and Prime Video after a probe on the phone; HBO Max on the agent if its redirect holds; Apple TV and

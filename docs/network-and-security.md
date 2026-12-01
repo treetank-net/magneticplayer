@@ -38,6 +38,11 @@ MagneticPlayer is designed for a home network:
   ids are sent, never file names or anything about the devices. `"ident_online": false` turns this off too. The
   results are in `catalog.json` next to the configuration. The optional "Search" addresses for missing films are
   opened by the phone's browser; the agent never contacts them.
+- **Where to watch (agent 1.26+)**: for a title the user looks at, the agent asks Wikidata for the streaming services'
+  ids of it (by IMDb id) and opens the public title pages of the services it can check (Netflix) like a browser
+  would: no account, no cookies kept. The services see the home IP and the title asked about, nothing else. Results
+  are in `where.json`. `"ident_online": false` turns it off, `"where_check": {"netflix": false}` one service.
+  "Open on computer" opens a service's page in the computer's browser; only the services' sites are accepted.
 
 ## Guests
 

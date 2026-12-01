@@ -68,8 +68,9 @@ import mp_afterdl
 import mp_segments
 import mp_subfiles
 import mp_watch
+import mp_where
 
-VERSION = "1.25.1"
+VERSION = "1.26.0"
 API_LEVEL = 2  # /api/info: id, features, power; device tokens, tickets, player/open with a url
 
 
@@ -140,6 +141,8 @@ class App:
         self.episodes = mp_episodes.Episodes(os.path.join(os.path.dirname(mp_ident.cache_dir()), "episodes"), log)
         mp_library.ON_CHANGE.append(self.catalog.refresh)
         self.wishlist = mp_catalog.Wishlist(os.path.join(CONFIG_DIR, "wishlist.json"))
+        # where to watch: streaming services that have a title here (Wikidata ids + the services' pages, 1.26+)
+        self.where = mp_where.Where(os.path.join(CONFIG_DIR, "where.json"), cfg, self.ident, log)
         self.watchstate = mp_watch.WatchState(os.path.join(CONFIG_DIR, "watch.json"), log)  # phones' positions (1.18+)
         self.installs = mp_install.Installs(log)  # installation on another computer (join code)
         self.access = mp_access.AccessRequests(log)  # access requests from the home network (mp_access.py)
@@ -605,6 +608,9 @@ class App:
                 "install": self.installs.available(),  # /api/install/* and /i/<code> (mp_install.py)
                 "access_requests": True,  # /api/access/* (mp_access.py)
                 "mcp": True,  # /mcp for an AI assistant, OAuth approved on the phone (agent 1.6+)
+                # where to watch: GET/POST /api/catalog/where; "Open on computer" (POST /api/catalog/where/open) when
+                # this computer has a graphical session (agent 1.26+)
+                "where_to_watch": True, "where_open": platform.can_open_browser(),
             },
             "power": {"suspend": mp_power.POWER and platform.can_power(), "poweroff": mp_power.POWER and platform.can_power(),
                       "wake": self.wake_info(net)},
