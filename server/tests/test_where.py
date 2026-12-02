@@ -195,7 +195,8 @@ class WhereTest(unittest.TestCase):
         w2 = mp_where.Where(self.path, {"where_country": "US"}, Ident(), lambda *a: None, fetch=self.pages,
                             sparql=self.sparql)
         self.assertEqual(w2.title("tt0000001")["offers"][0]["state"], "here")
-        self.assertEqual((self.sparql.calls, len(self.pages.asked)), (1, 1))
+        # two Wikidata queries: the ids, and the title and year for Reelgood's search (US)
+        self.assertEqual((self.sparql.calls, len(self.pages.asked)), (2, 1))
 
     def test_unknown_is_retried_after_an_hour(self):
         w = self.make([row("tt0000001", "P1874", "1")], {})
@@ -384,6 +385,70 @@ class WhereTest(unittest.TestCase):
         out = w.title("tt0000001")
         self.assertEqual({o["service"]: o["source"] for o in out["offers"]}["fod"], "eiga")
         self.assertEqual(out["sources"][0]["host"], "eiga.com")
+
+    # ---- Reelgood (US, CA, GB, AU, NZ)
+    def test_reelgood_film_offers(self):
+        page = json.dumps({"slug": "metropolis-1927", "availability": [
+            {"source_name": "kanopy", "access_type": 2, "source_data": {"web_link": "https://www.kanopy.com/product/1"}},
+            {"source_name": "plutotv", "access_type": 0,
+             "source_data": {"web_link": "https://pluto.tv/m/1?utm_medium=deeplink&utm_source=reelgood"}},
+            {"source_name": "apple_tv", "access_type": 3, "rental_cost_sd": 3.99, "purchase_cost_hd": 11.99,
+             "purchase_cost_sd": 11.99, "source_data": {"web_link": "https://tv.apple.com/us/movie/u?itsct=x&at=1"}},
+            {"source_name": "tv_everywhere", "access_type": 1, "source_data": {"web_link": "https://x.example/1"}},
+            {"source_name": "brand_new", "access_type": 2, "source_data": {"web_link": "https://new.example/1"}}]})
+        by = {o["service"]: o for o in mp_where.parse_reelgood_offers(page, "u", None, "USD")}
+        self.assertEqual({k: o["kind"] for k, o in by.items()},
+                         {"kanopy": "sub", "plutotv": "free", "itunes": "rent", "rg-brand-new": "sub"})
+        self.assertEqual(by["plutotv"]["link"], "https://pluto.tv/m/1")
+        self.assertEqual(by["itunes"]["link"], "https://tv.apple.com/us/movie/u")
+        self.assertEqual((by["itunes"]["rent_from"], by["itunes"]["buy_from"], by["itunes"]["currency"]),
+                         (3.99, 11.99, "USD"))
+        self.assertIsNone(mp_where.parse_reelgood_offers("<html>", "u"))
+
+    def test_reelgood_show_offers_from_episodes(self):
+        ep = lambda n, rows: {"sequence_number": n, "availability": rows}
+        page = json.dumps({"slug": "s-1959", "episodes": {
+            "b": ep(2, [{"source_name": "paramount_plus", "access_type": 2, "source_data": {"web_link": "https://p/2"}}]),
+            "a": ep(1, [{"source_name": "paramount_plus", "access_type": 2, "source_data": {"web_link": "https://p/1"}},
+                        {"source_name": "amazon_buy", "access_type": 3, "purchase_cost_sd": 1.99,
+                         "source_data": {"web_link": "https://www.amazon.com/d/1?tag=x"}}])}})
+        by = {o["service"]: o for o in mp_where.parse_reelgood_offers(page, "u", None, "USD")}
+        self.assertEqual(by["paramount"]["link"], "https://p/1")             # the first episode
+        self.assertEqual(by["prime_store"]["link"], "https://www.amazon.com/d/1")
+        self.assertNotIn("buy_from", by["prime_store"])                     # a price per episode isn't shown
+
+    def test_reelgood_search_in_the_us(self):
+        rg = mp_where.REELGOOD
+        pages = {rg + "content/search/content?terms=Metropolis&region=us": js({"items": [
+                     {"slug": "metropolis-2001", "title": "Metropolis", "released_on": "2001-05-26", "content_type": "m"},
+                     {"slug": "metropolis-1927", "title": "Metropolis", "released_on": "1927-02-06", "content_type": "m"}]}),
+                 rg + "content/movie/metropolis-1927?availability=onAnySource&region=us": js({
+                     "slug": "metropolis-1927", "availability": [
+                         {"source_name": "kanopy", "access_type": 2,
+                          "source_data": {"web_link": "https://www.kanopy.com/product/1"}}]})}
+        names = [{"imdb": {"value": "tt0000001"}, "t": {"value": "Metropolis"}, "l": {"value": "Metropolis"},
+                  "d": {"value": "1927-01-10T00:00:00Z"}}]
+        w = self.make([row("tt0000001", "P1874", "1")], dict(pages, **{NF + "1": GONE_PAGE}), names=names)
+        out = w.title("tt0000001")
+        got = {o["service"]: (o["state"], o["source"]) for o in out["offers"]}
+        self.assertEqual(got["kanopy"], ("here", "reelgood"))
+        self.assertEqual(w.db["tt0000001"]["found"]["reelgood"], ["film", "metropolis-1927"])
+        asked = len(self.pages.asked)
+        w.title("tt0000001")
+        self.assertEqual(len(self.pages.asked), asked)              # cached: no new search
+
+    def test_reelgood_no_match_is_not_searched_again_soon(self):
+        rg = mp_where.REELGOOD
+        pages = {rg + "content/search/content?terms=Sintel&region=gb": js({"items": [
+            {"slug": "sintel-2015", "title": "Sintel", "released_on": "2015-01-01", "content_type": "m"}]})}
+        names = [{"imdb": {"value": "tt0000001"}, "l": {"value": "Sintel"}, "d": {"value": "2010-09-27"}}]
+        w = self.make([row("tt0000001", "P1874", "1")], dict(pages, **{NF + "1": GONE_PAGE}),
+                      cfg={"where_country": "GB"}, names=names)
+        w.title("tt0000001")
+        self.assertNotIn("found", w.db["tt0000001"])
+        n = len(self.pages.asked)
+        w.title("tt0000001")
+        self.assertEqual(len(self.pages.asked), n)
 
     def test_filmweb_search_needs_a_year(self):
         # a series without a date in Wikidata: a namesake film must not be taken for it

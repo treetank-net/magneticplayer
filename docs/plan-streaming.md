@@ -130,6 +130,19 @@ eiga.com's `/movie/<id>/vods/` has one row per service with badges (subscription
 purchase price in yen; a subscription row's price is the plan's, so it isn't shown. Its Prime Video button goes
 through an affiliate redirect whose `u=` parameter is the Amazon page: that page is the link.
 
+**Reelgood, US, Canada, UK, Australia, New Zealand (agent 1.31).** Its JSON API (`api.reelgood.com/v3.0/content/…`,
+undocumented, no key; the owner accepted that it may stop working, 2026-12-02) has no IMDb ids, so the title is found
+by its search: the English title from Wikidata, then the original one, the same title and a year within ±1. The match
+(`found`) is kept; no match is searched again after a week. A film's `availability` has the kind (free,
+subscription, rent or buy) and SD/HD prices (the lowest is shown, in the country's currency); a show has it per
+episode only, so the first episode's link is used and prices per episode aren't shown. "Free with a TV provider's
+login" offers are left out. Joined with the page checks.
+
+**ČSFD (Czechia, Slovakia).** Its robots.txt blocks AI crawlers by name but allows title pages for everyone else,
+which the agent is. Title pages are behind a proof-of-work bot check (Anubis) for a plain request, though, and the
+agent doesn't get around bot checks: possible later as a phone-side source (the hidden WebView runs the check like a
+browser).
+
 **Country.** `where_country` in the config, else the system's time zone (Europe/Warsaw → PL; many systems run in English, so the language says little), else the locale's region; it picks Filmweb (PL only) and the
 country part of Apple TV's links. Set in Settings (`POST /api/config/where {"country"}`).
 
@@ -231,8 +244,8 @@ Each step is a release of its own.
 site with offer data, reachable from the IMDb id through Wikidata: moviepilot.de (DE), ČSFD (CZ/SK), the AlloCiné
 family (FR/ES/BR), Filmweb.no (NO), eiga.com (JP), and Reelgood's undocumented API for US/UK/CA/AU/NZ. None found for
 NL/BE, SE/DK/FI, IT, UA: there the per-service page checks are the only no-key answer. Each would be one module like
-the Filmweb one, chosen by `where_country`. Germany (moviepilot) done in agent 1.28, France, Spain and Brazil (the AlloCiné family) in 1.29, Norway and Japan in 1.30;
-the Reelgood countries not started. ČSFD is skipped: its robots.txt blocks AI crawlers by name.
+the Filmweb one, chosen by `where_country`. Germany (moviepilot) done in agent 1.28, France, Spain and Brazil (the AlloCiné family) in 1.29, Norway and Japan in 1.30,
+the Reelgood countries in 1.31. ČSFD: see above.
 
 ## Open questions for the owner
 

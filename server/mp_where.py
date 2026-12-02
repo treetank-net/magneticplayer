@@ -52,6 +52,8 @@ FILMWEB_COUNTRIES = {"PL"}   # Filmweb lists only a handful of services elsewher
 P_FILMWEB = "P5032"
 MOVIEPILOT = "https://www.moviepilot.de/"
 # Wikidata ids of the title on the sites below, by id family: property → kind (film or series)
+REELGOOD = "https://api.reelgood.com/v3.0/"
+REELGOOD_CURRENCY = {"US": "USD", "CA": "CAD", "GB": "GBP", "AU": "AUD", "NZ": "NZD"}
 SOURCE_IDS = {"moviepilot": {"P5786": "film", "P5925": "series"},
               "allocine": {"P1265": "film", "P1267": "series"},    # AlloCiné, SensaCine, AdoroCinema share them
               "filmwebno": {"P12222": "film"}, "eiga": {"P7222": "film"}}
@@ -81,6 +83,11 @@ SOURCES = {
                   "pages": {"film": "https://www.filmweb.no/streamingguide/film/{}"}},
     "eiga": {"name": "eiga.com", "host": "eiga.com", "countries": {"JP"}, "complete": False,
              "ids": "eiga", "parser": "eiga", "pages": {"film": "https://eiga.com/movie/{}/vods/"}},
+    # no IMDb ids: found by its search (English title, year within ±1); "{cc}" = the country, lower case
+    "reelgood": {"name": "Reelgood", "host": "reelgood.com", "countries": set(REELGOOD_CURRENCY), "complete": False,
+                 "ids": "reelgood", "parser": "reelgood", "search": True,
+                 "pages": {"film": REELGOOD + "content/movie/{}?availability=onAnySource&region={cc}",
+                           "series": REELGOOD + "content/show/{}?availability=onAnySource&region={cc}"}},
 }
 
 # Rules: a page is {status, url (after redirects), title, text}; the first rule whose fields all match gives the state.
@@ -182,6 +189,20 @@ FILMWEBNO_KEYS = {"netflix": ("netflix", "sub"), "prime video": ("prime_store", 
 EIGA_KEYS = {"netflix": "netflix", "disney": "disney", "disneyplus": "disney", "apple": "itunes",
              "appletvplus": "apple", "crunchyroll": "crunchyroll", "unext": "unext", "hulu": "hulu", "fod": "fod",
              "dmmtv": "dmmtv", "abema": "abema", "lemino": "lemino", "telasa": "telasa", "wowow": "wowow"}
+# Reelgood's source names → our keys; the rest get "rg-<name>". access_type: 0 free, 1 free with a TV provider's
+# login (left out), 2 subscription, 3 rent or buy. Kinds by access type, the key by name: a store and a subscription
+# of one brand have different names (amazon_buy, amazon_prime).
+REELGOOD_KEYS = {"netflix": "netflix", "amazon_prime": "prime", "amazon_buy": "prime_store", "hbo_max": "hbomax",
+                 "max": "hbomax", "disney_plus": "disney", "apple_tv_plus": "apple", "apple_tv": "itunes",
+                 "paramount_plus": "paramount", "paramount_plus_premium": "paramount", "crunchyroll": "crunchyroll",
+                 "mubi": "mubi", "google_play": "googleplay", "youtube_purchase": "youtube", "youtube": "youtube",
+                 "vudu": "fandango", "vudu_free": "fandango_free", "hulu_plus": "hulu", "hulu": "hulu",
+                 "peacock": "peacock", "peacock_premium": "peacock", "tubi_tv": "tubi", "plutotv": "plutotv",
+                 "roku_channel": "rokuchannel", "kanopy": "kanopy", "hoopla": "hoopla", "starz": "starz",
+                 "amc_plus": "amcplus", "now_tv": "nowtv", "bbc_iplayer": "iplayer", "itvx": "itvx",
+                 "channel4": "channel4", "britbox": "britbox", "sky_store": "skystore", "bfi_player": "bfiplayer",
+                 "crave": "crave", "stan": "stan", "fubo_tv": "fubo", "bfi_player_free": "bfiplayer_free", "binge": "binge", "rakuten_tv": "rakuten", "chili": "chili"}
+REELGOOD_KINDS = {0: "free", 2: "sub", 3: "rent"}
 EIGA_KINDS = {"subscription": "sub", "free": "free", "rental": "rent", "sell": "rent"}
 
 # names of services that have no row in SERVICES, for sources that give only a slug
@@ -190,8 +211,14 @@ EXTRA_NAMES = {"canalplus": "Canal+", "clarotv": "Claro TV+", "globoplay": "Glob
                "prime_store": "Prime Video (store)", "mubi": "MUBI", "rakuten": "Rakuten TV", "skyshowtime": "SkyShowtime",
                "ac-looke": "Looke", "ac-telecine": "Telecine", "ac-francetv": "france.tv", "ac-tf1-plus": "TF1+",
                "ac-m6-plus": "M6+", "ac-arte": "Arte", "ac-atresplayer": "Atresplayer", "ac-rtve-play": "RTVE Play",
-               "apple": "Apple TV"}
-AFFILIATE = re.compile(r"^(tag|at|ct|affiliate|partner_id|utm_[a-z]+|subId\d|adid|cid|rid|from|uo)$")
+               "apple": "Apple TV", "fandango": "Fandango at Home", "fandango_free": "Fandango at Home (free)",
+               "hulu": "Hulu", "peacock": "Peacock", "tubi": "Tubi", "plutotv": "Pluto TV", "rokuchannel": "The Roku Channel",
+               "kanopy": "Kanopy", "hoopla": "hoopla", "starz": "Starz", "amcplus": "AMC+", "nowtv": "NOW",
+               "iplayer": "BBC iPlayer", "itvx": "ITVX", "channel4": "Channel 4", "britbox": "BritBox",
+               "skystore": "Sky Store", "bfiplayer": "BFI Player", "bfiplayer_free": "BFI Player (free)", "fubo": "Fubo", "crave": "Crave", "stan": "Stan", "binge": "Binge",
+               "chili": "CHILI", "paramount": "Paramount+"}
+AFFILIATE = re.compile(r"^(tag|at|ct|affiliate|partner_id|utm_[a-z]+|subId\d|adid|cid|rid|from|uo|PAffiliateID|"
+                       r"itsct|itscg|irmp|irad)$")
 IMDB = re.compile(r"tt\d{5,10}")
 STATE_ORDER = {"here": 0, "phone": 1, "unknown": 2, "not_here": 3}
 KIND_ORDER = {"sub": 0, "free": 1, "rent": 2}
@@ -351,6 +378,8 @@ def parse_names(rows):
         if not imdb:
             continue
         e = out.setdefault(imdb, {"titles": [], "year": None})
+        if (b.get("l") or {}).get("value"):
+            e["en"] = b["l"]["value"]
         for f in ("t", "l"):
             t = (b.get(f) or {}).get("value")
             if t and t not in e["titles"]:
@@ -568,8 +597,67 @@ def parse_eiga_offers(page, url=None, cand=None):
     return list(out.values())
 
 
+def parse_reelgood_offers(page, url=None, cand=None, currency=None):
+    """Reelgood's /content/movie|show/<slug> (JSON) → our offers (state here): `availability` for a film, the
+    episodes' availability for a show (the first episode's link; prices per episode aren't shown). Prices: the lowest of
+    SD and HD rent and buy. None if it isn't such an answer."""
+    try:
+        d = json.loads(page or "")
+    except ValueError:
+        return None
+    if not isinstance(d, dict) or "slug" not in d:
+        return None
+    film = "availability" in d
+    rows = d.get("availability") or []
+    if not film:
+        eps = d.get("episodes") or {}
+        eps = eps.values() if isinstance(eps, dict) else eps
+        for ep in sorted((e for e in eps if isinstance(e, dict)), key=lambda e: e.get("sequence_number") or 0):
+            rows += [dict(a, _ep=True) for a in ep.get("availability") or [] if isinstance(a, dict)]
+    out = {}
+    for a in rows:
+        kind = REELGOOD_KINDS.get(a.get("access_type"))
+        name = str(a.get("source_name") or "")
+        sd = a.get("source_data") or {}
+        link = _clean_link(sd.get("web_link") or (sd.get("links") or {}).get("web"))
+        if not kind or not name or not link:
+            continue
+        key = REELGOOD_KEYS.get(name) or "rg-" + re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
+        if key == "itunes" and kind != "rent":
+            key = "apple"
+        old = out.get(key)
+        if old and KIND_ORDER[old["kind"]] <= KIND_ORDER[kind]:
+            continue
+        svc = SERVICES.get(key) or {}
+        offer = {"service": key, "name": svc.get("name") or EXTRA_NAMES.get(key) or name.replace("_", " ").title(),
+                 "kind": kind, "state": "here", "link": link, "source": "reelgood"}
+        if kind == "rent" and film:
+            for f, keys in (("rent_from", ("rental_cost_sd", "rental_cost_hd")),
+                            ("buy_from", ("purchase_cost_sd", "purchase_cost_hd"))):
+                vals = [a[k] for k in keys if isinstance(a.get(k), (int, float)) and a[k] >= 0.5]
+                if vals:
+                    offer[f] = min(vals)
+            if currency and ("rent_from" in offer or "buy_from" in offer):
+                offer["currency"] = currency
+        out[key] = offer
+    return list(out.values())
+
+
+def reelgood_match(hits, titles, year):
+    """Reelgood's search items → [kind, slug] of the hit with the same title and a year within ±1, or None."""
+    want = {_norm(t) for t in titles if t}
+    for h in hits or []:
+        if not isinstance(h, dict) or h.get("content_type") not in ("m", "s") or not h.get("slug"):
+            continue
+        m = re.match(r"(\d{4})", h.get("released_on") or "")
+        if _norm(h.get("title")) in want and m and abs(int(m.group(1)) - year) <= 1:
+            return ["film" if h["content_type"] == "m" else "series", h["slug"]]
+    return None
+
+
 PARSERS = {"moviepilot": parse_moviepilot_offers, "allocine": parse_allocine_offers,
-           "filmwebno": parse_filmwebno_offers, "eiga": parse_eiga_offers}
+           "filmwebno": parse_filmwebno_offers, "eiga": parse_eiga_offers,
+           "reelgood": parse_reelgood_offers}     # _source_check adds the currency
 
 
 class Where:
@@ -619,6 +707,15 @@ class Where:
     def _joined(self):
         """The joined sources on for this country."""
         return [k for k, src in SOURCES.items() if not src["complete"] and self._source_on(k)]
+
+    def _searching(self):
+        """A source on for this country that finds titles by its own search (Reelgood)."""
+        return any(src.get("search") and self._source_on(k) for k, src in SOURCES.items())
+
+    def _search_due(self, key, e2):
+        return (SOURCES[key].get("search") and (e2.get("names") or {}).get("year") is not None
+                and not (e2.get("found") or {}).get(key)
+                and time.time() - (e2.get("found_at") or {}).get(key, 0) > CAND_TTL)
 
     def _source_on(self, key):
         return self.country() in SOURCES[key]["countries"] and self._enabled(key)
@@ -680,16 +777,21 @@ class Where:
         now = time.time()
         with self.lock:
             # "cv": candidates fetched with the Filmweb id (1.27); older entries are fetched again
+            # a search source switched on (another country): names for titles that have none yet
+            searching = self._searching()
             need = [i for i in imdbs if now - (self.db.get(i) or {}).get("cand_at", 0) > CAND_TTL
-                    or (self.db.get(i) or {}).get("cv") != CAND_VERSION]
+                    or (self.db.get(i) or {}).get("cv") != CAND_VERSION
+                    or (searching and "names" not in (self.db.get(i) or {}) and not (self.db.get(i) or {}).get("found"))]
         for n in range(0, len(need), BATCH):
             part = need[n:n + BATCH]
+            want = []
             try:
                 got = parse_candidates(self.sparql(candidates_query(part)), part)
                 names = {}
                 nofw = [i for i in part if got[i]["fw"] is None]
-                if nofw and self.country() in FILMWEB_COUNTRIES:
-                    names = parse_names(self.sparql(names_query(nofw)))
+                want = (nofw if self.country() in FILMWEB_COUNTRIES else part if self._searching() else [])
+                if want:
+                    names = parse_names(self.sparql(names_query(want)))
             except Exception as e:  # noqa: BLE001 (network: try again in an hour)
                 self.log("where: Wikidata failed:", e)
                 with self.lock:
@@ -712,8 +814,8 @@ class Where:
                     e2["cand"], e2["cand_at"], e2["at"], e2["cv"] = got[i]["cand"], now, now, CAND_VERSION
                     if got[i]["fw"] is not None:
                         e2["fw"] = got[i]["fw"]
-                    elif i in names:
-                        e2["names"] = names[i]
+                    if i in want:
+                        e2["names"] = names.get(i) or {}     # {}: asked, Wikidata has none
         if need:
             self._save()
 
@@ -783,21 +885,60 @@ class Where:
     # ---- step 2a': joined sources (moviepilot, the AlloCiné family): one title page each
     def _source_page(self, key, e2):
         src = SOURCES[key]
-        kind_id = (e2.get("sid") or {}).get(src["ids"])
+        kind_id = (e2.get("sid") or {}).get(src["ids"]) or (e2.get("found") or {}).get(key)
         if not kind_id or kind_id[0] not in src["pages"]:
             return None
-        return src["pages"][kind_id[0]].format(kind_id[1])
+        return src["pages"][kind_id[0]].replace("{cc}", self.country().lower()).format(
+            urllib.parse.quote(kind_id[1], safe="-"))
+
+    def _rg_json(self, url):
+        status, _u, body = self.fetch(url)
+        if status != 200:
+            raise OSError(f"Reelgood {status}")
+        return json.loads(body)
+
+    def _source_search(self, imdb, key, e2):
+        """Reelgood: the title's slug by its search (the English title first), kept in "found"."""
+        names = e2["names"]
+        titles = ([names["en"]] if names.get("en") else []) + [t for t in names.get("titles", []) if t != names.get("en")]
+        got = None
+        for t in titles[:2]:
+            q = urllib.parse.urlencode({"terms": t, "region": self.country().lower()})
+            hits = self._polite(key, self._rg_json, REELGOOD + "content/search/content?" + q)
+            got = reelgood_match((hits or {}).get("items"), [t] + titles, names["year"])
+            if got:
+                break
+        with self.lock:
+            e3 = self.db.setdefault(imdb, {})
+            e3.setdefault("found_at", {})[key] = time.time()
+            if got:
+                e3.setdefault("found", {})[key] = got
+        return got
 
     def _source_check(self, imdb, key):
         with self.lock:
             e2 = dict(self.db.get(imdb) or {})
         url = self._source_page(key, e2)
         old = ((e2.get("srcres") or {}).get(key) or {})
-        if not url or self._fresh(old):
+        if self._fresh(old):
+            return
+        if not url and self._search_due(key, e2):
+            try:
+                if self._source_search(imdb, key, e2):
+                    with self.lock:
+                        e2 = dict(self.db.get(imdb) or {})
+                    url = self._source_page(key, e2)
+            except Exception as e:  # noqa: BLE001 (a changed API must not break the answer)
+                self.log(f"where: {key} search failed:", e)
+        if not url:
             return
         try:
             status, _u, body = self._polite(key, self.fetch, url)
-            offers = PARSERS[SOURCES[key]["parser"]](body, url, e2.get("cand") or {}) if status == 200 else None
+            if key == "reelgood":
+                offers = (parse_reelgood_offers(body, url, None, REELGOOD_CURRENCY.get(self.country()))
+                          if status == 200 else None)
+            else:
+                offers = PARSERS[SOURCES[key]["parser"]](body, url, e2.get("cand") or {}) if status == 200 else None
             if status in (404, 410):
                 offers = []
             if offers is None:
@@ -842,7 +983,8 @@ class Where:
                 e2.get("fw") is not None or (e2.get("names") and time.time() - e2.get("fw_search_at", 0) > CAND_TTL)):
             todo.append(("filmweb", None))
         for k in self._joined():
-            if self._source_page(k, e2) and not self._fresh((e2.get("srcres") or {}).get(k)):
+            if ((self._source_page(k, e2) or self._search_due(k, e2))
+                    and not self._fresh((e2.get("srcres") or {}).get(k))):
                 todo.append((k, None))
         if self._fw_ok(e2):
             return todo

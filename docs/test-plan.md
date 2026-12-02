@@ -1553,3 +1553,9 @@ Agent 1.30.0 + app (Norway, Japan):
       Prime Video and U-NEXT, FOD rental 330-385 yen, Apple TV purchase 2,100 yen; affiliate tags and the Prime Video
       redirect removed from the links (2026-12-02, laptop, API only)
 - [ ] the app with country JP: yen prices, "Offers from eiga.com and the services' own pages"
+
+Agent 1.31.0 + app (Reelgood: US, CA, GB, AU, NZ):
+- [x] Reelgood on a throwaway agent on the laptop (countries US, GB): Metropolis (1927) found by its search (not the
+      2001 namesake) with Kanopy, hoopla, Pluto TV, Tubi and stores in the US, Prime Video and BFI Player in the UK; a
+      1959 series found as a show, offers from its episodes (2026-12-02, laptop, API only)
+- [ ] the app with country US: dollar prices, "Offers from reelgood.com and the services' own pages"
