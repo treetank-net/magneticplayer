@@ -1517,9 +1517,18 @@ Agent 1.27.0 + app (all services, Filmweb):
       guess from `LANG` said US, fixed), the "filmweb" row; a film → Netflix subscription and ten stores from 8.90 zł,
       another → Prime Video and ten stores; titles cached by 1.26 are fetched again with the Filmweb id
       (2026-12-02, jmpc, agent 1.27.0, API only)
-- [ ] title page: subscriptions as chips, the stores as one "Rent or buy from … (N)" chip that opens into the stores
-      with their prices; the sheet of a store says "Rent from …"; the note under the row names filmweb.pl
-- [ ] a title Filmweb doesn't know (outside Poland, or switched off): the page checks as in 1.26, Prime Video and
-      Crunchyroll checked by the phone from the agent's rules, Disney+ still right
+- [x] title page: subscriptions as chips, the stores as one "Rent or buy from … (N)" chip that opens into the stores
+      with their prices; the sheet of a store says "Rent from … · buy from …"; the note under the row names filmweb.pl
+      (2026-12-02, emulator, v1.261202.1032, agent 1.27.0, Polish UI)
+- [x] a title Filmweb doesn't know (outside Poland, or switched off): the page checks as in 1.26; with Filmweb off in
+      Settings, an anime series: Disney+ and Crunchyroll "checking…", then Disney+ left out (`not_here`) and Crunchyroll
+      shown, both from the agent's rules, both reported to the agent (2026-12-02, emulator, v1.261202.1032); Prime Video
+      on the phone not seen yet (no title on the disks with a Prime Video id)
+- [x] found by this test: Filmweb's search matched the series to a later film of the same name (no date in Wikidata)
+      and its empty list hid the phone's result. Agent 1.27.1: the year from P577 or P580 (a series' start), no search
+      without a year, also the search's matched title (Filmweb keeps a romanised original title), an empty Filmweb
+      list isn't the answer; older matches looked up again. The series now gets Crunchyroll from Filmweb
+      (2026-12-02, jmpc, agent 1.27.1, API)
 - [ ] wishlist badges and the magnet line only for a subscription or a free offer, never for a store
-- [ ] Settings: "Country: Poland", the Filmweb row and its switch
+- [x] Settings: "Country: Poland", the Filmweb row and its switch (off saved on the server) (2026-12-02, emulator,
+      v1.261202.1032)

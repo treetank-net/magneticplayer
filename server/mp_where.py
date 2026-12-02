@@ -39,7 +39,7 @@ FILMWEB = "https://www.filmweb.pl/api/v1"
 BROWSER_UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
                             "Chrome/130.0 Safari/537.36", "Accept-Language": "en"}
 CAND_TTL = 7 * 86400
-CAND_VERSION = 2
+CAND_VERSION = 4
 CHECK_TTL = 86400
 UNKNOWN_TTL = 3600
 PROVIDERS_TTL = 7 * 86400
@@ -224,11 +224,12 @@ def candidates_query(imdbs):
 
 
 def names_query(imdbs):
-    """Original title, English label and year of titles without a Filmweb id (for Filmweb's search)."""
+    """Original title, English label and year (release, or a series' start) of titles without a Filmweb id (for
+    Filmweb's search)."""
     values = " ".join(f'"{i}"' for i in imdbs)
     return ("SELECT ?imdb ?t ?l ?d WHERE { VALUES ?imdb { " + values + " } ?i wdt:P345 ?imdb. "
             "OPTIONAL { ?i wdt:P1476 ?t } OPTIONAL { ?i rdfs:label ?l FILTER(lang(?l) = \"en\") } "
-            "OPTIONAL { ?i wdt:P577 ?d } }")
+            "OPTIONAL { ?i wdt:P577|wdt:P580 ?d } }")
 
 
 def parse_candidates(rows, imdbs):
@@ -443,6 +444,10 @@ class Where:
             with self.lock:
                 for i in part:
                     e2 = self.db.setdefault(i, {})
+                    if e2.get("cv") != CAND_VERSION:
+                        # an older version's Filmweb match may be wrong (before 4: matched without a year or without the search's matched title): look again
+                        for k in ("fw", "fwres", "fw_search_at", "names"):
+                            e2.pop(k, None)
                     e2["cand"], e2["cand_at"], e2["at"], e2["cv"] = got[i]["cand"], now, now, CAND_VERSION
                     if got[i]["fw"] is not None:
                         e2["fw"] = got[i]["fw"]
@@ -469,14 +474,19 @@ class Where:
     def _fw_search(self, names):
         """Filmweb's id for a title without one in Wikidata: its search by the original title, the year within ±1."""
         year = names.get("year")
+        if year is None:
+            # without a year a namesake wins too often (a series matched a later film of the same name)
+            return None
         for t in names.get("titles", [])[:2]:
             hits = self._polite("filmweb", self._fw_json, "/live/search?query=" + urllib.parse.quote(t))
             for h in (hits.get("searchHits") or [])[:4]:
                 if h.get("type") not in ("film", "serial") or not h.get("id"):
                     continue
                 info = self._polite("filmweb", self._fw_json, f"/title/{int(h['id'])}/info")
-                same = _norm(t) in (_norm(info.get("originalTitle")), _norm(info.get("title")))
-                if same and (year is None or abs((info.get("year") or 0) - year) <= 1):
+                # matchedTitle: the name the search matched, in any language (a romanised original title on the
+                # title itself, the English one only there)
+                same = _norm(t) in (_norm(info.get("originalTitle")), _norm(info.get("title")), _norm(h.get("matchedTitle")))
+                if same and abs((info.get("year") or 0) - year) <= 1:
                     return int(h["id"])
         return None
 
@@ -527,8 +537,10 @@ class Where:
         return time.time() - r.get("t", 0) < ttl
 
     def _fw_ok(self, e2):
-        """Filmweb knows the title and answered: it is the whole answer, the services' pages aren't asked."""
-        return self._filmweb() and (e2.get("fwres") or {}).get("state") == "here"
+        """Filmweb knows the title and lists offers: it is the whole answer, the services' pages aren't asked. An
+        empty list isn't trusted (a wrong match, or a service Filmweb doesn't follow): the pages are checked then."""
+        fr = e2.get("fwres") or {}
+        return self._filmweb() and fr.get("state") == "here" and bool(fr.get("offers"))
 
     def _agent_todo(self, e2):
         """The agent's checks still needed for one title: Filmweb, then the services Filmweb doesn't list."""

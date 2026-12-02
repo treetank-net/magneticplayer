@@ -248,6 +248,34 @@ class WhereTest(unittest.TestCase):
         self.assertEqual(w.db["tt0000001"]["fw"], 7)
         self.assertIn("chili", [o["service"] for o in out["offers"]])
 
+    def test_filmweb_search_by_the_matched_title(self):
+        pages = self.fw_pages(fid=8)
+        pages[FW + "/live/search?query=Sintel"] = js({"searchHits": [{"id": 8, "type": "serial", "matchedTitle": "Sintel"}]})
+        pages[FW + "/title/8/info"] = js({"id": 8, "title": "Sintel PL", "originalTitle": "Shinteru", "year": 2010})
+        w = self.make([row("tt0000001", "P1874", "1")], pages, cfg={"where_country": "PL"},
+                      names=[name_row("tt0000001", "Sintel", 2010)])
+        w.title("tt0000001")
+        self.assertEqual(w.db["tt0000001"]["fw"], 8)
+
+    def test_filmweb_search_needs_a_year(self):
+        # a series without a date in Wikidata: a namesake film must not be taken for it
+        pages = self.fw_pages(fid=5)
+        pages[FW + "/live/search?query=Metropolis"] = js({"searchHits": [{"id": 5, "type": "film"}]})
+        pages[FW + "/title/5/info"] = js({"id": 5, "title": "Metropolis", "originalTitle": "Metropolis", "year": 2001})
+        w = self.make([row("tt0000001", "P1874", "1")], pages, cfg={"where_country": "PL"},
+                      names=[{"imdb": {"value": "tt0000001"}, "t": {"value": "Metropolis"}}])
+        w.title("tt0000001")
+        self.assertNotIn("fw", w.db["tt0000001"])
+        self.assertEqual([u for u in self.pages.asked if u.startswith(FW)], [])
+
+    def test_filmweb_empty_list_falls_back_to_the_pages(self):
+        pages = self.fw_pages(offers=[])
+        pages[NF + "1"] = HERE_PAGE
+        w = self.make([row("tt0000001", "P5032", "259945"), row("tt0000001", "P1874", "1")], pages,
+                      cfg={"where_country": "PL"})
+        out = w.title("tt0000001")
+        self.assertEqual([(o["service"], o["state"]) for o in out["offers"]], [("netflix", "here")])
+
     def test_filmweb_failure_falls_back_to_the_pages(self):
         w = self.make([row("tt0000001", "P5032", "1"), row("tt0000001", "P1874", "1")], {NF + "1": HERE_PAGE},
                       cfg={"where_country": "PL"})
