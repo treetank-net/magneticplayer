@@ -1471,7 +1471,8 @@ Agent 1.26.0 (`mp_where.py`; not deployed: jmpc busy with codec tests):
       Netflix PL → `here` with `ads`; a public-domain film with a stale Netflix id → `not_here`), other services
       `phone`; the batched form answers from the cache with `pending`; `/where/open` refuses a non-service address
       (2026-12-01, laptop, API only)
-- [ ] the same on jmpc after deploy; `features.where_to_watch`, `where_open` true there
+- [x] the same on jmpc after deploy; `features.where_to_watch`, `where_open` true there; `/api/config/where` answers
+      (2026-12-02, jmpc, agent 1.26.0, API only)
 - [x] "Open on computer" on the laptop (throwaway agent, Xfce): `xdg-open` → `exo-open` opened the Netflix page in
       Firefox on the screen (2026-12-01, laptop, API call, window seen with `wmctrl`)
 - [ ] the same on jmpc's screen (Cinnamon), and that it wakes the screen
