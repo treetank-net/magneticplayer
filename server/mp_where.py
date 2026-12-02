@@ -41,7 +41,7 @@ FILMWEB = "https://www.filmweb.pl/api/v1"
 BROWSER_UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
                             "Chrome/130.0 Safari/537.36", "Accept-Language": "en"}
 CAND_TTL = 7 * 86400
-CAND_VERSION = 6   # 5: moviepilot ids; 6: ids of the joined sources ("sid")
+CAND_VERSION = 7   # 5: moviepilot ids; 6: ids of the joined sources ("sid"); 7: Filmweb.no and eiga.com ids
 CHECK_TTL = 86400
 UNKNOWN_TTL = 3600
 PROVIDERS_TTL = 7 * 86400
@@ -53,7 +53,8 @@ P_FILMWEB = "P5032"
 MOVIEPILOT = "https://www.moviepilot.de/"
 # Wikidata ids of the title on the sites below, by id family: property → kind (film or series)
 SOURCE_IDS = {"moviepilot": {"P5786": "film", "P5925": "series"},
-              "allocine": {"P1265": "film", "P1267": "series"}}    # AlloCiné, SensaCine, AdoroCinema share them
+              "allocine": {"P1265": "film", "P1267": "series"},    # AlloCiné, SensaCine, AdoroCinema share them
+              "filmwebno": {"P12222": "film"}, "eiga": {"P7222": "film"}}
 # Listing sources: a site that lists the services of a country for a title. "complete": its list is the whole answer
 # (the services' pages aren't asked); otherwise its offers are joined with the page checks (moviepilot missed a
 # subscription service a series was on, 2026-12-02; the AlloCiné family lists subscriptions only). The joined ones
@@ -75,6 +76,11 @@ SOURCES = {
                     "ids": "allocine", "parser": "allocine",
                     "pages": {"film": "https://www.adorocinema.com/filmes/filme-{}/",
                               "series": "https://www.adorocinema.com/series/serie-{}/"}},
+    "filmwebno": {"name": "Filmweb.no", "host": "filmweb.no", "countries": {"NO"}, "complete": False,
+                  "ids": "filmwebno", "parser": "filmwebno",
+                  "pages": {"film": "https://www.filmweb.no/streamingguide/film/{}"}},
+    "eiga": {"name": "eiga.com", "host": "eiga.com", "countries": {"JP"}, "complete": False,
+             "ids": "eiga", "parser": "eiga", "pages": {"film": "https://eiga.com/movie/{}/vods/"}},
 }
 
 # Rules: a page is {status, url (after redirects), title, text}; the first rule whose fields all match gives the state.
@@ -159,13 +165,33 @@ ALLOCINE_KEYS = {"netflix": "netflix", "hbo-max": "hbomax", "hbo-max-pvc": "hbom
                  "crunchyroll": "crunchyroll", "mubi": "mubi", "rakuten-tv": "rakuten", "skyshowtime": "skyshowtime",
                  "google-play": "googleplay", "youtube": "youtube", "movistar": "movistar", "filmin": "filmin",
                  "globoplay": "globoplay", "clarotv": "clarotv"}
+# Filmweb.no's provider names (the logo's alt) → our key and kind; it doesn't say subscription or rent, so the kind
+# comes from the service. Prime Video is mostly a store there (its subscription is left to the page check); the rest
+# get "no-<name>" as a subscription unless the name looks like a store.
+FILMWEBNO_KEYS = {"netflix": ("netflix", "sub"), "prime video": ("prime_store", "rent"), "disney+": ("disney", "sub"),
+                  "max": ("hbomax", "sub"), "hbo max": ("hbomax", "sub"), "skyshowtime": ("skyshowtime", "sub"),
+                  "viaplay": ("viaplay", "sub"), "tv 2 play": ("tv2play", "sub"), "telia play": ("teliaplay", "sub"),
+                  "altibox": ("altibox", "sub"), "nrk tv": ("nrktv", "free"), "filmoteket": ("filmoteket", "free"),
+                  "mubi": ("mubi", "sub"), "crunchyroll": ("crunchyroll", "sub"), "paramount+": ("paramount", "sub"),
+                  "apple tv+": ("apple", "sub"), "apple tv": ("itunes", "rent"), "youtube": ("youtube", "rent"),
+                  "google play": ("googleplay", "rent"), "rakutentv": ("rakuten", "rent"),
+                  "rakuten tv": ("rakuten", "rent"), "sf anytime": ("sfanytime", "rent"),
+                  "blockbuster": ("blockbuster", "rent"), "vega hjemmekino": ("vega", "rent"),
+                  "viaplay store": ("viaplaystore", "rent")}
+# eiga.com's row ids (vod-detail-<slug>) → our keys; the rest get "jp-<slug>". "amazon": Prime Video or its store
+EIGA_KEYS = {"netflix": "netflix", "disney": "disney", "disneyplus": "disney", "apple": "itunes",
+             "appletvplus": "apple", "crunchyroll": "crunchyroll", "unext": "unext", "hulu": "hulu", "fod": "fod",
+             "dmmtv": "dmmtv", "abema": "abema", "lemino": "lemino", "telasa": "telasa", "wowow": "wowow"}
+EIGA_KINDS = {"subscription": "sub", "free": "free", "rental": "rent", "sell": "rent"}
+
 # names of services that have no row in SERVICES, for sources that give only a slug
 EXTRA_NAMES = {"canalplus": "Canal+", "clarotv": "Claro TV+", "globoplay": "Globoplay", "movistar": "Movistar Plus+",
                "filmin": "Filmin", "googleplay": "Google Play", "youtube": "YouTube", "itunes": "Apple TV (store)",
                "prime_store": "Prime Video (store)", "mubi": "MUBI", "rakuten": "Rakuten TV", "skyshowtime": "SkyShowtime",
                "ac-looke": "Looke", "ac-telecine": "Telecine", "ac-francetv": "france.tv", "ac-tf1-plus": "TF1+",
-               "ac-m6-plus": "M6+", "ac-arte": "Arte", "ac-atresplayer": "Atresplayer", "ac-rtve-play": "RTVE Play"}
-AFFILIATE = re.compile(r"^(tag|at|ct|affiliate|partner_id|utm_[a-z]+)$")
+               "ac-m6-plus": "M6+", "ac-arte": "Arte", "ac-atresplayer": "Atresplayer", "ac-rtve-play": "RTVE Play",
+               "apple": "Apple TV"}
+AFFILIATE = re.compile(r"^(tag|at|ct|affiliate|partner_id|utm_[a-z]+|subId\d|adid|cid|rid|from|uo)$")
 IMDB = re.compile(r"tt\d{5,10}")
 STATE_ORDER = {"here": 0, "phone": 1, "unknown": 2, "not_here": 3}
 KIND_ORDER = {"sub": 0, "free": 1, "rent": 2}
@@ -385,7 +411,7 @@ def _clean_link(url):
     """An offer's link without affiliate tags, https; None if it isn't a web address."""
     if not isinstance(url, str) or not re.match(r"^https?://", url):
         return None
-    u = urllib.parse.urlsplit(url)
+    u = urllib.parse.urlsplit(url.replace("?", "&").replace("&", "?", 1) if url.count("?") > 1 else url)
     q = [(k, v) for k, v in urllib.parse.parse_qsl(u.query, keep_blank_values=True) if not AFFILIATE.match(k)]
     path = re.sub(r"/ref=moviepilot\b.*$", "", u.path)
     return urllib.parse.urlunsplit(("https", u.netloc, path, urllib.parse.urlencode(q), ""))
@@ -472,7 +498,78 @@ def parse_moviepilot_offers(page, url=None, cand=None):
     return list(out.values())
 
 
-PARSERS = {"moviepilot": parse_moviepilot_offers, "allocine": parse_allocine_offers}
+def parse_filmwebno_offers(page, url=None, cand=None):
+    """Filmweb.no's streaming guide page (HTML) → our offers (state here): the provider links (`…_StreamingProvider`
+    with the service's logo; "Store" in the logo's file name = the store). No kinds or prices on the page: the kind
+    comes from FILMWEBNO_KEYS. None if the page isn't a guide page."""
+    if not page or "StreamingProviderList" not in page:
+        return [] if page and "Streamingguide" in page[:20000] else None
+    out = {}
+    for m in re.finditer(r'<a class="[^"]*_StreamingProvider"[^>]*href="([^"]+)"[^>]*>\s*<img[^>]*src="([^"]*)"'
+                         r'[^>]*alt="([^"]*)"', page):
+        link = _clean_link(html.unescape(m.group(1)))
+        name = html.unescape(m.group(3)).strip()
+        if not link or not name:
+            continue
+        low = name.lower()
+        key, kind = FILMWEBNO_KEYS.get(low) or ("no-" + re.sub(r"[^a-z0-9]+", "-", low).strip("-"),
+                                                "rent" if re.search(r"store|kino|anytime", low) else "sub")
+        if key == "itunes" and "store" not in m.group(2).lower():
+            key, kind = "apple", "sub"
+        svc = SERVICES.get(key) or {}
+        out.setdefault(key, {"service": key, "name": svc.get("name") or EXTRA_NAMES.get(key) or
+                             {"RakutenTv": "Rakuten TV"}.get(name, name),
+                             "kind": kind, "state": "here", "link": link, "source": "filmwebno"})
+    return list(out.values())
+
+
+def _yen(text):
+    m = re.search(r"([0-9][0-9,]*)円", text or "")
+    return int(m.group(1).replace(",", "")) if m else None
+
+
+def parse_eiga_offers(page, url=None, cand=None):
+    """eiga.com's /movie/<id>/vods/ page (HTML) → our offers (state here): one row per service
+    (`<li id="vod-detail-<slug>">`) with badges (subscription, free, rental, sell) and a price; a subscription's price
+    is the plan's, not the title's, so only rental and sell prices are kept (JPY). The link: the row's button, with an
+    affiliate redirect's `u=` target taken out. None if the page has no service list."""
+    if not page or 'id="vod-list"' not in page:
+        return None
+    k = page.find('id="vod-list"')
+    e = page.find('id="vod-introduce"', k)
+    out = {}
+    for li in re.split(r'<li id="vod-detail-', page[k:e if e > 0 else None])[1:]:
+        slug = li.split('"', 1)[0]
+        badges = [EIGA_KINDS[b] for b in re.findall(r'stream-badge--([a-z]+)"', li) if b in EIGA_KINDS]
+        name = re.search(r'vod-service-row__name">([^<]{1,60})<', li)
+        href = re.search(r'vod-service-row__cta[^>]*href="([^"]+)"', li)
+        if not badges or not name:
+            continue
+        kind = min(badges, key=KIND_ORDER.get)
+        link = html.unescape(href.group(1)) if href else url
+        q = urllib.parse.parse_qs(urllib.parse.urlsplit(link).query)
+        if "sjv.io" in link and q.get("u"):
+            link = q["u"][0]
+        link = _clean_link(re.sub(r"/c_txt=[^/?]*", "", link)) or url
+        key = ("prime" if kind == "sub" else "prime_store") if slug == "amazon" else EIGA_KEYS.get(slug, "jp-" + slug)
+        if key == "itunes" and kind == "sub":
+            key = "apple"
+        svc = SERVICES.get(key) or {}
+        offer = {"service": key, "name": svc.get("name") or EXTRA_NAMES.get(key) or html.unescape(name.group(1)).strip(),
+                 "kind": kind,
+                 "state": "here", "link": link, "source": "eiga"}
+        price = _yen(re.search(r'vod-service-row__price">([^<]*)<', li).group(1)
+                     if 'vod-service-row__price">' in li else "")
+        if kind == "rent" and price:
+            offer["rent_from" if "rent" in [EIGA_KINDS.get(b) for b in re.findall(r'stream-badge--(rental)"', li)]
+                  else "buy_from"] = price
+            offer["currency"] = "JPY"
+        out.setdefault(key, offer)
+    return list(out.values())
+
+
+PARSERS = {"moviepilot": parse_moviepilot_offers, "allocine": parse_allocine_offers,
+           "filmwebno": parse_filmwebno_offers, "eiga": parse_eiga_offers}
 
 
 class Where:

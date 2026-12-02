@@ -70,7 +70,7 @@ import mp_subfiles
 import mp_watch
 import mp_where
 
-VERSION = "1.29.0"
+VERSION = "1.30.0"
 API_LEVEL = 2  # /api/info: id, features, power; device tokens, tickets, player/open with a url
 
 

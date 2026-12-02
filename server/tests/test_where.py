@@ -65,6 +65,23 @@ AC_PAGE = """<html><title>Filme</title>
 <span class="ACrX#data-affiliation-type=svod&amp;data-provider=clarotv&amp;data-entity-id=1"></span>
 <span class="ACrX#data-affiliation-type=svod&amp;data-provider=netflix&amp;data-entity-id=1"></span>
 </html>"""
+NO_PAGE = """<html><title>Metropolis - strømme online - Streamingguide - Filmweb</title>
+<div class="UiXLAq_StreamingProviderList">
+<a class="QfVYZa_ProviderLink UiXLAq_StreamingProvider" href="https://www.netflix.com/no-nb/title/1" target="_blank"><img class="i" src="/providerlogos/netflix.svg" alt="Netflix"/></a>
+<a class="QfVYZa_ProviderLink UiXLAq_StreamingProvider" href="https://itunes.apple.com/movie/m/id1?uo=5?at=10" target="_blank"><img class="i" src="/providerlogos/NO_Apple_TV_Store_Hvit.svg" alt="Apple TV"/></a>
+<a class="QfVYZa_ProviderLink UiXLAq_StreamingProvider" href="https://www.rakuten.tv/no/movies/m?from=filmweb" target="_blank"><img class="i" src="/providerlogos/r.svg" alt="RakutenTv"/></a>
+<a class="QfVYZa_ProviderLink UiXLAq_StreamingProvider" href="https://example.no/film/1?utm_source=filmweb.no&amp;utm_medium=site" target="_blank"><img class="i" src="/providerlogos/x.svg" alt="Nytt Kino"/></a>
+</div></html>"""
+JP_PAGE = """<html><h2 id="vod-list">Metropolis</h2><ul class="vod-service-list">
+<li id="vod-detail-amazon" class="vod-service-row"><p class="vod-service-row__status"><span class="stream-badge stream-badge--subscription">見放題</span><span class="vod-service-row__price"> 月額600円（税込）～ </span></p><h3 class="vod-service-row__name">Amazon Prime Video</h3>
+<a class="vod-service-row__cta stream-btn--secondary" href="https://primevideojapan.sjv.io/c/1/2/3?u=https%3A%2F%2Fwww.amazon.co.jp%2Fdp%2FB0&amp;subId1=eiga">x</a></li>
+<li id="vod-detail-unext" class="vod-service-row"><span class="stream-badge stream-badge--subscription">見放題</span><h3 class="vod-service-row__name">U-NEXT</h3>
+<a class="vod-service-row__cta" href="https://www.video.unext.jp/title/SID1/c_txt=b?rid=SID1&amp;utm_medium=a_n">x</a></li>
+<li id="vod-detail-apple" class="vod-service-row"><span class="stream-badge stream-badge--sell">購入</span><span class="vod-service-row__price"> 2,100円 </span><h3 class="vod-service-row__name">Apple TV</h3>
+<a class="vod-service-row__cta" href="https://tv.apple.com/jp/movie/m/umc.1?ct=eiga">x</a></li>
+<li id="vod-detail-fod" class="vod-service-row"><span class="stream-badge stream-badge--rental">レンタル</span><span class="vod-service-row__price"> 385円 </span><h3 class="vod-service-row__name">FODプレミアム</h3>
+<a class="vod-service-row__cta" href="https://fod.fujitv.co.jp/title/1/">x</a></li>
+</ul><h2 id="vod-introduce">x</h2></html>"""
 MP_PAGE = ('<html><script id="__NEXT_DATA__" type="application/json">' + json.dumps({"props": {"initialProps": {
     "pageProps": {"listOfLists": {"item": {"serializedAttributes": {"offers": [
         {"name": "Netflix", "url": "https://www.netflix.com/title/1", "offersFlat": True},
@@ -336,6 +353,37 @@ class WhereTest(unittest.TestCase):
         w2 = self.make([row("tt0000002", "P1265", "1")], pages, cfg={"where_country": "PL"})
         w2.title("tt0000002")
         self.assertEqual([u for u in self.pages.asked if "sensacine" in u], [])
+
+    # ---- Filmweb.no (Norway) and eiga.com (Japan)
+    def test_filmwebno_offers(self):
+        by = {o["service"]: o for o in mp_where.parse_filmwebno_offers(NO_PAGE)}
+        self.assertEqual({k: o["kind"] for k, o in by.items()},
+                         {"netflix": "sub", "itunes": "rent", "rakuten": "rent", "no-nytt-kino": "rent"})
+        self.assertEqual(by["itunes"]["link"], "https://itunes.apple.com/movie/m/id1")      # "?uo=5?at=…" removed
+        self.assertEqual(by["rakuten"]["link"], "https://www.rakuten.tv/no/movies/m")
+        self.assertEqual(by["no-nytt-kino"]["link"], "https://example.no/film/1")
+        self.assertEqual(by["rakuten"]["name"], "Rakuten TV")
+        self.assertEqual(mp_where.parse_filmwebno_offers("<title>X - Streamingguide - Filmweb</title>"), [])
+        self.assertIsNone(mp_where.parse_filmwebno_offers("<html>error</html>"))
+
+    def test_eiga_offers(self):
+        by = {o["service"]: o for o in mp_where.parse_eiga_offers(JP_PAGE, "https://eiga.com/movie/1/vods/")}
+        self.assertEqual({k: o["kind"] for k, o in by.items()},
+                         {"prime": "sub", "unext": "sub", "itunes": "rent", "fod": "rent"})
+        self.assertEqual(by["prime"]["link"], "https://www.amazon.co.jp/dp/B0")      # the redirect's target
+        self.assertNotIn("rent_from", by["prime"])                                  # a plan's price, not the title's
+        self.assertEqual(by["unext"]["link"], "https://www.video.unext.jp/title/SID1")
+        self.assertEqual((by["itunes"].get("buy_from"), by["itunes"]["currency"]), (2100, "JPY"))
+        self.assertEqual(by["fod"]["rent_from"], 385)
+        self.assertEqual(mp_where.parse_eiga_offers('<h2 id="vod-list">x</h2><p>none</p>', "u"), [])
+        self.assertIsNone(mp_where.parse_eiga_offers("<html></html>", "u"))
+
+    def test_eiga_in_japan(self):
+        pages = {"https://eiga.com/movie/7/vods/": (200, "", JP_PAGE)}
+        w = self.make([row("tt0000001", "P7222", "7")], pages, cfg={"where_country": "JP"})
+        out = w.title("tt0000001")
+        self.assertEqual({o["service"]: o["source"] for o in out["offers"]}["fod"], "eiga")
+        self.assertEqual(out["sources"][0]["host"], "eiga.com")
 
     def test_filmweb_search_needs_a_year(self):
         # a series without a date in Wikidata: a namesake film must not be taken for it

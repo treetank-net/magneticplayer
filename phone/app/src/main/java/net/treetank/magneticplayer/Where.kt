@@ -76,7 +76,7 @@ import org.json.JSONObject
 /** [kind]: "sub", "free" or "rent" (rent or buy); prices in [currency]; [rules] for a phone check (agent 1.27+). */
 /** Listing sites the agent joins with its page checks, by the offers' `source` (the agent's SOURCES). */
 val JOINED_HOSTS = mapOf("moviepilot" to "moviepilot.de", "allocine" to "allocine.fr", "sensacine" to "sensacine.com",
-    "adorocinema" to "adorocinema.com")
+    "adorocinema" to "adorocinema.com", "filmwebno" to "filmweb.no", "eiga" to "eiga.com")
 
 data class WhereOffer(val service: String, val name: String, val kind: String, val state: String, val link: String, val ads: Boolean,
                       val rentFrom: Double? = null, val buyFrom: Double? = null, val currency: String? = null, val until: String? = null,

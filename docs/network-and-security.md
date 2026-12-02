@@ -45,7 +45,7 @@ MagneticPlayer is designed for a home network:
   Agent 1.27+: in Poland it first asks filmweb.pl's public JSON API for the title's offers (the Filmweb id comes from
   Wikidata, else from a Filmweb search by the original title and year); `"where_check": {"filmweb": false}` turns that
   off. Agent 1.28+: in Germany it reads the title's public page on moviepilot.de (`"moviepilot": false` turns it off); agent 1.29+ likewise allocine.fr, sensacine.com and adorocinema.com in France,
-  Spain and Brazil.
+  Spain and Brazil; agent 1.30+ filmweb.no in Norway and eiga.com in Japan.
   Services that need a real browser are checked by the phone in a hidden WebView, the same way.
   "Open on computer" opens a service's page in the computer's browser; only the services' sites are accepted.
 

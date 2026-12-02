@@ -1533,6 +1533,12 @@ Agent 1.27.0 + app (all services, Filmweb):
 - [x] Settings: "Country: Poland", the Filmweb row and its switch (off saved on the server) (2026-12-02, emulator,
       v1.261202.1032)
 
+Agent 1.28.0 + app (other countries, `docs/research-where-to-watch-countries.md`):
+- [x] moviepilot.de for Germany on a throwaway agent on the laptop (country DE): a series with only shops on
+      moviepilot and HBO Max found by the page check, a Netflix series, a public-domain film rented on Amazon from
+      0.99 €; "Disney Plus" mapped to Disney+; a 0.01 € placeholder price dropped (2026-12-02, laptop, API only)
+- [ ] the app with country DE: EUR prices, "Offers from moviepilot.de and the services' own pages", the Settings row
+
 Agent 1.29.0 + app (the AlloCiné family):
 - [x] allocine.fr / sensacine.com / adorocinema.com on a throwaway agent on the laptop (countries FR, ES, BR): HBO Max
       and Canal+ in France, HBO Max, Prime Video and Filmin in Spain, Prime Video, Claro TV+, HBO Max and Looke in
@@ -1541,8 +1547,9 @@ Agent 1.29.0 + app (the AlloCiné family):
 - [ ] the app with country FR: "Offers from allocine.fr and the services' own pages", the Settings row, an AlloCiné
       offer opens the service's own link
 
-Agent 1.28.0 + app (other countries, `docs/research-where-to-watch-countries.md`):
-- [x] moviepilot.de for Germany on a throwaway agent on the laptop (country DE): a series with only shops on
-      moviepilot and HBO Max found by the page check, a Netflix series, a public-domain film rented on Amazon from
-      0.99 €; "Disney Plus" mapped to Disney+; a 0.01 € placeholder price dropped (2026-12-02, laptop, API only)
-- [ ] the app with country DE: EUR prices, "Offers from moviepilot.de and the services' own pages", the Settings row
+Agent 1.30.0 + app (Norway, Japan):
+- [x] filmweb.no and eiga.com on a throwaway agent on the laptop (countries NO, JP): Metropolis (1927) in Norway on
+      Altibox and Telia Play, in stores (Apple TV, Prime Video, Rakuten TV, SF Anytime, YouTube); a film in Japan on
+      Prime Video and U-NEXT, FOD rental 330-385 yen, Apple TV purchase 2,100 yen; affiliate tags and the Prime Video
+      redirect removed from the links (2026-12-02, laptop, API only)
+- [ ] the app with country JP: yen prices, "Offers from eiga.com and the services' own pages"
