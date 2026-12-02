@@ -106,6 +106,14 @@ before. Only Poland: for other countries the same API lists a handful of service
 request per second to filmweb.pl, cached like the checks. It is the same kind of scraping as the page checks, of one
 site instead of many. Other countries: see the open questions.
 
+**moviepilot.de, Germany (agent 1.28).** The first country from the research below. Its title pages
+(`/movies/<id>`, `/serie/<id>`, id from Wikidata P5786 / P5925; robots.txt allows them, not its API or search) carry
+the offers in the page's Next.js data: services and shops with deep links, flat (subscription) / rent / buy and prices
+(a series' per season: the lowest is shown). Affiliate tags are removed from the links. It missed a subscription a
+series was on (2026-12-02), so unlike Filmweb it isn't the whole answer: its offers are joined with the page checks
+(a service it lists wins over a page check). A listing source is a row of `mp_where.SOURCES` with `complete` true or
+false; the next countries go the same way.
+
 **Country.** `where_country` in the config, else the system's time zone (Europe/Warsaw → PL; many systems run in English, so the language says little), else the locale's region; it picks Filmweb (PL only) and the
 country part of Apple TV's links. Set in Settings (`POST /api/config/where {"country"}`).
 
@@ -207,7 +215,7 @@ Each step is a release of its own.
 site with offer data, reachable from the IMDb id through Wikidata: moviepilot.de (DE), ČSFD (CZ/SK), the AlloCiné
 family (FR/ES/BR), Filmweb.no (NO), eiga.com (JP), and Reelgood's undocumented API for US/UK/CA/AU/NZ. None found for
 NL/BE, SE/DK/FI, IT, UA: there the per-service page checks are the only no-key answer. Each would be one module like
-the Filmweb one, chosen by `where_country`; not started.
+the Filmweb one, chosen by `where_country`. Germany (moviepilot) done in agent 1.28; the others not started.
 
 ## Open questions for the owner
 

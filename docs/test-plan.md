@@ -1532,3 +1532,9 @@ Agent 1.27.0 + app (all services, Filmweb):
 - [ ] wishlist badges and the magnet line only for a subscription or a free offer, never for a store
 - [x] Settings: "Country: Poland", the Filmweb row and its switch (off saved on the server) (2026-12-02, emulator,
       v1.261202.1032)
+
+Agent 1.28.0 + app (other countries, `docs/research-where-to-watch-countries.md`):
+- [x] moviepilot.de for Germany on a throwaway agent on the laptop (country DE): a series with only shops on
+      moviepilot and HBO Max found by the page check, a Netflix series, a public-domain film rented on Amazon from
+      0.99 €; "Disney Plus" mapped to Disney+; a 0.01 € placeholder price dropped (2026-12-02, laptop, API only)
+- [ ] the app with country DE: EUR prices, "Offers from moviepilot.de and the services' own pages", the Settings row

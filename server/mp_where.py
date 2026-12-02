@@ -1,11 +1,13 @@
 """Where to watch: streaming services that have a title in this household's country (docs/plan-streaming.md).
 
-Keyed by the IMDb id only (no file names or device details go anywhere). Two sources:
+Keyed by the IMDb id only (no file names or device details go anywhere). Two kinds of sources:
 
 1. **Filmweb** (the main source in Poland, agent 1.27+): filmweb.pl's public JSON API lists, per title, every VOD
    service in Poland that has it (~60 services, Polish ones included) with a link to the title, subscription / rent /
    buy and prices. The IMDb → Filmweb id comes from Wikidata (P5032) or, without one, from Filmweb's search by the
-   original title and year (both from Wikidata).
+   original title and year (both from Wikidata). Its list is the whole answer when it has offers.
+   **moviepilot.de** (Germany, agent 1.28+): the title page's data lists services and shops with prices; its id comes
+   from Wikidata (P5786, P5925). It misses services, so its offers are joined with the page checks below.
 2. **The services' own pages** (the backup, and the only source outside Poland): the services' ids of the title come
    from Wikidata; a rule list per service (`SERVICES[...]["rules"]`, data, not code) reads the title's public page and
    says `here`, `not_here` or `unknown`. Services whose page answers a plain request are checked by the agent
@@ -39,7 +41,7 @@ FILMWEB = "https://www.filmweb.pl/api/v1"
 BROWSER_UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
                             "Chrome/130.0 Safari/537.36", "Accept-Language": "en"}
 CAND_TTL = 7 * 86400
-CAND_VERSION = 4
+CAND_VERSION = 5   # 5: moviepilot ids
 CHECK_TTL = 86400
 UNKNOWN_TTL = 3600
 PROVIDERS_TTL = 7 * 86400
@@ -48,6 +50,15 @@ BATCH = 50          # titles per Wikidata query and per list request
 GAP = 1.0           # seconds between two requests to one site
 FILMWEB_COUNTRIES = {"PL"}   # Filmweb lists only a handful of services elsewhere (US, GB: 7)
 P_FILMWEB = "P5032"
+MOVIEPILOT = "https://www.moviepilot.de/"
+MOVIEPILOT_COUNTRIES = {"DE"}   # its shops are German ones; AT and CH not checked
+P_MOVIEPILOT = {"P5786": "movies/", "P5925": "serie/"}
+# Listing sources: a site that lists every service of a country for a title. "complete": its list is the whole answer
+# (the services' pages aren't asked); otherwise its offers are joined with the page checks (moviepilot missed a
+# subscription service a series was on, 2026-12-02).
+SOURCES = {"filmweb": {"name": "Filmweb", "host": "filmweb.pl", "countries": FILMWEB_COUNTRIES, "complete": True},
+           "moviepilot": {"name": "moviepilot", "host": "moviepilot.de", "countries": MOVIEPILOT_COUNTRIES,
+                          "complete": False}}
 
 # Rules: a page is {status, url (after redirects), title, text}; the first rule whose fields all match gives the state.
 # Fields: "status" (a number or a list), "url" / "title" / "text" (regexes, case-insensitive, searched); "ads": a regex
@@ -116,6 +127,14 @@ OPEN_HOSTS = re.compile(r"^https://([a-z0-9-]+\.)*(netflix\.com|disneyplus\.com|
                         r"amazon\.[a-z.]+|apple\.com|crunchyroll\.com|paramountplus\.com|skyshowtime\.com|"
                         r"player\.pl|canalplus\.com|polsatboxgo\.pl|cda\.pl|youtube\.com|tv\.google\.com|"
                         r"play\.google\.com|chili\.com|rakuten\.tv|mubi\.com|vod\.tvp\.pl)(/|$)")
+# moviepilot's offer names (lower case) → our keys; the rest get "mp-<name>"
+MOVIEPILOT_KEYS = {"netflix": "netflix", "amazon prime video": "prime", "prime video": "prime",
+                   "amazon video": "prime_store", "disney+": "disney", "disney plus": "disney", "apple tv+": "apple", "wow": "wow",
+                   "rtl+": "rtlplus", "joyn": "joyn", "joyn plus+": "joyn", "magenta tv": "magentatv",
+                   "google play": "googleplay", "youtube": "youtube", "maxdome store": "maxdome",
+                   "sky store": "skystore", "chili": "chili", "rakuten tv": "rakuten", "paramount+": "paramount",
+                   "paramount plus": "paramount", "mubi": "mubi", "crunchyroll": "crunchyroll", "hbo max": "hbomax"}
+AFFILIATE = re.compile(r"^(tag|at|ct|affiliate|partner_id|utm_[a-z]+)$")
 IMDB = re.compile(r"tt\d{5,10}")
 STATE_ORDER = {"here": 0, "phone": 1, "unknown": 2, "not_here": 3}
 KIND_ORDER = {"sub": 0, "free": 1, "rent": 2}
@@ -218,7 +237,7 @@ def _sparql(query, timeout=30):
 
 def candidates_query(imdbs):
     values = " ".join(f'"{i}"' for i in imdbs)
-    props = " ".join(f"wdt:{p}" for p in list(PROP_SERVICE) + [P_FILMWEB])
+    props = " ".join(f"wdt:{p}" for p in list(PROP_SERVICE) + [P_FILMWEB] + list(P_MOVIEPILOT))
     return ("SELECT ?imdb ?p ?v WHERE { VALUES ?imdb { " + values + " } ?i wdt:P345 ?imdb. VALUES ?p { " + props
             + " } ?i ?p ?v }")
 
@@ -233,10 +252,11 @@ def names_query(imdbs):
 
 
 def parse_candidates(rows, imdbs):
-    """SPARQL rows → {imdb: {"cand": {service: link}, "fw": filmweb id or None}} (the first property listed for a
-    service wins: newer ids first). Links may hold "{cc}" (see `localize`)."""
+    """SPARQL rows → {imdb: {"cand": {service: link}, "fw": filmweb id or None, "mp": moviepilot path or None}} (the
+    first property listed for a service wins: newer ids first). Links may hold "{cc}" (see `localize`)."""
     found = {i: {} for i in imdbs}
     fw = {i: None for i in imdbs}
+    mp = {i: None for i in imdbs}
     for b in rows:
         imdb = (b.get("imdb") or {}).get("value")
         p = ((b.get("p") or {}).get("value") or "").rsplit("/", 1)[-1]
@@ -247,6 +267,10 @@ def parse_candidates(rows, imdbs):
             if v.isdigit():
                 fw[imdb] = int(v)
             continue
+        if p in P_MOVIEPILOT:
+            if re.fullmatch(r"[a-z0-9-]{1,120}", v):
+                mp[imdb] = P_MOVIEPILOT[p] + v
+            continue
         if p not in PROP_SERVICE:
             continue
         key, url = PROP_SERVICE[p]
@@ -254,7 +278,7 @@ def parse_candidates(rows, imdbs):
         old = found[imdb].get(key)
         if old is None or order.index(p) < order.index(old[0]):
             found[imdb][key] = (p, url.replace("{}", urllib.parse.quote(v, safe="/-_.:")))
-    return {i: {"cand": {k: link for k, (_, link) in d.items()}, "fw": fw[i]} for i, d in found.items()}
+    return {i: {"cand": {k: link for k, (_, link) in d.items()}, "fw": fw[i], "mp": mp[i]} for i, d in found.items()}
 
 
 def parse_names(rows):
@@ -321,12 +345,73 @@ def parse_filmweb_offers(rows, providers, now_iso):
     return list(out.values())
 
 
+def _clean_link(url):
+    """An offer's link without affiliate tags, https; None if it isn't a web address."""
+    if not isinstance(url, str) or not re.match(r"^https?://", url):
+        return None
+    u = urllib.parse.urlsplit(url)
+    q = [(k, v) for k, v in urllib.parse.parse_qsl(u.query, keep_blank_values=True) if not AFFILIATE.match(k)]
+    path = re.sub(r"/ref=moviepilot\b.*$", "", u.path)
+    return urllib.parse.urlunsplit(("https", u.netloc, path, urllib.parse.urlencode(q), ""))
+
+
+def _offer_lists(o):
+    """Every "offers" list of dicts inside a parsed JSON tree."""
+    if isinstance(o, dict):
+        for k, v in o.items():
+            if k == "offers" and isinstance(v, list) and v and all(isinstance(x, dict) for x in v):
+                yield v
+            else:
+                yield from _offer_lists(v)
+    elif isinstance(o, list):
+        for v in o:
+            yield from _offer_lists(v)
+
+
+def parse_moviepilot_offers(page):
+    """moviepilot.de's title page (HTML) → our offers (state here): the offers list in the page's Next.js data. A
+    series' prices are per season (`data`): the lowest is kept. None if the page has no such data."""
+    m = re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', page or "", re.S)
+    if not m:
+        return None
+    try:
+        tree = json.loads(m.group(1))
+    except ValueError:
+        return None
+    lists = list(_offer_lists(tree))
+    if not lists:
+        return [] if '"listOfLists"' in m.group(1) else None
+    out = {}
+    for o in lists[0]:
+        name = str(o.get("name") or "").strip()
+        parts = [o] + [x for x in (o.get("data") or {}).values() if isinstance(x, dict)]
+        link = next((c for c in (_clean_link(x.get("url")) for x in parts) if c), None)
+        if not name or not link:
+            continue
+        flat = any(x.get("offersFlat") for x in parts)
+        low = name.lower()
+        key = MOVIEPILOT_KEYS.get(low) or ("apple" if low == "apple tv" and flat else "itunes" if low == "apple tv"
+                                           else "mp-" + re.sub(r"[^a-z0-9]+", "-", low).strip("-"))
+        offer = {"service": key, "name": name, "kind": "sub" if flat else "rent", "state": "here", "link": link,
+                 "source": "moviepilot"}
+        for f, keys in (("rent_from", ("priceRent", "seasonPriceRent")), ("buy_from", ("priceBuy", "seasonPriceBuy"))):
+            # under 0.50 is a placeholder (0.01 seen for a whole series), not a price
+            vals = [x[k] for x in parts for k in keys if isinstance(x.get(k), (int, float)) and x[k] >= 0.5]
+            if vals:
+                offer[f] = min(vals)
+                offer["currency"] = "EUR"
+        if key in out and KIND_ORDER[out[key]["kind"]] <= KIND_ORDER[offer["kind"]]:
+            continue
+        out[key] = offer
+    return list(out.values())
+
+
 class Where:
     def __init__(self, path, cfg, ident, log, fetch=None, sparql=None):
         self.path, self.cfg, self.ident, self.log = path, cfg, ident, log
         self.fetch, self.sparql = fetch or _fetch, sparql or _sparql
         self.lock = threading.Lock()
-        self.svc_locks = {k: threading.Lock() for k in list(SERVICES) + ["filmweb"]}
+        self.svc_locks = {k: threading.Lock() for k in list(SERVICES) + list(SOURCES)}
         self.last = {}
         self.filling = set()
         self.providers = {}         # Filmweb's services by id, with the time they were fetched
@@ -363,7 +448,10 @@ class Where:
         return (self.cfg.get("where_check") or {}).get(key, True) is not False
 
     def _filmweb(self):
-        return self.country() in FILMWEB_COUNTRIES and self._enabled("filmweb")
+        return self._source_on("filmweb")
+
+    def _source_on(self, key):
+        return self.country() in SOURCES[key]["countries"] and self._enabled(key)
 
     @staticmethod
     def _check_of(key):
@@ -372,17 +460,16 @@ class Where:
 
     def settings(self):
         """For the app's "Services and keys": the switch, the sources and each service's check and where it runs."""
-        rows = []
-        if self.country() in FILMWEB_COUNTRIES:
-            rows.append({"service": "filmweb", "name": "Filmweb", "check": "agent", "source": True,
-                         "on": self._enabled("filmweb")})
+        rows = [{"service": k, "name": src["name"], "host": src["host"], "check": "agent", "source": True,
+                 "complete": src["complete"], "on": self._enabled(k)}
+                for k, src in SOURCES.items() if self.country() in src["countries"]]
         rows += [{"service": k, "name": s["name"], "check": self._check_of(k), "on": self._enabled(k)}
                  for k, s in SERVICES.items()]
         return {"enabled": self.cfg.get("where", True) is not False, "online": bool(self.ident.online),
                 "country": self.country(), "services": rows}
 
     def set_settings(self, d, save):
-        """{"enabled"?: bool, "checks"?: {service|"filmweb": bool}, "country"?: "PL"|""} → settings()."""
+        """{"enabled"?: bool, "checks"?: {service or source: bool}, "country"?: "PL"|""} → settings()."""
         if "enabled" in d:
             self.cfg["where"] = bool(d["enabled"])
         if "country" in d:
@@ -394,7 +481,7 @@ class Where:
             else:
                 raise ValueError("bad country")
         checks = d.get("checks") or {}
-        if not isinstance(checks, dict) or any(k not in SERVICES and k != "filmweb" for k in checks):
+        if not isinstance(checks, dict) or any(k not in SERVICES and k not in SOURCES for k in checks):
             raise ValueError("unknown service")
         if checks:
             cur = dict(self.cfg.get("where_check") or {})
@@ -444,10 +531,15 @@ class Where:
             with self.lock:
                 for i in part:
                     e2 = self.db.setdefault(i, {})
-                    if e2.get("cv") != CAND_VERSION:
-                        # an older version's Filmweb match may be wrong (before 4: matched without a year or without the search's matched title): look again
+                    if (e2.get("cv") or 0) < 4:
+                        # an older version's Filmweb match may be wrong (before 4: matched without a year or without
+                        # the search's matched title): look again
                         for k in ("fw", "fwres", "fw_search_at", "names"):
                             e2.pop(k, None)
+                    if got[i]["mp"]:
+                        e2["mp"] = got[i]["mp"]
+                    else:
+                        e2.pop("mp", None)
                     e2["cand"], e2["cand_at"], e2["at"], e2["cv"] = got[i]["cand"], now, now, CAND_VERSION
                     if got[i]["fw"] is not None:
                         e2["fw"] = got[i]["fw"]
@@ -519,6 +611,28 @@ class Where:
         with self.lock:
             self.db.setdefault(imdb, {})["fwres"] = res
 
+    # ---- step 2a': moviepilot (Germany; joined with the page checks)
+    def _moviepilot_check(self, imdb):
+        with self.lock:
+            e2 = dict(self.db.get(imdb) or {})
+        path = e2.get("mp")
+        if not path or self._fresh(e2.get("mpres")):
+            return
+        try:
+            status, _u, body = self._polite("moviepilot", self.fetch, MOVIEPILOT + path)
+            offers = parse_moviepilot_offers(body) if status == 200 else None
+            if status == 404:
+                offers = []
+            res = ({"state": "unknown", "t": time.time(), "offers": (e2.get("mpres") or {}).get("offers", [])}
+                   if offers is None else {"state": "here", "t": time.time(), "offers": offers})
+            if offers is None:
+                self.log(f"where: moviepilot answered {status} without offer data")
+        except Exception as e:  # noqa: BLE001 (a changed page must not break the answer)
+            self.log("where: moviepilot failed:", e)
+            res = {"state": "unknown", "t": time.time(), "offers": (e2.get("mpres") or {}).get("offers", [])}
+        with self.lock:
+            self.db.setdefault(imdb, {})["mpres"] = res
+
     # ---- step 2b: the services' pages (the backup)
     def _check(self, imdb, key, link):
         try:
@@ -548,6 +662,8 @@ class Where:
         if self._filmweb() and not self._fresh(e2.get("fwres")) and (
                 e2.get("fw") is not None or (e2.get("names") and time.time() - e2.get("fw_search_at", 0) > CAND_TTL)):
             todo.append(("filmweb", None))
+        if self._source_on("moviepilot") and e2.get("mp") and not self._fresh(e2.get("mpres")):
+            todo.append(("moviepilot", None))
         if self._fw_ok(e2):
             return todo
         country = self.country()
@@ -562,11 +678,15 @@ class Where:
             e2 = dict(self.db.get(imdb) or {})
         todo = self._agent_todo(e2)
         did = bool(todo)
-        if todo and todo[0][0] == "filmweb":
-            self._filmweb_check(imdb)
+        if any(k in SOURCES for k, _ in todo):
+            for k, _ in todo:
+                if k == "filmweb":
+                    self._filmweb_check(imdb)
+                elif k == "moviepilot":
+                    self._moviepilot_check(imdb)
             with self.lock:
                 e2 = dict(self.db.get(imdb) or {})
-            todo = [t for t in self._agent_todo(e2) if t[0] != "filmweb"]
+            todo = [t for t in self._agent_todo(e2) if t[0] not in SOURCES]
         for k, link in todo:
             self._check(imdb, k, link)
         if did:
@@ -578,9 +698,12 @@ class Where:
             e2 = self.db.get(imdb) or {}
             cand, res = dict(e2.get("cand") or {}), dict(e2.get("res") or {})
             fr = dict(e2.get("fwres") or {})
+            mr = dict(e2.get("mpres") or {})
             fw_ok = self._fw_ok(e2)
         country = self.country()
         offers = [dict(o) for o in fr.get("offers", [])] if self._filmweb() else []
+        if self._source_on("moviepilot"):
+            offers += [dict(o) for o in mr.get("offers", [])]
         listed = {o["service"] for o in offers}
         for key, s in SERVICES.items():
             if key not in cand or key in listed or fw_ok:
@@ -603,7 +726,7 @@ class Where:
             offers.append(o)
         offers.sort(key=lambda o: (STATE_ORDER[o["state"]], KIND_ORDER.get(o["kind"], 3),
                                    o.get("rent_from") or o.get("buy_from") or 0))
-        checked = [r.get("t", 0) for r in res.values()] + ([fr["t"]] if fr.get("t") else [])
+        checked = [r.get("t", 0) for r in res.values()] + [x["t"] for x in (fr, mr) if x.get("t")]
         return {"imdb": imdb, "country": country, "offers": offers,
                 "checked_at": int(max(checked)) if checked else None}
 
@@ -671,14 +794,15 @@ class Where:
         return self._answer(imdb)
 
     def can_open(self, url):
-        """A service's site, or a link this agent handed out itself (Filmweb's links go to many small services)."""
+        """A service's site, or a link this agent handed out itself (Filmweb's and moviepilot's links go to many small
+        services)."""
         if can_open(url):
             return True
         if not isinstance(url, str) or len(url) >= 500 or not url.startswith("https://"):
             return False
         with self.lock:
-            return any(o.get("link") == url for e2 in self.db.values()
-                       for o in (e2.get("fwres") or {}).get("offers", []))
+            return any(o.get("link") == url for e2 in self.db.values() for r in ("fwres", "mpres")
+                       for o in (e2.get(r) or {}).get("offers", []))
 
 
 def can_open(url):

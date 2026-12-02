@@ -111,12 +111,14 @@ fun Api.whereReport(imdb: String, service: String, state: String): List<WhereOff
 
 fun Api.whereOpen(url: String) { request("POST", "/api/catalog/where/open", JSONObject().put("url", url), timeout = 15000) }
 
-data class WhereService(val service: String, val name: String, val check: String?, val on: Boolean, val source: Boolean = false)
+data class WhereService(val service: String, val name: String, val check: String?, val on: Boolean, val source: Boolean = false,
+                        val host: String? = null)
 data class WhereSettingsInfo(val enabled: Boolean, val online: Boolean, val services: List<WhereService>, val country: String? = null)
 
 private fun whereSettings(o: JSONObject) = WhereSettingsInfo(o.optBoolean("enabled", true), o.optBoolean("online", true),
     o.optJSONArray("services")?.let { a -> List(a.length()) { a.getJSONObject(it) } }.orEmpty().map {
-        WhereService(it.optString("service"), it.optString("name"), it.optStr("check"), it.optBoolean("on", true), it.optBoolean("source"))
+        WhereService(it.optString("service"), it.optString("name"), it.optStr("check"), it.optBoolean("on", true), it.optBoolean("source"),
+            it.optStr("host"))
     }, o.optStr("country"))
 
 fun Api.whereSettings(): WhereSettingsInfo = whereSettings(JSONObject(request("GET", "/api/config/where")))
@@ -275,8 +277,12 @@ fun WhereRow(api: Api, imdb: String, snack: SnackbarHostState) {
                 }
             }
         }
-        Text(stringResource(if (all.any { it.source == "filmweb" }) R.string.wh_source_filmweb else R.string.wh_source),
-            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(when {
+            all.any { it.source == "filmweb" } -> stringResource(R.string.wh_source_filmweb)
+            // a listing site joined with the page checks (agent 1.28: moviepilot.de)
+            all.any { it.source == "moviepilot" } -> stringResource(R.string.wh_source_joined, "moviepilot.de")
+            else -> stringResource(R.string.wh_source)
+        }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     picked?.let { o ->
         ModalBottomSheet({ picked = null }) {
@@ -467,12 +473,13 @@ fun WhereSettings(api: Api, snack: SnackbarHostState) {
                     ServiceBadge(s.service, s.name); Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(s.name, style = MaterialTheme.typography.bodyMedium)
-                        Text(stringResource(when {
-                            s.source -> R.string.wh_settings_filmweb
-                            s.check == "agent" -> R.string.wh_settings_by_server
-                            s.check == "phone" -> R.string.wh_settings_by_phone
-                            else -> R.string.wh_settings_link_only
-                        }),
+                        Text(when {
+                            s.source && s.service == "filmweb" -> stringResource(R.string.wh_settings_filmweb)
+                            s.source -> stringResource(R.string.wh_settings_source, s.host ?: s.name)
+                            s.check == "agent" -> stringResource(R.string.wh_settings_by_server)
+                            s.check == "phone" -> stringResource(R.string.wh_settings_by_phone)
+                            else -> stringResource(R.string.wh_settings_link_only)
+                        },
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(s.on, { save(checks = mapOf(s.service to it)) })

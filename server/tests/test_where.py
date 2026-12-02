@@ -55,6 +55,16 @@ def js(x):
 
 
 NF = "https://www.netflix.com/title/"
+MP_PAGE = ('<html><script id="__NEXT_DATA__" type="application/json">' + json.dumps({"props": {"initialProps": {
+    "pageProps": {"listOfLists": {"item": {"serializedAttributes": {"offers": [
+        {"name": "Netflix", "url": "https://www.netflix.com/title/1", "offersFlat": True},
+        {"name": "Amazon Video", "url": "http://www.amazon.de/gp/product/B0X/ref=moviepilot?tag=moviepilot21&keep=1",
+         "rentable": True, "buyable": True, "priceRent": 3.99, "priceBuy": 8.99},
+        {"name": "Apple TV", "data": {"1": {"url": "https://itunes.apple.com/de/tv-season/id1?at=1001lbg8",
+                                            "priceBuy": 2.99}, "2": {"url": "https://itunes.apple.com/de/tv-season/id2",
+                                                                     "seasonPriceBuy": 2.49, "priceBuy": 0.01}}},
+        {"name": "Videobuster", "url": "https://www.videobuster.de/x", "rentable": True},
+        {"name": "No link"}]}}}}}}}) + "</script></html>")
 HERE_PAGE = (200, NF + "1", 'x "isAvailable":true, "isPlayableOnAdsPlan":true y')
 GONE_PAGE = (200, NF + "2", 'x "isAvailable":false y')
 PROVIDERS = [{"id": 2, "displayName": "Netflix", "link": "https://www.netflix.com"},
@@ -131,12 +141,12 @@ class WhereTest(unittest.TestCase):
     def test_candidates_prefer_newer_property_and_filmweb_id(self):
         got = mp_where.parse_candidates([row("tt0000001", "P7596", "old"), row("tt0000001", "P13902", "entity-x"),
                                          row("tt0000001", "P1874", "1"), row("tt0000009", "P1874", "9"),
-                                         row("tt0000001", "P5032", "259945"),
+                                         row("tt0000001", "P5032", "259945"), row("tt0000001", "P5925", "sintel"),
                                          row("tt0000001", "P8298", "series/urn:hbo:series:G1")], ["tt0000001"])
         self.assertEqual(got, {"tt0000001": {"cand": {"disney": "https://www.disneyplus.com/browse/entity-x",
                                                       "netflix": NF + "1",
                                                       "hbomax": "https://play.hbomax.com/series/urn:hbo:series:G1"},
-                                             "fw": 259945}})
+                                             "fw": 259945, "mp": "serie/sintel"}})
 
     def test_apple_link_uses_the_country_store(self):
         w = self.make([row("tt0000001", "P9751", "umc.cmc.s")],
@@ -256,6 +266,39 @@ class WhereTest(unittest.TestCase):
                       names=[name_row("tt0000001", "Sintel", 2010)])
         w.title("tt0000001")
         self.assertEqual(w.db["tt0000001"]["fw"], 8)
+
+    # ---- moviepilot (Germany)
+    def test_moviepilot_offers(self):
+        got = mp_where.parse_moviepilot_offers(MP_PAGE)
+        by = {o["service"]: o for o in got}
+        self.assertEqual(set(by), {"netflix", "prime_store", "itunes", "mp-videobuster"})
+        self.assertEqual((by["netflix"]["kind"], by["netflix"]["source"]), ("sub", "moviepilot"))
+        # affiliate tags and the http link are cleaned; a series' price is the lowest season's
+        self.assertEqual(by["prime_store"]["link"], "https://www.amazon.de/gp/product/B0X?keep=1")
+        self.assertEqual((by["prime_store"]["rent_from"], by["prime_store"]["buy_from"], by["prime_store"]["currency"]),
+                         (3.99, 8.99, "EUR"))
+        self.assertEqual(by["itunes"]["buy_from"], 2.49)
+        self.assertIsNone(mp_where.parse_moviepilot_offers("<html>no data</html>"))
+
+    def test_moviepilot_is_joined_with_the_pages_in_germany(self):
+        pages = {mp_where.MOVIEPILOT + "serie/sintel": (200, "", MP_PAGE), NF + "1": GONE_PAGE,
+                 "https://play.hbomax.com/x": (200, "https://www.hbomax.com/de/de/series/" + "0" * 36, "")}
+        w = self.make([row("tt0000001", "P5925", "sintel"), row("tt0000001", "P1874", "1"),
+                       row("tt0000001", "P8298", "x")], pages, cfg={"where_country": "DE"})
+        out = w.title("tt0000001")
+        got = {o["service"]: (o["state"], o["source"]) for o in out["offers"]}
+        self.assertEqual(got["netflix"], ("here", "moviepilot"))        # listed: the page check doesn't override it
+        self.assertEqual(got["hbomax"], ("here", "agent"))              # not listed: the page check still runs
+        self.assertIn("mp-videobuster", got)
+        self.assertTrue(w.can_open("https://www.videobuster.de/x"))
+        self.assertTrue(any(r["service"] == "moviepilot" and r["host"] == "moviepilot.de"
+                            for r in w.settings()["services"]))
+        # off by switch, and outside Germany
+        w.set_settings({"checks": {"moviepilot": False}}, lambda c: None)
+        self.assertNotIn("mp-videobuster", [o["service"] for o in w.title("tt0000001")["offers"]])
+        w2 = self.make([row("tt0000002", "P5925", "sintel")], pages, cfg={"where_country": "PL"})
+        w2.title("tt0000002")
+        self.assertNotIn(mp_where.MOVIEPILOT + "serie/sintel", self.pages.asked)
 
     def test_filmweb_search_needs_a_year(self):
         # a series without a date in Wikidata: a namesake film must not be taken for it

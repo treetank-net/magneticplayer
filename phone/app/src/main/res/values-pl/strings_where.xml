@@ -41,4 +41,6 @@
     <string name="wh_sheet_until">Dostępny do %1$s</string>
     <string name="wh_settings_country">Kraj: %1$s</string>
     <string name="wh_settings_filmweb">oferty wszystkich serwisów w Polsce, z cenami; serwer pyta filmweb.pl</string>
+    <string name="wh_source_joined">Oferty z %1$s i ze stron samych serwisów</string>
+    <string name="wh_settings_source">oferty wielu serwisów z cenami, razem ze stronami serwisów; serwer pyta %1$s</string>
 </resources>

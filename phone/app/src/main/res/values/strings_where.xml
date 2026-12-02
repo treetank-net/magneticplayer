@@ -41,4 +41,6 @@
     <string name="wh_sheet_until">Available until %1$s</string>
     <string name="wh_settings_country">Country: %1$s</string>
     <string name="wh_settings_filmweb">all services\' offers in Poland, with prices; the server asks filmweb.pl</string>
+    <string name="wh_source_joined">Offers from %1$s and the services\' own pages</string>
+    <string name="wh_settings_source">offers of many services with prices, together with the services\' pages; the server asks %1$s</string>
 </resources>
