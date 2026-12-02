@@ -1564,6 +1564,11 @@ Agent 1.32.0 + app (a VPN doesn't mix another country in; the owner's wish, 2026
 must not say "available" while the household is in Poland, with a VPN on the phone or on the server):
 - [x] agent: behind another country it skips its page checks and says `away`, a phone check `from` another country
       isn't kept, back home it checks again (2026-12-02, unit tests only)
-- [ ] the app with the server "away" (a throwaway agent with another household country): the red line under "Watch on"
-      and in Settings, in EN and PL
-- [ ] the app with the phone "away": no WebView checks, the red line; a real VPN on the phone when the owner has one
+- [x] the app with the server "away" (jmpc's household country set to CZ for a few minutes, the traffic leaves from
+      PL): Netflix and Apple TV "not checked", the red line under "Watch on", "Country: Czechia" and the red line in
+      Settings → Services and keys (2026-12-02, emulator, v1.261202.1313, PL only)
+- [x] the app with the phone "away" (same setup, a Disney+ title): the phone's red line, no WebView check
+      (2026-12-02, emulator, v1.261202.1313)
+- [ ] fixed after that test: the phone-checked service said "checking…" for ever while away, now "not checked"; the
+      "checked on the services' own pages, from home" line hidden while the server is away without a listing site
+- [ ] a real VPN on the phone and on the server when the owner has one

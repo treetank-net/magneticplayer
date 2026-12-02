@@ -232,8 +232,9 @@ private fun ruleState(rules: JSONArray, url: String, title: String, text: String
 }
 
 /** What the row shows for one offer: the agent's state, or the phone's own check ("checking", "challenge"). */
-private fun shown(o: WhereOffer, local: Map<String, String>): String =
-    if (o.state != "phone") o.state else local[o.service] ?: if (rulesOf(o) != null) "checking" else "unknown"
+/** [away]: the phone reaches the internet from another country, so its checks don't run. */
+private fun shown(o: WhereOffer, local: Map<String, String>, away: Boolean = false): String =
+    if (o.state != "phone") o.state else local[o.service] ?: if (rulesOf(o) != null && !away) "checking" else "unknown"
 
 /**
  * "Watch on" for a title page: the services that have it here. Nothing at all when none has it or the server is too
@@ -277,7 +278,7 @@ fun WhereRow(api: Api, imdb: String, snack: SnackbarHostState) {
             }
         }
     }
-    val rows = all.map { it to shown(it, local) }.filter { it.second != "not_here" }
+    val rows = all.map { it to shown(it, local, phoneAway != null) }.filter { it.second != "not_here" }
     if (rows.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.wh_watch_on).uppercase(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
@@ -327,7 +328,8 @@ fun WhereRow(api: Api, imdb: String, snack: SnackbarHostState) {
         if (phoneAway != null && all.any { it.state == "phone" }) Text(stringResource(R.string.wh_phone_away, countryName(phoneAway)),
             style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
         val joinedHost = all.firstNotNullOfOrNull { JOINED_HOSTS[it.source] }
-        Text(when {
+        // with the server away and no listing site, "checked on the services' pages" would be untrue
+        if (answer?.away == null || joinedHost != null || all.any { it.source == "filmweb" }) Text(when {
             all.any { it.source == "filmweb" } -> stringResource(R.string.wh_source_filmweb)
             // a listing site joined with the page checks (agent 1.28+: moviepilot.de, 1.29+: the AlloCiné family)
             joinedHost != null -> stringResource(R.string.wh_source_joined, joinedHost)
@@ -345,7 +347,7 @@ fun WhereRow(api: Api, imdb: String, snack: SnackbarHostState) {
                     o.buyFrom?.let { stringResource(R.string.wh_sheet_buy_from, wherePrice(it, o.currency)) })
                 Text(when {
                     !o.watchable && prices.isNotEmpty() -> prices.joinToString(" · ")
-                    shown(o, local) == "here" -> stringResource(R.string.wh_sheet_here)
+                    shown(o, local, phoneAway != null) == "here" -> stringResource(R.string.wh_sheet_here)
                     else -> stringResource(R.string.wh_sheet_maybe)
                 }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 o.until?.let { Text(stringResource(R.string.wh_sheet_until, it), style = MaterialTheme.typography.bodySmall,
