@@ -28,5 +28,6 @@
     <string name="wh_settings_check_hint">On the services\' public pages, from home, without logging in. The services see only your home address and the title.</string>
     <string name="wh_settings_by_server">checked by the server</string>
     <string name="wh_settings_by_phone">checked by the phone while you look at a title</string>
+    <string name="wh_settings_link_only">not checked yet, the link only</string>
     <string name="wh_settings_offline">Online lookups are off on this server (ident_online), so nothing is checked.</string>
 </resources>

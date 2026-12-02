@@ -28,5 +28,6 @@
     <string name="wh_settings_check_hint">Na publicznych stronach serwisów, z domu, bez logowania. Serwisy widzą tylko adres domu i tytuł.</string>
     <string name="wh_settings_by_server">sprawdza serwer</string>
     <string name="wh_settings_by_phone">sprawdza telefon, gdy oglądasz stronę tytułu</string>
+    <string name="wh_settings_link_only">jeszcze niesprawdzany, tylko link</string>
     <string name="wh_settings_offline">Ten serwer ma wyłączone zapytania do sieci (ident_online), więc nic nie jest sprawdzane.</string>
 </resources>

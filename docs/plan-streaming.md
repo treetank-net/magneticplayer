@@ -68,7 +68,7 @@ Two steps, both keyed by the IMDb id the catalog already has. No file names or d
    |---|---|---|
    | Netflix | 404 = not in this country; 200 with `"isAvailable":true/false` in the page's data (also `isPlayableOnAdsPlan`, `availabilityStartTime`) | **works**, three clear states |
    | HBO Max | plain HTTP: a title page answers with the title; one stale id redirected to the home page | likely works on the agent: redirect to home = `not_here`; to confirm |
-   | Disney+ | plain HTTP: every id redirects to `/browse/entity-<uuid>` with 200. Browser: an available title shows its page (title, seasons, description; a Disney+ original series was used), a stale id a 404 page "The page you were looking for cannot be found" | **works on the phone** |
+   | Disney+ | plain HTTP: every id redirects to `/browse/entity-<uuid>` with 200. Browser: an available title shows its page (title, seasons, description; a Disney+ original series was used), a stale id a 404 page "The page you were looking for cannot be found". A real id of a title not offered in this country redirects to the country's home page (`/pl-pl`); an offered one ends at `/pl-pl/browse/entity-…` titled "Oglądaj <title> \| Disney+" (2026-12-02, mobile and desktop alike) | **works on the phone** |
    | Prime Video | plain HTTP: 200 for one title, 503 "Website Temporarily Unavailable" (bot protection) for the next | phone; browser not probed yet |
    | Crunchyroll | plain HTTP: 403 Cloudflare challenge. Browser: the challenge passed by itself (200), but after 8 s both a surely available series and a stale id showed only the site's shell | phone; reading the result needs a closer look (wait for the series data, or its JSON request) |
    | Apple TV, Paramount+ | not probed yet | |

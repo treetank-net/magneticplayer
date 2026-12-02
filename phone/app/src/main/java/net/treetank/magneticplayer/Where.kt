@@ -157,9 +157,11 @@ fun ServiceBadge(service: String, name: String, size: Int = 24) {
  * answer) or null (not decided yet). Only services whose pages were probed have a rule (docs/plan-streaming.md).
  */
 private val PHONE_RULES: Map<String, (title: String, url: String) -> String?> = mapOf(
-    "disney" to { t, _ ->
+    "disney" to { t, u ->
         when {
             t.contains("cannot be found", true) -> "not_here"
+            // a title not offered in this country redirects to the country's home page (/pl-pl), not to a 404
+            Regex("^https://www\\.disneyplus\\.com/[a-z]{2}-[a-z]{2}/?(\\?.*)?$").matches(u) -> "not_here"
             t.startsWith("Watch ", true) || t.contains("| Disney+", true) && !t.startsWith("Disney+", true) -> "here"
             else -> null
         }
@@ -189,7 +191,12 @@ fun WhereRow(api: Api, imdb: String, snack: SnackbarHostState) {
     var solving by remember { mutableStateOf<WhereOffer?>(null) }
     var round by remember(imdb) { mutableStateOf(0) }
     LaunchedEffect(imdb) { list = withContext(Dispatchers.IO) { runCatching { api.where(imdb) }.getOrNull() } }
-    val all = list ?: return
+    val all = list ?: run {
+        // the first answer for a title waits for the agent's checks (Wikidata, the services' pages): seconds, sometimes 20+
+        Text(stringResource(R.string.wh_watch_on).uppercase() + " · " + stringResource(R.string.wh_checking), style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.alpha(0.6f))
+        return
+    }
     // the phone's checks: one hidden WebView per service the agent left to the phone (one at a time)
     val todo = all.firstOrNull { it.state == "phone" && it.service in PHONE_RULES && it.service !in local }
     if (todo != null) key(todo.service, round) {
@@ -389,7 +396,11 @@ fun WhereSettings(api: Api, snack: SnackbarHostState) {
                     ServiceBadge(s.service, s.name); Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(s.name, style = MaterialTheme.typography.bodyMedium)
-                        Text(stringResource(if (s.check == "agent") R.string.wh_settings_by_server else R.string.wh_settings_by_phone),
+                        Text(stringResource(when {
+                            s.check == "agent" -> R.string.wh_settings_by_server
+                            s.service in PHONE_RULES -> R.string.wh_settings_by_phone
+                            else -> R.string.wh_settings_link_only
+                        }),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Switch(s.on, { save(checks = mapOf(s.service to it)) })

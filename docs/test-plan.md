@@ -1459,14 +1459,14 @@ are fixed as they come and reported, not only noted.
   subtitles" the videos that already have them ("Checked 664 folders" on jmpc). Fixed in the next app: "N subtitle
   files fitted before, left out" / "N videos already have them", and no subtitle-file size in the summary.
 
-## Where to watch (`plan-streaming.md`, not started)
+## Where to watch (`plan-streaming.md`, in progress)
 
 - [ ] Wish (2026-12-01): a title page, a magnet and the wishlist show which streaming services have the title in the
   household's country (checked by the agent on the services' public pages, no keys, no subscription list) and open
   the service's app on it on the phone, or its page in the computer's browser. No playback of the services in our
   player.
 
-Agent 1.26.0 (`mp_where.py`; not deployed: jmpc busy with codec tests):
+Agent 1.26.0 (`mp_where.py`):
 - [x] `GET /api/catalog/where` on a throwaway agent on the laptop: Netflix checked live from the home IP (a series on
       Netflix PL → `here` with `ads`; a public-domain film with a stale Netflix id → `not_here`), other services
       `phone`; the batched form answers from the cache with `pending`; `/where/open` refuses a non-service address
@@ -1477,18 +1477,30 @@ Agent 1.26.0 (`mp_where.py`; not deployed: jmpc busy with codec tests):
       Firefox on the screen (2026-12-01, laptop, API call, window seen with `wmctrl`)
 - [ ] the same on jmpc's screen (Cinnamon), and that it wakes the screen
 
-App (next release, `Where.kt`; compiled only):
-- [ ] title page, not on the disks: "Watch on" row under the buttons; Netflix from the agent ("also with ads"),
-      Disney+ "checking…" then here / gone, others faded "not checked"; no row when nothing has the title
-- [ ] title page on the disks: the same row above the Folder / What next buttons
-- [ ] tapping a service: the sheet with "Open in the <service> app" (or "in the browser" without the app) and
-      "Open on <server>" (only with `where_open`); without a screen the app opens at once
-- [ ] the app opens on the title (App Link / `setPackage`), the browser when the app is missing
+App (`Where.kt`, release v1.261202.0843 on the emulator against jmpc agent 1.26.0):
+- [x] title page, not on the disks: "Watch on" row under the buttons; Netflix from the agent ("also with ads"),
+      Apple TV faded "not checked" (2026-12-02, emulator, v1.261202.0843)
+- [ ] Disney+ "checking…" then here / gone. On the emulator it stayed "not checked": a title Disney+ doesn't offer
+      in Poland redirects to the home page `/pl-pl` (desktop and mobile alike, checked with Chrome), not to the 404
+      page the rule knew; an available one ends at `/pl-pl/browse/entity-…` titled "Oglądaj <title> | Disney+".
+      Fixed in the next release (home page → `not_here`): check a title on Disney+ PL and one that isn't
+- [ ] next release: while the agent answers the first time (Wikidata + the services' pages, ~20 s seen once) the row
+      shows "Watch on · checking…" instead of nothing
+- [ ] next release: Settings shows "not checked yet, the link only" for services the phone has no check for (HBO
+      Max, Prime Video, Apple TV, Crunchyroll), not "checked by the phone"
+- [x] title page on the disks: the same row above the Episodes / What next buttons; a service with `not_here` is
+      left out (2026-12-02, emulator, v1.261202.0843)
+- [x] tapping a service: the sheet with "Open in the browser" (no Netflix app on the emulator) and "Open on jmpc"
+      (2026-12-02, emulator, v1.261202.0843); "Open on jmpc" not tapped (codec tests on jmpc)
+- [x] without the app the browser opens on the title page (`ACTION_VIEW` → Chrome) (2026-12-02, emulator, v1.261202.0843)
+- [ ] with the service's app installed: "Open in the <service> app" opens the app on the title (phone)
 - [ ] a bot check: the yellow "<service> wants to check you're human · Check" line, the full-screen page, Done →
       checked again
 - [ ] magnet: "Also on <service> · Open" under the recognised title; tapping it stops the auto-close
-- [ ] wishlist: service badges on the rows (filled in within ~20 s for new titles)
-- [ ] Settings → Search → "Services and keys": OpenSubtitles row, the switch and per-service switches (saved on the
-      server: `/api/config/where`)
-- [ ] Wish (2026-12-01): "Want to watch" also on the page of a title on the disks (button next to Folder / What next);
+- [x] wishlist: a Netflix badge on a title Netflix has here, none on a title with only unchecked services (2026-12-02, emulator, v1.261202.0843)
+- [ ] wishlist: badges of a title checked for the first time appear while the list is open (the polling)
+- [x] Settings → Search → "Services and keys": OpenSubtitles row, the switch and per-service switches; Netflix
+      off and on again saved on the server (`/api/config/where`) (2026-12-02, emulator, v1.261202.0843)
+- [x] Wish (2026-12-01): "Want to watch" also on the page of a title on the disks (button next to Episodes / What
+      next; it turns into "On your list" and the title shows on the wishlist as "on a disk") (2026-12-02, emulator, v1.261202.0843);
       the owner hasn't tried the wishlist itself yet (Library → the chips under the carousel → "Want to watch (N)")
