@@ -1480,14 +1480,15 @@ Agent 1.26.0 (`mp_where.py`):
 App (`Where.kt`, release v1.261202.0843 on the emulator against jmpc agent 1.26.0):
 - [x] title page, not on the disks: "Watch on" row under the buttons; Netflix from the agent ("also with ads"),
       Apple TV faded "not checked" (2026-12-02, emulator, v1.261202.0843)
-- [ ] Disney+ "checking…" then here / gone. On the emulator it stayed "not checked": a title Disney+ doesn't offer
+- [x] Disney+ "checking…" then here / gone. On the emulator it first stayed "not checked": a title Disney+ doesn't offer
       in Poland redirects to the home page `/pl-pl` (desktop and mobile alike, checked with Chrome), not to the 404
       page the rule knew; an available one ends at `/pl-pl/browse/entity-…` titled "Oglądaj <title> | Disney+".
-      Fixed in the next release (home page → `not_here`): check a title on Disney+ PL and one that isn't
-- [ ] next release: while the agent answers the first time (Wikidata + the services' pages, ~20 s seen once) the row
-      shows "Watch on · checking…" instead of nothing
-- [ ] next release: Settings shows "not checked yet, the link only" for services the phone has no check for (HBO
-      Max, Prime Video, Apple TV, Crunchyroll), not "checked by the phone"
+      Fixed (home page → `not_here`): a Disney+ series → `here` and the sheet "available in your country"; a film
+      Disney+ doesn't offer here → "checking…", then left out; both results reached the agent's cache (2026-12-02, emulator, v1.261202.0920)
+- [x] while the agent answers the first time (Wikidata + the services' pages, ~20 s seen once) the row shows
+      "Watch on · checking…" instead of nothing (2026-12-02, emulator, v1.261202.0920)
+- [x] Settings shows "not checked yet, the link only" for services the phone has no check for (HBO Max, Prime
+      Video, Apple TV, Crunchyroll), not "checked by the phone" (2026-12-02, emulator, v1.261202.0920)
 - [x] title page on the disks: the same row above the Episodes / What next buttons; a service with `not_here` is
       left out (2026-12-02, emulator, v1.261202.0843)
 - [x] tapping a service: the sheet with "Open in the browser" (no Netflix app on the emulator) and "Open on jmpc"
