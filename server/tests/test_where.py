@@ -55,6 +55,16 @@ def js(x):
 
 
 NF = "https://www.netflix.com/title/"
+AC_PAGE = """<html><title>Filme</title>
+<img src="https://x/svod_providers/square-clarotv.svg" alt="">
+<div class="provider-tile-text"> <div class="provider-tile-primary">Claro TV+</div></div>
+<span class="ACrX#data-affiliation-type=svod&amp;data-provider=netflix&amp;data-entity-id=1"></span>
+<span class="ACrX#data-affiliation-type=svod&amp;data-provider=hbo-max-pvc&amp;data-entity-id=1"></span>
+<span class="ACrX#data-affiliation-type=svod&amp;data-provider=amazon&amp;data-entity-id=1"></span>
+<span class="ACrX#data-affiliation-type=vod&amp;data-provider=amazon&amp;data-entity-id=1"></span>
+<span class="ACrX#data-affiliation-type=svod&amp;data-provider=clarotv&amp;data-entity-id=1"></span>
+<span class="ACrX#data-affiliation-type=svod&amp;data-provider=netflix&amp;data-entity-id=1"></span>
+</html>"""
 MP_PAGE = ('<html><script id="__NEXT_DATA__" type="application/json">' + json.dumps({"props": {"initialProps": {
     "pageProps": {"listOfLists": {"item": {"serializedAttributes": {"offers": [
         {"name": "Netflix", "url": "https://www.netflix.com/title/1", "offersFlat": True},
@@ -146,7 +156,7 @@ class WhereTest(unittest.TestCase):
         self.assertEqual(got, {"tt0000001": {"cand": {"disney": "https://www.disneyplus.com/browse/entity-x",
                                                       "netflix": NF + "1",
                                                       "hbomax": "https://play.hbomax.com/series/urn:hbo:series:G1"},
-                                             "fw": 259945, "mp": "serie/sintel"}})
+                                             "fw": 259945, "sid": {"moviepilot": ["series", "sintel"]}}})
 
     def test_apple_link_uses_the_country_store(self):
         w = self.make([row("tt0000001", "P9751", "umc.cmc.s")],
@@ -299,6 +309,33 @@ class WhereTest(unittest.TestCase):
         w2 = self.make([row("tt0000002", "P5925", "sintel")], pages, cfg={"where_country": "PL"})
         w2.title("tt0000002")
         self.assertNotIn(mp_where.MOVIEPILOT + "serie/sintel", self.pages.asked)
+
+    # ---- the AlloCiné family (France, Spain, Brazil)
+    def test_allocine_offers(self):
+        cand = {"netflix": NF + "1"}
+        got = mp_where.parse_allocine_offers(AC_PAGE, "https://www.adorocinema.com/filmes/filme-1/", cand)
+        by = {o["service"]: o for o in got}
+        self.assertEqual(set(by), {"netflix", "prime", "prime_store", "hbomax", "clarotv"})
+        self.assertEqual((by["netflix"]["kind"], by["netflix"]["link"]), ("sub", NF + "1"))    # Wikidata's link
+        self.assertEqual(by["hbomax"]["link"], "https://www.adorocinema.com/filmes/filme-1/")    # else the page
+        self.assertEqual((by["prime"]["kind"], by["prime_store"]["kind"]), ("sub", "rent"))
+        self.assertEqual(by["clarotv"]["name"], "Claro TV+")
+        self.assertEqual(mp_where.parse_allocine_offers("<html><title>x</title></html>", "u", {}), [])
+        self.assertIsNone(mp_where.parse_allocine_offers("", "u", {}))
+
+    def test_allocine_family_by_country(self):
+        pages = {"https://www.sensacine.com/peliculas/pelicula-1/": (200, "", AC_PAGE), NF + "1": GONE_PAGE}
+        rows = [row("tt0000001", "P1265", "1"), row("tt0000001", "P1267", "9"), row("tt0000001", "P1874", "1")]
+        w = self.make(rows, pages, cfg={"where_country": "ES"})
+        out = w.title("tt0000001")
+        got = {o["service"]: (o["state"], o["source"]) for o in out["offers"]}
+        self.assertEqual(got["netflix"], ("here", "sensacine"))      # the film id wins over the series one
+        self.assertEqual(out["sources"], [{"source": "sensacine", "name": "SensaCine", "host": "sensacine.com",
+                                           "complete": False}])
+        self.assertTrue(w.can_open("https://www.sensacine.com/peliculas/pelicula-1/"))
+        w2 = self.make([row("tt0000002", "P1265", "1")], pages, cfg={"where_country": "PL"})
+        w2.title("tt0000002")
+        self.assertEqual([u for u in self.pages.asked if "sensacine" in u], [])
 
     def test_filmweb_search_needs_a_year(self):
         # a series without a date in Wikidata: a namesake film must not be taken for it

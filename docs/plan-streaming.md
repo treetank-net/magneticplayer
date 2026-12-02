@@ -114,6 +114,14 @@ series was on (2026-12-02), so unlike Filmweb it isn't the whole answer: its off
 (a service it lists wins over a page check). A listing source is a row of `mp_where.SOURCES` with `complete` true or
 false; the next countries go the same way.
 
+**The AlloCiné family: allocine.fr (France), sensacine.com (Spain), adorocinema.com (Brazil), agent 1.29.** One
+Webedia site per country with the same page layout and the same ids (Wikidata P1265 for films, P1267 for series, one
+id across the three sites). The title's `/vod/` page lists the services as `data-affiliation-type` (`svod` =
+subscription, `vod` = rent or buy) with the service's slug; no prices. Their links are obfuscated affiliate
+redirects, so they aren't used: the offer opens the service's own link from Wikidata when there is one, else the
+source's title page. Joined with the page checks, like moviepilot. A slug with `-pvc` is the service as a channel
+inside Prime Video; it counts as the service itself.
+
 **Country.** `where_country` in the config, else the system's time zone (Europe/Warsaw → PL; many systems run in English, so the language says little), else the locale's region; it picks Filmweb (PL only) and the
 country part of Apple TV's links. Set in Settings (`POST /api/config/where {"country"}`).
 
@@ -215,7 +223,8 @@ Each step is a release of its own.
 site with offer data, reachable from the IMDb id through Wikidata: moviepilot.de (DE), ČSFD (CZ/SK), the AlloCiné
 family (FR/ES/BR), Filmweb.no (NO), eiga.com (JP), and Reelgood's undocumented API for US/UK/CA/AU/NZ. None found for
 NL/BE, SE/DK/FI, IT, UA: there the per-service page checks are the only no-key answer. Each would be one module like
-the Filmweb one, chosen by `where_country`. Germany (moviepilot) done in agent 1.28; the others not started.
+the Filmweb one, chosen by `where_country`. Germany (moviepilot) done in agent 1.28, France, Spain and Brazil (the AlloCiné family) in 1.29; NO, JP and the
+Reelgood countries not started. ČSFD is skipped: its robots.txt blocks AI crawlers by name.
 
 ## Open questions for the owner
 

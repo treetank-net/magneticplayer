@@ -74,6 +74,10 @@ import org.json.JSONObject
  */
 
 /** [kind]: "sub", "free" or "rent" (rent or buy); prices in [currency]; [rules] for a phone check (agent 1.27+). */
+/** Listing sites the agent joins with its page checks, by the offers' `source` (the agent's SOURCES). */
+val JOINED_HOSTS = mapOf("moviepilot" to "moviepilot.de", "allocine" to "allocine.fr", "sensacine" to "sensacine.com",
+    "adorocinema" to "adorocinema.com")
+
 data class WhereOffer(val service: String, val name: String, val kind: String, val state: String, val link: String, val ads: Boolean,
                       val rentFrom: Double? = null, val buyFrom: Double? = null, val currency: String? = null, val until: String? = null,
                       val source: String? = null, val rules: JSONArray? = null) {
@@ -277,10 +281,11 @@ fun WhereRow(api: Api, imdb: String, snack: SnackbarHostState) {
                 }
             }
         }
+        val joinedHost = all.firstNotNullOfOrNull { JOINED_HOSTS[it.source] }
         Text(when {
             all.any { it.source == "filmweb" } -> stringResource(R.string.wh_source_filmweb)
-            // a listing site joined with the page checks (agent 1.28: moviepilot.de)
-            all.any { it.source == "moviepilot" } -> stringResource(R.string.wh_source_joined, "moviepilot.de")
+            // a listing site joined with the page checks (agent 1.28+: moviepilot.de, 1.29+: the AlloCiné family)
+            joinedHost != null -> stringResource(R.string.wh_source_joined, joinedHost)
             else -> stringResource(R.string.wh_source)
         }, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
