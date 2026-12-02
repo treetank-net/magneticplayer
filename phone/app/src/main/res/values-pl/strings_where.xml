@@ -43,4 +43,7 @@
     <string name="wh_settings_filmweb">oferty wszystkich serwisów w Polsce, z cenami; serwer pyta filmweb.pl</string>
     <string name="wh_source_joined">Oferty z %1$s i ze stron samych serwisów</string>
     <string name="wh_settings_source">oferty wielu serwisów z cenami, razem ze stronami serwisów; serwer pyta %1$s</string>
+    <string name="wh_server_away">Serwer łączy się z internetem z kraju: %1$s (VPN?), więc strony serwisów nie są sprawdzane</string>
+    <string name="wh_phone_away">Telefon łączy się z internetem z kraju: %1$s (VPN?), więc serwisy sprawdzane w telefonie są pominięte</string>
+    <string name="wh_settings_server_away">Serwer łączy się z internetem z kraju: %1$s (VPN?), a nie %2$s. Strony serwisów sprawdzam tylko z kraju: %2$s</string>
 </resources>

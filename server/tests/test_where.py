@@ -116,8 +116,11 @@ class WhereTest(unittest.TestCase):
         self.dir = tempfile.TemporaryDirectory()
         self.path = os.path.join(self.dir.name, "where.json")
         mp_where.GAP = 0
+        self.egress = mp_where.egress_country
+        mp_where.egress_country = lambda fetch: None      # no network in tests; a test sets its own
 
     def tearDown(self):
+        mp_where.egress_country = self.egress
         self.dir.cleanup()
 
     def make(self, rows, pages, cfg=None, names=()):
@@ -385,6 +388,34 @@ class WhereTest(unittest.TestCase):
         out = w.title("tt0000001")
         self.assertEqual({o["service"]: o["source"] for o in out["offers"]}["fod"], "eiga")
         self.assertEqual(out["sources"][0]["host"], "eiga.com")
+
+    # ---- the country the traffic leaves from (a VPN)
+    def test_egress_country_from_the_trace(self):
+        f = Pages({mp_where.EGRESS_URL: (200, "", "fl=1\nip=192.0.2.1\nloc=CZ\nwarp=off\n")})
+        self.assertEqual(self.egress(f), "CZ")
+        self.assertIsNone(self.egress(Pages({mp_where.EGRESS_URL: (200, "", "loc=XX\n")})))
+        self.assertIsNone(self.egress(Pages({})))
+
+    def test_server_behind_a_vpn_skips_the_services_pages(self):
+        w = self.make([row("tt0000001", "P1874", "1")], {NF + "1": HERE_PAGE}, cfg={"where_country": "PL"})
+        w.egress_fn = lambda: "CZ"
+        out = w.title("tt0000001")
+        self.assertEqual(out["away"], "CZ")
+        self.assertEqual([(o["service"], o["state"]) for o in out["offers"]], [("netflix", "unknown")])
+        self.assertNotIn(NF + "1", self.pages.asked)         # Netflix would answer for Czechia
+        self.assertEqual(w.settings()["egress"], "CZ")
+        w.egress_fn, w.egress_at = (lambda: "PL"), 0         # back home: checked, no "away"
+        out = w.title("tt0000001")
+        self.assertNotIn("away", out)
+        self.assertEqual(out["offers"][0]["state"], "here")
+
+    def test_phone_check_from_another_country_is_not_kept(self):
+        w = self.make([row("tt0000001", "P11330", "GABC")], {}, cfg={"where_country": "PL"})
+        w.title("tt0000001")
+        out = w.report({"imdb": "tt0000001", "service": "crunchyroll", "state": "here", "from": "cz"})
+        self.assertEqual(out["offers"][0]["state"], "phone")
+        out = w.report({"imdb": "tt0000001", "service": "crunchyroll", "state": "here", "from": "PL"})
+        self.assertEqual(out["offers"][0]["state"], "here")
 
     # ---- Reelgood (US, CA, GB, AU, NZ)
     def test_reelgood_film_offers(self):

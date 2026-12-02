@@ -43,4 +43,7 @@
     <string name="wh_settings_filmweb">all services\' offers in Poland, with prices; the server asks filmweb.pl</string>
     <string name="wh_source_joined">Offers from %1$s and the services\' own pages</string>
     <string name="wh_settings_source">offers of many services with prices, together with the services\' pages; the server asks %1$s</string>
+    <string name="wh_server_away">The server reaches the internet from %1$s (a VPN?): the services\' own pages aren\'t checked</string>
+    <string name="wh_phone_away">This phone reaches the internet from %1$s (a VPN?): services checked on the phone are skipped</string>
+    <string name="wh_settings_server_away">The server reaches the internet from %1$s (a VPN?), not from %2$s: the services\' own pages are checked only from %2$s</string>
 </resources>

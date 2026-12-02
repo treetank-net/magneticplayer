@@ -99,8 +99,34 @@ fun wherePrice(v: Double, currency: String?): String = runCatching {
     java.text.NumberFormat.getCurrencyInstance().apply { this.currency = java.util.Currency.getInstance(currency ?: "PLN") }.format(v)
 }.getOrDefault(String.format(java.util.Locale.getDefault(), "%.2f %s", v, currency ?: ""))
 
-fun Api.where(imdb: String): List<WhereOffer> =
-    offers(JSONObject(request("GET", "/api/catalog/where?imdb=" + Uri.encode(imdb), timeout = 45000)).optJSONArray("offers"))
+/** One title's answer: [country] the household's, [away] the other country the server's traffic leaves from (a VPN;
+ * agent 1.32+), when its own page checks are skipped. */
+data class WhereAnswer(val offers: List<WhereOffer>, val country: String?, val away: String?)
+
+fun Api.whereAnswer(imdb: String): WhereAnswer =
+    JSONObject(request("GET", "/api/catalog/where?imdb=" + Uri.encode(imdb), timeout = 45000)).let {
+        WhereAnswer(offers(it.optJSONArray("offers")), it.optStr("country"), it.optStr("away"))
+    }
+
+fun Api.where(imdb: String): List<WhereOffer> = whereAnswer(imdb).offers
+
+/** The country this phone reaches the internet from (Cloudflare's trace page, as the agent does), cached ten minutes;
+ * null if unknown. A service's page in the WebView answers for that country, which a VPN changes. */
+object PhoneEgress {
+    @Volatile private var cached: Pair<Long, String?>? = null
+    fun get(): String? {
+        cached?.let { (t, cc) -> if (System.currentTimeMillis() - t < 600_000) return cc }
+        val cc = runCatching {
+            val c = java.net.URL("https://www.cloudflare.com/cdn-cgi/trace").openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 5000; c.readTimeout = 5000
+            try { c.inputStream.bufferedReader().readText() } finally { c.disconnect() }
+        }.getOrNull()?.let { Regex("(?m)^loc=([A-Z]{2})$").find(it)?.groupValues?.get(1) }?.takeIf { it != "XX" && it != "T1" }
+        cached = System.currentTimeMillis() to cc
+        return cc
+    }
+}
+
+fun countryName(cc: String): String = java.util.Locale("", cc).displayCountry.ifEmpty { cc }
 
 /** Up to 50 titles from the agent's cache: offers by IMDb id; titles still being checked are left out. */
 fun Api.whereMany(ids: List<String>): Map<String, List<WhereOffer>> {
@@ -110,21 +136,23 @@ fun Api.whereMany(ids: List<String>): Map<String, List<WhereOffer>> {
     return items.keys().asSequence().associateWith { offers(items.optJSONArray(it)) }
 }
 
-fun Api.whereReport(imdb: String, service: String, state: String): List<WhereOffer> =
-    offers(JSONObject(request("POST", "/api/catalog/where", JSONObject().put("imdb", imdb).put("service", service).put("state", state)))
-        .optJSONArray("offers"))
+/** [from]: the country this phone's check came from (agent 1.32+ keeps only checks from the household's country). */
+fun Api.whereReport(imdb: String, service: String, state: String, from: String? = null): List<WhereOffer> =
+    offers(JSONObject(request("POST", "/api/catalog/where", JSONObject().put("imdb", imdb).put("service", service).put("state", state)
+        .apply { if (from != null) put("from", from) })).optJSONArray("offers"))
 
 fun Api.whereOpen(url: String) { request("POST", "/api/catalog/where/open", JSONObject().put("url", url), timeout = 15000) }
 
 data class WhereService(val service: String, val name: String, val check: String?, val on: Boolean, val source: Boolean = false,
                         val host: String? = null)
-data class WhereSettingsInfo(val enabled: Boolean, val online: Boolean, val services: List<WhereService>, val country: String? = null)
+data class WhereSettingsInfo(val enabled: Boolean, val online: Boolean, val services: List<WhereService>, val country: String? = null,
+                             val egress: String? = null)
 
 private fun whereSettings(o: JSONObject) = WhereSettingsInfo(o.optBoolean("enabled", true), o.optBoolean("online", true),
     o.optJSONArray("services")?.let { a -> List(a.length()) { a.getJSONObject(it) } }.orEmpty().map {
         WhereService(it.optString("service"), it.optString("name"), it.optStr("check"), it.optBoolean("on", true), it.optBoolean("source"),
             it.optStr("host"))
-    }, o.optStr("country"))
+    }, o.optStr("country"), o.optStr("egress"))
 
 fun Api.whereSettings(): WhereSettingsInfo = whereSettings(JSONObject(request("GET", "/api/config/where")))
 fun Api.setWhereSettings(enabled: Boolean? = null, checks: Map<String, Boolean> = emptyMap()): WhereSettingsInfo {
@@ -218,25 +246,35 @@ fun WhereRow(api: Api, imdb: String, snack: SnackbarHostState) {
     val srv = Servers.get(ctx, api.srv.key) ?: api.srv
     if (!srv.hasWhere || srv.isGuest) return
     val scope = rememberCoroutineScope()
-    var list by remember(imdb) { mutableStateOf<List<WhereOffer>?>(null) }
+    var answer by remember(imdb) { mutableStateOf<WhereAnswer?>(null) }
+    val list = answer?.offers
+    // where this phone reaches the internet from: "" while not known yet, null if it can't be told
+    var phoneFrom by remember { mutableStateOf<String?>("") }
+    LaunchedEffect(Unit) { phoneFrom = withContext(Dispatchers.IO) { PhoneEgress.get() } }
     val local = remember(imdb) { mutableStateMapOf<String, String>() }
     var picked by remember { mutableStateOf<WhereOffer?>(null) }
     var solving by remember { mutableStateOf<WhereOffer?>(null) }
     var round by remember(imdb) { mutableStateOf(0) }
     var showStores by remember(imdb) { mutableStateOf(false) }
-    LaunchedEffect(imdb) { list = withContext(Dispatchers.IO) { runCatching { api.where(imdb) }.getOrNull() } }
+    LaunchedEffect(imdb) { answer = withContext(Dispatchers.IO) { runCatching { api.whereAnswer(imdb) }.getOrNull() } }
     val all = list ?: run {
         // the first answer for a title waits for the agent's checks (Wikidata, the services' pages): seconds, sometimes 20+
         Text(stringResource(R.string.wh_watch_on).uppercase() + " · " + stringResource(R.string.wh_checking), style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.alpha(0.6f))
         return
     }
-    // the phone's checks: one hidden WebView per service the agent left to the phone (one at a time)
+    // the phone's checks: one hidden WebView per service the agent left to the phone (one at a time), only from the
+    // household's country (a phone on a VPN would see another country's catalogue)
+    val home = answer?.country
+    val phoneAway = phoneFrom?.takeIf { it.isNotEmpty() && home != null && it != home }
     val todo = all.firstOrNull { it.state == "phone" && rulesOf(it) != null && it.service !in local }
+        ?.takeIf { phoneFrom != "" && phoneAway == null }
     if (todo != null) key(todo.service, round) {
         PageCheck(todo.link, rulesOf(todo)!!) { res ->
             local[todo.service] = res
-            if (res == "here" || res == "not_here") scope.launch(Dispatchers.IO) { runCatching { api.whereReport(imdb, todo.service, res) } }
+            if (res == "here" || res == "not_here") scope.launch(Dispatchers.IO) {
+                runCatching { api.whereReport(imdb, todo.service, res, phoneFrom?.takeIf { it.isNotEmpty() }) }
+            }
         }
     }
     val rows = all.map { it to shown(it, local) }.filter { it.second != "not_here" }
@@ -282,6 +320,12 @@ fun WhereRow(api: Api, imdb: String, snack: SnackbarHostState) {
                 }
             }
         }
+        answer?.away?.let {
+            Text(stringResource(R.string.wh_server_away, countryName(it)), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.error)
+        }
+        if (phoneAway != null && all.any { it.state == "phone" }) Text(stringResource(R.string.wh_phone_away, countryName(phoneAway)),
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
         val joinedHost = all.firstNotNullOfOrNull { JOINED_HOSTS[it.source] }
         Text(when {
             all.any { it.source == "filmweb" } -> stringResource(R.string.wh_source_filmweb)
@@ -471,8 +515,12 @@ fun WhereSettings(api: Api, snack: SnackbarHostState) {
             if (!i.online) Text(stringResource(R.string.wh_settings_offline), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error)
             i.country?.let { c ->
-                Text(stringResource(R.string.wh_settings_country, java.util.Locale("", c).getDisplayCountry().ifEmpty { c }),
+                Text(stringResource(R.string.wh_settings_country, countryName(c)),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                i.egress?.takeIf { it != c }?.let { e ->
+                    Text(stringResource(R.string.wh_settings_server_away, countryName(e), countryName(c)),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+                }
             }
             if (i.enabled) i.services.filter { it.check != null }.forEach { s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {

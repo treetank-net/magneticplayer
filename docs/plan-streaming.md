@@ -138,6 +138,22 @@ subscription, rent or buy) and SD/HD prices (the lowest is shown, in the country
 episode only, so the first episode's link is used and prices per episode aren't shown. "Free with a TV provider's
 login" offers are left out. Joined with the page checks.
 
+**Where the traffic leaves from (agent 1.32).** Two kinds of data behave differently with a VPN or a proxy. The
+listing sources take the country in the request (`countryCode=PL`, `region=us`, a country's own site), so they
+answer for the household's country wherever the request comes from. A service's own page answers for the country of
+the IP address that asks: the agent's checks (Netflix, HBO Max, Apple TV) for the server's, the phone's WebView
+checks for the phone's. So the agent and the app ask Cloudflare's trace page (`loc=`) where they reach the internet
+from (the agent every 15 minutes, the phone every 10). The agent behind a VPN in another country skips its page
+checks (the answer says `away`, the app and Settings say why), and a phone check from another country is not kept
+(the app sends `from`, and doesn't run its WebView checks while away). The household's country itself never comes
+from the IP address: the config, else the time zone, else the locale.
+
+**A VPN for the torrent client (idea, not planned).** If the owner gets a VPN (Mozilla VPN, Proton VPN), the clean
+setup is the torrent client alone behind it (bound to the VPN's interface, stopping when the VPN drops), the agent's
+own traffic not. A VPN hides the household's IP from the swarm and the ISP, but the VPN provider then sees the
+connections ("no logs" is its promise). With the whole server behind the VPN, the check above keeps "where to watch"
+correct.
+
 **ČSFD (Czechia, Slovakia).** Its robots.txt blocks AI crawlers by name but allows title pages for everyone else,
 which the agent is. Title pages are behind a proof-of-work bot check (Anubis) for a plain request, though, and the
 agent doesn't get around bot checks: possible later as a phone-side source (the hidden WebView runs the check like a

@@ -297,6 +297,19 @@ def check_page(key, link, fetch):
 
 # ---- network
 
+EGRESS_URL = "https://www.cloudflare.com/cdn-cgi/trace"
+EGRESS_TTL = 900
+
+
+def egress_country(fetch):
+    """The country this machine reaches the internet from ("loc=" of Cloudflare's trace page), None if unknown. A
+    service's own page answers for that country, which a VPN changes; the listing sources take the country in the
+    request and don't care."""
+    status, _u, body = fetch(EGRESS_URL)
+    m = re.search(r"^loc=([A-Z]{2})$", body or "", re.M) if status == 200 else None
+    return m.group(1) if m and m.group(1) not in ("XX", "T1") else None
+
+
 def _fetch(url, timeout=15):
     """(status, final url, text) of a public page; network errors → (0, url, ""). Asked gzipped: Netflix's plain
     (chunked) answer of ~2.4 MB broke off midway for urllib (IncompleteRead), the gzipped one (~150 KB) didn't."""
@@ -661,9 +674,11 @@ PARSERS = {"moviepilot": parse_moviepilot_offers, "allocine": parse_allocine_off
 
 
 class Where:
-    def __init__(self, path, cfg, ident, log, fetch=None, sparql=None):
+    def __init__(self, path, cfg, ident, log, fetch=None, sparql=None, egress=None):
         self.path, self.cfg, self.ident, self.log = path, cfg, ident, log
         self.fetch, self.sparql = fetch or _fetch, sparql or _sparql
+        self.egress_fn = egress or (lambda: egress_country(_fetch))
+        self.egress_at, self.egress_cc = 0, None
         self.lock = threading.Lock()
         self.svc_locks = {k: threading.Lock() for k in list(SERVICES) + list(SOURCES)}
         self.last = {}
@@ -708,6 +723,24 @@ class Where:
         """The joined sources on for this country."""
         return [k for k, src in SOURCES.items() if not src["complete"] and self._source_on(k)]
 
+    def egress(self):
+        """The country the agent reaches the internet from (cached a quarter of an hour), None if unknown."""
+        if time.time() - self.egress_at > EGRESS_TTL:
+            try:
+                cc = self.egress_fn()
+            except Exception:  # noqa: BLE001 (unknown: the checks run as before)
+                cc = None
+            if cc != self.egress_cc and cc and cc != self.country():
+                self.log(f"where: this machine reaches the internet from {cc}, not {self.country()} (a VPN?): "
+                         "the services' own pages aren't checked")
+            self.egress_cc, self.egress_at = cc, time.time()
+        return self.egress_cc
+
+    def _away(self):
+        """The other country the agent's traffic leaves from (a VPN, a proxy), None when it is home or unknown."""
+        cc = self.egress()
+        return cc if cc and cc != self.country() else None
+
     def _searching(self):
         """A source on for this country that finds titles by its own search (Reelgood)."""
         return any(src.get("search") and self._source_on(k) for k, src in SOURCES.items())
@@ -733,7 +766,7 @@ class Where:
         rows += [{"service": k, "name": s["name"], "check": self._check_of(k), "on": self._enabled(k)}
                  for k, s in SERVICES.items()]
         return {"enabled": self.cfg.get("where", True) is not False, "online": bool(self.ident.online),
-                "country": self.country(), "services": rows}
+                "country": self.country(), "egress": self.egress(), "services": rows}
 
     def set_settings(self, d, save):
         """{"enabled"?: bool, "checks"?: {service or source: bool}, "country"?: "PL"|""} → settings()."""
@@ -986,7 +1019,8 @@ class Where:
             if ((self._source_page(k, e2) or self._search_due(k, e2))
                     and not self._fresh((e2.get("srcres") or {}).get(k))):
                 todo.append((k, None))
-        if self._fw_ok(e2):
+        if self._fw_ok(e2) or self._away():
+            # away: a service's page would answer for the other country; the listing sources still run
             return todo
         country = self.country()
         for k, link in (e2.get("cand") or {}).items():
@@ -1052,7 +1086,8 @@ class Where:
         offers.sort(key=lambda o: (STATE_ORDER[o["state"]], KIND_ORDER.get(o["kind"], 3),
                                    o.get("rent_from") or o.get("buy_from") or 0))
         checked = [r.get("t", 0) for r in res.values()] + [x["t"] for x in [fr] + joined if x.get("t")]
-        return {"imdb": imdb, "country": country, "offers": offers,
+        away = self._away()
+        return {"imdb": imdb, "country": country, "offers": offers, **({"away": away} if away else {}),
                 "sources": [{"source": k, "name": SOURCES[k]["name"], "host": SOURCES[k]["host"],
                              "complete": SOURCES[k]["complete"]} for k in SOURCES if self._source_on(k)],
                 "checked_at": int(max(checked)) if checked else None}
@@ -1097,10 +1132,15 @@ class Where:
                 self.filling.difference_update(ids)
 
     def report(self, d, device=""):
-        """A phone's check (or a link it found by search): {imdb, service, state: here|not_here, link?, ads?}."""
+        """A phone's check (or a link it found by search): {imdb, service, state: here|not_here, link?, ads?, from?}.
+        "from": the country the phone reaches the internet from; a check from another country is not kept."""
         imdb, key, state = str(d.get("imdb") or ""), str(d.get("service") or ""), d.get("state")
         if not IMDB.fullmatch(imdb) or key not in SERVICES or state not in ("here", "not_here"):
             raise ValueError("bad report")
+        frm = str(d.get("from") or "").upper()
+        if frm and frm != self.country():
+            self.log(f"where: a phone's {key} check from {frm}, not {self.country()} (a VPN?): not kept")
+            return self._answer(imdb)
         link = d.get("link")
         if link is not None and not (isinstance(link, str) and OPEN_HOSTS.match(link) and len(link) < 500):
             raise ValueError("bad link")

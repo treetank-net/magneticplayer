@@ -47,7 +47,9 @@ MagneticPlayer is designed for a home network:
   off. Agent 1.28+: in Germany it reads the title's public page on moviepilot.de (`"moviepilot": false` turns it off); agent 1.29+ likewise allocine.fr, sensacine.com and adorocinema.com in France,
   Spain and Brazil; agent 1.30+ filmweb.no in Norway and eiga.com in Japan;
   agent 1.31+ Reelgood's API (api.reelgood.com: a search by the title's English name and year, then the title) in the
-  US, Canada, the UK, Australia and New Zealand.
+  US, Canada, the UK, Australia and New Zealand. Agent 1.32+ (and the app): Cloudflare's trace page
+  (`www.cloudflare.com/cdn-cgi/trace`, every 15 minutes on the agent, 10 on the phone, while "where to watch" is used)
+  to learn which country the traffic leaves from, so a VPN doesn't mix another country's catalogue in.
   Services that need a real browser are checked by the phone in a hidden WebView, the same way.
   "Open on computer" opens a service's page in the computer's browser; only the services' sites are accepted.
 
