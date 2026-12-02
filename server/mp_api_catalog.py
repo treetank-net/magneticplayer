@@ -3,7 +3,6 @@ is a route of mp_routes.ROUTES: (req = the Handler, a = the App, method, p = pat
 values, path parameters)."""
 import mp_i18n
 import mp_platform
-import mp_where
 from mp_power import wake_screen
 from mp_core import ApiError
 from mp_i18n import T
@@ -78,7 +77,7 @@ def where_report(req, a, **_):
 
 def where_open(req, a, **_):
     url = req.body().get("url")
-    if not mp_where.can_open(url):
+    if not a.where.can_open(url):
         raise ApiError(T("only a streaming service's page can be opened", "otworzyć można tylko stronę serwisu streamingowego"), 400)
     wake_screen()
     if not mp_platform.open_browser(url):

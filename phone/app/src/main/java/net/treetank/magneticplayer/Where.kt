@@ -66,20 +66,33 @@ import org.json.JSONObject
 
 /*
  * Where to watch (agent 1.26+, docs/plan-streaming.md): the streaming services that have a title in this household's
- * country. The agent checks the services whose public page answers a plain request (Netflix); the others come as
- * state "phone" and this phone checks them in a hidden WebView while the title page is open, then reports the result
- * to the agent. Tapping a service opens the title in its app on this phone or, when the server has a screen, in the
- * computer's browser. No subscriptions are asked or assumed.
+ * country. In Poland the agent asks Filmweb (agent 1.27+: every service, with rent and buy prices); elsewhere, or when
+ * Filmweb doesn't know the title, it checks the services' own pages. Services whose page needs a real browser come as
+ * state "phone" with their rules, and this phone checks them in a hidden WebView while the title page is open, then
+ * reports the result to the agent. Tapping a service opens the title in its app on this phone or, when the server has
+ * a screen, in the computer's browser. No subscriptions are asked or assumed.
  */
 
-data class WhereOffer(val service: String, val name: String, val kind: String, val state: String, val link: String, val ads: Boolean)
+/** [kind]: "sub", "free" or "rent" (rent or buy); prices in [currency]; [rules] for a phone check (agent 1.27+). */
+data class WhereOffer(val service: String, val name: String, val kind: String, val state: String, val link: String, val ads: Boolean,
+                      val rentFrom: Double? = null, val buyFrom: Double? = null, val currency: String? = null, val until: String? = null,
+                      val source: String? = null, val rules: JSONArray? = null) {
+    val watchable get() = kind == "sub" || kind == "free"
+}
 
 private fun offers(a: JSONArray?): List<WhereOffer> = a?.let { arr ->
     List(arr.length()) { i -> arr.getJSONObject(i) }.map {
         WhereOffer(it.optString("service"), it.optString("name"), it.optString("kind", "sub"), it.optString("state"),
-            it.optString("link"), it.optBoolean("ads"))
+            it.optString("link"), it.optBoolean("ads"),
+            it.optDouble("rent_from").takeIf { d -> !d.isNaN() }, it.optDouble("buy_from").takeIf { d -> !d.isNaN() },
+            it.optStr("currency"), it.optStr("until"), it.optStr("source"), it.optJSONArray("rules"))
     }
 } ?: emptyList()
+
+/** "8,90 zł" in the phone's language. */
+fun wherePrice(v: Double, currency: String?): String = runCatching {
+    java.text.NumberFormat.getCurrencyInstance().apply { this.currency = java.util.Currency.getInstance(currency ?: "PLN") }.format(v)
+}.getOrDefault(String.format(java.util.Locale.getDefault(), "%.2f %s", v, currency ?: ""))
 
 fun Api.where(imdb: String): List<WhereOffer> =
     offers(JSONObject(request("GET", "/api/catalog/where?imdb=" + Uri.encode(imdb), timeout = 45000)).optJSONArray("offers"))
@@ -98,13 +111,13 @@ fun Api.whereReport(imdb: String, service: String, state: String): List<WhereOff
 
 fun Api.whereOpen(url: String) { request("POST", "/api/catalog/where/open", JSONObject().put("url", url), timeout = 15000) }
 
-data class WhereService(val service: String, val name: String, val check: String?, val on: Boolean)
-data class WhereSettingsInfo(val enabled: Boolean, val online: Boolean, val services: List<WhereService>)
+data class WhereService(val service: String, val name: String, val check: String?, val on: Boolean, val source: Boolean = false)
+data class WhereSettingsInfo(val enabled: Boolean, val online: Boolean, val services: List<WhereService>, val country: String? = null)
 
 private fun whereSettings(o: JSONObject) = WhereSettingsInfo(o.optBoolean("enabled", true), o.optBoolean("online", true),
     o.optJSONArray("services")?.let { a -> List(a.length()) { a.getJSONObject(it) } }.orEmpty().map {
-        WhereService(it.optString("service"), it.optString("name"), it.optStr("check"), it.optBoolean("on", true))
-    })
+        WhereService(it.optString("service"), it.optString("name"), it.optStr("check"), it.optBoolean("on", true), it.optBoolean("source"))
+    }, o.optStr("country"))
 
 fun Api.whereSettings(): WhereSettingsInfo = whereSettings(JSONObject(request("GET", "/api/config/where")))
 fun Api.setWhereSettings(enabled: Boolean? = null, checks: Map<String, Boolean> = emptyMap()): WhereSettingsInfo {
@@ -117,9 +130,14 @@ fun Api.setWhereSettings(enabled: Boolean? = null, checks: Map<String, Boolean> 
 /** The services' look (a coloured square with a letter, not their logos) and their Android apps. */
 object WhereLook {
     private val colors = mapOf("netflix" to 0xFFB20710, "disney" to 0xFF113CCF, "hbomax" to 0xFF5A2CA0, "prime" to 0xFF1A98FF,
-        "apple" to 0xFF333333, "crunchyroll" to 0xFFF47521, "paramount" to 0xFF0064FF)
+        "apple" to 0xFF333333, "crunchyroll" to 0xFFF47521, "paramount" to 0xFF0064FF, "skyshowtime" to 0xFF1D1D7A,
+        "player" to 0xFF00A859, "canalplus" to 0xFF111111, "polsatboxgo" to 0xFFE30613, "cda" to 0xFFD32F2F, "tvpvod" to 0xFF1E3A8A,
+        "mubi" to 0xFF001489, "itunes" to 0xFF555555, "prime_store" to 0xFF146EB4, "rakuten" to 0xFFBF0000, "chili" to 0xFFE4002B,
+        "filmweb" to 0xFFF5B800)
     private val letters = mapOf("netflix" to "N", "disney" to "D+", "hbomax" to "HB", "prime" to "P", "apple" to "tv",
-        "crunchyroll" to "C", "paramount" to "P+")
+        "crunchyroll" to "C", "paramount" to "P+", "skyshowtime" to "S", "player" to "P", "canalplus" to "C+", "polsatboxgo" to "PB",
+        "cda" to "cda", "tvpvod" to "TVP", "mubi" to "M", "itunes" to "iT", "prime_store" to "P", "rakuten" to "R", "chili" to "Ch",
+        "filmweb" to "fw")
     /** Package names of the services' phone apps (also in the manifest's <queries>): only to label the button. */
     val packages = mapOf("netflix" to listOf("com.netflix.mediaclient"), "disney" to listOf("com.disney.disneyplus"),
         "hbomax" to listOf("com.wbd.stream", "com.hbo.hbonow"), "prime" to listOf("com.amazon.avod.thirdpartyclient"),
@@ -153,26 +171,34 @@ fun ServiceBadge(service: String, name: String, size: Int = 24) {
 }
 
 /**
- * How the phone reads a service's page in a WebView: `here`, `not_here`, `challenge` (a bot check the user must
- * answer) or null (not decided yet). Only services whose pages were probed have a rule (docs/plan-streaming.md).
+ * How the phone reads a service's page in a WebView: rules from the agent (1.27+, `mp_where.SERVICES`), each a set of
+ * regexes on the page's address, title and visible text giving `here`, `not_here` or `challenge` (a bot check the
+ * user must answer). Agent 1.26 sent no rules: Disney+'s, the only one it left to the phone, is kept here for it.
  */
-private val PHONE_RULES: Map<String, (title: String, url: String) -> String?> = mapOf(
-    "disney" to { t, u ->
-        when {
-            t.contains("cannot be found", true) -> "not_here"
-            // a title not offered in this country redirects to the country's home page (/pl-pl), not to a 404
-            Regex("^https://www\\.disneyplus\\.com/[a-z]{2}-[a-z]{2}/?(\\?.*)?$").matches(u) -> "not_here"
-            t.startsWith("Watch ", true) || t.contains("| Disney+", true) && !t.startsWith("Disney+", true) -> "here"
-            else -> null
+private val OLD_AGENT_RULES = mapOf("disney" to JSONArray("""[
+    {"title": "cannot be found", "state": "not_here"},
+    {"url": "^https://www\\.disneyplus\\.com/[a-z]{2}-[a-z]{2}/?(\\?.*)?$", "state": "not_here"},
+    {"url": "/browse/entity-", "title": "\\| Disney\\+$", "state": "here"},
+    {"title": "just a moment|attention required|checking your browser", "state": "challenge"}]"""))
+
+private fun rulesOf(o: WhereOffer): JSONArray? = o.rules ?: OLD_AGENT_RULES[o.service]
+
+/** The state of the first rule whose fields all match, or null. Rules on the HTTP status are the agent's: skipped. */
+private fun ruleState(rules: JSONArray, url: String, title: String, text: String): String? {
+    for (i in 0 until rules.length()) {
+        val r = rules.optJSONObject(i) ?: continue
+        if (r.has("status")) continue
+        val ok = listOf("url" to url, "title" to title, "text" to text).all { (f, v) ->
+            !r.has(f) || runCatching { Regex(r.getString(f), RegexOption.IGNORE_CASE).containsMatchIn(v) }.getOrDefault(false)
         }
-    },
-)
-private fun challenge(title: String) = title.contains("Just a moment", true) || title.contains("Attention Required", true) ||
-    title.contains("Checking your browser", true)
+        if (ok) return r.optString("state").ifEmpty { null }
+    }
+    return null
+}
 
 /** What the row shows for one offer: the agent's state, or the phone's own check ("checking", "challenge"). */
 private fun shown(o: WhereOffer, local: Map<String, String>): String =
-    if (o.state != "phone") o.state else local[o.service] ?: if (o.service in PHONE_RULES) "checking" else "unknown"
+    if (o.state != "phone") o.state else local[o.service] ?: if (rulesOf(o) != null) "checking" else "unknown"
 
 /**
  * "Watch on" for a title page: the services that have it here. Nothing at all when none has it or the server is too
@@ -190,6 +216,7 @@ fun WhereRow(api: Api, imdb: String, snack: SnackbarHostState) {
     var picked by remember { mutableStateOf<WhereOffer?>(null) }
     var solving by remember { mutableStateOf<WhereOffer?>(null) }
     var round by remember(imdb) { mutableStateOf(0) }
+    var showStores by remember(imdb) { mutableStateOf(false) }
     LaunchedEffect(imdb) { list = withContext(Dispatchers.IO) { runCatching { api.where(imdb) }.getOrNull() } }
     val all = list ?: run {
         // the first answer for a title waits for the agent's checks (Wikidata, the services' pages): seconds, sometimes 20+
@@ -198,9 +225,9 @@ fun WhereRow(api: Api, imdb: String, snack: SnackbarHostState) {
         return
     }
     // the phone's checks: one hidden WebView per service the agent left to the phone (one at a time)
-    val todo = all.firstOrNull { it.state == "phone" && it.service in PHONE_RULES && it.service !in local }
+    val todo = all.firstOrNull { it.state == "phone" && rulesOf(it) != null && it.service !in local }
     if (todo != null) key(todo.service, round) {
-        PageCheck(todo.link, PHONE_RULES.getValue(todo.service)) { res ->
+        PageCheck(todo.link, rulesOf(todo)!!) { res ->
             local[todo.service] = res
             if (res == "here" || res == "not_here") scope.launch(Dispatchers.IO) { runCatching { api.whereReport(imdb, todo.service, res) } }
         }
@@ -210,23 +237,32 @@ fun WhereRow(api: Api, imdb: String, snack: SnackbarHostState) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(R.string.wh_watch_on).uppercase(), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold,
             color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val chips = rows.filter { it.second != "challenge" }
+        val stores = chips.filter { !it.first.watchable }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            rows.filter { it.second != "challenge" }.forEach { (o, st) ->
+            chips.filter { it.first.watchable }.forEach { (o, st) ->
                 val note = when (st) {
-                    "here" -> if (o.ads) stringResource(R.string.wh_with_ads) else null
+                    "here" -> if (o.kind == "free") stringResource(R.string.wh_free) else if (o.ads) stringResource(R.string.wh_with_ads) else null
                     "checking" -> stringResource(R.string.wh_checking)
                     else -> stringResource(R.string.wh_unchecked)
                 }
-                Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.alpha(if (st == "here") 1f else if (st == "checking") 0.6f else 0.45f).clip(RoundedCornerShape(18.dp))
-                        .clickable { if (srv.whereOpen) picked = o else WhereLook.openOnPhone(ctx, o) }) {
-                    Row(Modifier.padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        ServiceBadge(o.service, o.name)
-                        Spacer(Modifier.width(7.dp))
-                        Text(o.name, style = MaterialTheme.typography.bodyMedium)
-                        note?.let { Spacer(Modifier.width(5.dp)); Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    }
+                OfferChip(o, note, if (st == "here") 1f else if (st == "checking") 0.6f else 0.45f) {
+                    if (srv.whereOpen) picked = o else WhereLook.openOnPhone(ctx, o)
                 }
+            }
+            if (stores.isNotEmpty() && !showStores) {
+                val from = stores.mapNotNull { it.first.rentFrom ?: it.first.buyFrom }.minOrNull()
+                Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.clip(RoundedCornerShape(18.dp)).clickable { showStores = true }) {
+                    Text(if (from != null) stringResource(R.string.wh_rent_group, wherePrice(from, stores.first().first.currency), stores.size)
+                        else stringResource(R.string.wh_rent_group_noprice, stores.size),
+                        Modifier.padding(horizontal = 12.dp, vertical = 9.dp), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            if (showStores) stores.forEach { (o, _) ->
+                val note = o.rentFrom?.let { stringResource(R.string.wh_rent_note, wherePrice(it, o.currency)) }
+                    ?: o.buyFrom?.let { stringResource(R.string.wh_buy_note, wherePrice(it, o.currency)) }
+                OfferChip(o, note, 1f) { if (srv.whereOpen) picked = o else WhereLook.openOnPhone(ctx, o) }
             }
         }
         rows.filter { it.second == "challenge" }.forEach { (o, _) ->
@@ -239,7 +275,8 @@ fun WhereRow(api: Api, imdb: String, snack: SnackbarHostState) {
                 }
             }
         }
-        Text(stringResource(R.string.wh_source), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(stringResource(if (all.any { it.source == "filmweb" }) R.string.wh_source_filmweb else R.string.wh_source),
+            style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
     picked?.let { o ->
         ModalBottomSheet({ picked = null }) {
@@ -248,8 +285,15 @@ fun WhereRow(api: Api, imdb: String, snack: SnackbarHostState) {
                     ServiceBadge(o.service, o.name); Spacer(Modifier.width(8.dp))
                     Text(o.name, style = MaterialTheme.typography.titleMedium)
                 }
-                Text(stringResource(if (shown(o, local) == "here") R.string.wh_sheet_here else R.string.wh_sheet_maybe),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                val prices = listOfNotNull(o.rentFrom?.let { stringResource(R.string.wh_sheet_rent_from, wherePrice(it, o.currency)) },
+                    o.buyFrom?.let { stringResource(R.string.wh_sheet_buy_from, wherePrice(it, o.currency)) })
+                Text(when {
+                    !o.watchable && prices.isNotEmpty() -> prices.joinToString(" · ")
+                    shown(o, local) == "here" -> stringResource(R.string.wh_sheet_here)
+                    else -> stringResource(R.string.wh_sheet_maybe)
+                }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                o.until?.let { Text(stringResource(R.string.wh_sheet_until, it), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 Spacer(Modifier.size(6.dp))
                 val app = WhereLook.installed(ctx, o.service) != null
                 SheetOption(Icons.Filled.PhoneAndroid,
@@ -271,6 +315,19 @@ fun WhereRow(api: Api, imdb: String, snack: SnackbarHostState) {
 }
 
 @Composable
+private fun OfferChip(o: WhereOffer, note: String?, alpha: Float, onClick: () -> Unit) {
+    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.alpha(alpha).clip(RoundedCornerShape(18.dp)).clickable(onClick = onClick)) {
+        Row(Modifier.padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            ServiceBadge(o.service, o.name)
+            Spacer(Modifier.width(7.dp))
+            Text(o.name, style = MaterialTheme.typography.bodyMedium)
+            note?.let { Spacer(Modifier.width(5.dp)); Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+@Composable
 private fun SheetOption(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, hint: String, onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Icon(icon, null); Spacer(Modifier.width(14.dp))
@@ -282,12 +339,14 @@ private fun SheetOption(icon: androidx.compose.ui.graphics.vector.ImageVector, t
 }
 
 /**
- * Loads [url] in an invisible WebView and reads the page's title every second for up to 20 s: [rule] decides `here`
- * or `not_here`; a bot check that doesn't pass by itself is `challenge`; no decision is `unknown`.
+ * Loads [url] in an invisible WebView and reads the page every second for up to 20 s: [rules] decide `here` or
+ * `not_here`; a bot check that doesn't pass by itself is `challenge`; no decision is `unknown`. The visible text is read
+ * only when a rule needs it.
  */
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun PageCheck(url: String, rule: (String, String) -> String?, onResult: (String) -> Unit) {
+private fun PageCheck(url: String, rules: JSONArray, onResult: (String) -> Unit) {
+    val needsText = remember(rules) { (0 until rules.length()).any { rules.optJSONObject(it)?.has("text") == true } }
     var web by remember { mutableStateOf<WebView?>(null) }
     AndroidView({ c ->
         WebView(c).apply {
@@ -300,16 +359,24 @@ private fun PageCheck(url: String, rule: (String, String) -> String?, onResult: 
     }, Modifier.size(1.dp).alpha(0f), onRelease = { it.stopLoading(); it.destroy() })
     LaunchedEffect(url) {
         var sawChallenge = false
+        var last: String? = null
         for (i in 0 until 20) {
             delay(1000)
             val w = web ?: continue
-            val title = w.title.orEmpty()
-            val res = rule(title, w.url.orEmpty())
-            if (res != null) { onResult(res); return@LaunchedEffect }
-            if (challenge(title)) sawChallenge = true else if (sawChallenge && i > 12) break
+            val text = if (needsText) pageText(w) else ""
+            last = ruleState(rules, w.url.orEmpty(), w.title.orEmpty(), text)
+            if (last == "here" || last == "not_here") { onResult(last); return@LaunchedEffect }
+            if (last == "challenge") sawChallenge = true else if (sawChallenge && i > 12) break
         }
-        val w = web
-        onResult(if (w != null && challenge(w.title.orEmpty())) "challenge" else if (sawChallenge) "challenge" else "unknown")
+        onResult(if (last == "challenge" || sawChallenge) "challenge" else "unknown")
+    }
+}
+
+/** The page's visible text (up to 30 000 characters), "" when it can't be read. */
+private suspend fun pageText(w: WebView): String = kotlinx.coroutines.suspendCancellableCoroutine { c ->
+    w.evaluateJavascript("(document.body && document.body.innerText || '').slice(0, 30000)") { v ->
+        // the result comes JSON-encoded
+        c.resumeWith(Result.success(runCatching { JSONArray("[$v]").optString(0) }.getOrDefault("")))
     }
 }
 
@@ -345,7 +412,7 @@ fun WhereMagnetLine(api: Api, imdb: String, onOpen: () -> Unit) {
     if (!srv.hasWhere || srv.isGuest) return
     var list by remember(imdb) { mutableStateOf<List<WhereOffer>>(emptyList()) }
     LaunchedEffect(imdb) { list = withContext(Dispatchers.IO) { runCatching { api.where(imdb) }.getOrDefault(emptyList()) } }
-    val o = list.firstOrNull { it.state == "here" } ?: return
+    val o = list.firstOrNull { it.state == "here" && it.watchable } ?: return
     Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             ServiceBadge(o.service, o.name)
@@ -359,7 +426,7 @@ fun WhereMagnetLine(api: Api, imdb: String, onOpen: () -> Unit) {
 /** Small badges for a card (wishlist): up to two services that have the title here, then "+n". */
 @Composable
 fun WhereBadges(offers: List<WhereOffer>?) {
-    val here = offers.orEmpty().filter { it.state == "here" }
+    val here = offers.orEmpty().filter { it.state == "here" && it.watchable }
     if (here.isEmpty()) return
     Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
         here.take(2).forEach { ServiceBadge(it.service, it.name, size = 18) }
@@ -391,14 +458,19 @@ fun WhereSettings(api: Api, snack: SnackbarHostState) {
             }
             if (!i.online) Text(stringResource(R.string.wh_settings_offline), style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error)
+            i.country?.let { c ->
+                Text(stringResource(R.string.wh_settings_country, java.util.Locale("", c).getDisplayCountry().ifEmpty { c }),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (i.enabled) i.services.filter { it.check != null }.forEach { s ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     ServiceBadge(s.service, s.name); Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(s.name, style = MaterialTheme.typography.bodyMedium)
                         Text(stringResource(when {
+                            s.source -> R.string.wh_settings_filmweb
                             s.check == "agent" -> R.string.wh_settings_by_server
-                            s.service in PHONE_RULES -> R.string.wh_settings_by_phone
+                            s.check == "phone" -> R.string.wh_settings_by_phone
                             else -> R.string.wh_settings_link_only
                         }),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

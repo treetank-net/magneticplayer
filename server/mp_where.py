@@ -1,23 +1,29 @@
 """Where to watch: streaming services that have a title in this household's country (docs/plan-streaming.md).
 
-Two steps, keyed by the IMDb id only (no file names or device details go anywhere):
+Keyed by the IMDb id only (no file names or device details go anywhere). Two sources:
 
-1. Candidates: the services' own ids of the title from Wikidata (one SPARQL query per batch of titles). An id means
-   only that the service has, or once had, the title somewhere, so it is never shown as availability by itself.
-2. A check on the service's public title page. The agent runs at home, so a plain request from it sees what the
-   household's country sees. Services whose page answers a plain request are checked here (`check: "agent"`); the
-   others come back with `state: "phone"` and are checked by the phone in a WebView, which reports the result with
-   POST /api/catalog/where (`report`). No login, no cookies kept, no retries against a bot check: a challenge or an
-   error is `unknown`.
+1. **Filmweb** (the main source in Poland, agent 1.27+): filmweb.pl's public JSON API lists, per title, every VOD
+   service in Poland that has it (~60 services, Polish ones included) with a link to the title, subscription / rent /
+   buy and prices. The IMDb → Filmweb id comes from Wikidata (P5032) or, without one, from Filmweb's search by the
+   original title and year (both from Wikidata).
+2. **The services' own pages** (the backup, and the only source outside Poland): the services' ids of the title come
+   from Wikidata; a rule list per service (`SERVICES[...]["rules"]`, data, not code) reads the title's public page and
+   says `here`, `not_here` or `unknown`. Services whose page answers a plain request are checked by the agent
+   (`check: "agent"`); the others come back as `state: "phone"` with their rules, and the phone checks them in a
+   hidden WebView and reports with POST /api/catalog/where (`report`). An id alone is never shown as availability.
 
-At most one request per service per second; results are kept on disk (where.json) for a day, `unknown` for an hour,
-Wikidata candidates for a week. `ident_online: false` turns all of it off; `where_check: {"netflix": false}` turns one
-service's check off.
+The agent runs at home, so its requests see what the household's country sees. The country (Filmweb is used for PL)
+comes from `where_country` in the config or the system locale. No login, no cookies kept, no retries against a bot
+check. At most one request per source per second; results are kept on disk (where.json) for a day, `unknown` for an
+hour, Wikidata candidates and Filmweb ids for a week. `ident_online: false` or `where: false` turns all of it off;
+`where_check: {"netflix": false}` turns one service's check (or "filmweb") off.
 """
 import gzip
+import html
 import http.client
 import io
 import json
+import locale
 import os
 import re
 import threading
@@ -29,66 +35,164 @@ import urllib.request
 import mp_ident
 
 SPARQL = "https://query.wikidata.org/sparql"
+FILMWEB = "https://www.filmweb.pl/api/v1"
 BROWSER_UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
                             "Chrome/130.0 Safari/537.36", "Accept-Language": "en"}
 CAND_TTL = 7 * 86400
+CAND_VERSION = 2
 CHECK_TTL = 86400
 UNKNOWN_TTL = 3600
+PROVIDERS_TTL = 7 * 86400
 KEEP = 3000         # titles kept in where.json
 BATCH = 50          # titles per Wikidata query and per list request
-GAP = 1.0           # seconds between two requests to one service
+GAP = 1.0           # seconds between two requests to one site
+FILMWEB_COUNTRIES = {"PL"}   # Filmweb lists only a handful of services elsewhere (US, GB: 7)
+P_FILMWEB = "P5032"
 
-# service key → name, kind (sub = subscription, rent = rent or buy), Wikidata properties with their page URLs, and
-# where its page can be checked ("agent", "phone" or None = link only). Order = the order shown.
+# Rules: a page is {status, url (after redirects), title, text}; the first rule whose fields all match gives the state.
+# Fields: "status" (a number or a list), "url" / "title" / "text" (regexes, case-insensitive, searched); "ads": a regex
+# on the text that marks the plan with ads. On the agent "text" is the page's HTML, on the phone the page's visible text.
+# Nothing matching = "unknown". How each rule was found: the probe table in docs/plan-streaming.md.
+CHALLENGE_RULES = [
+    {"title": r"just a moment|attention required|checking your browser|cierpliwości|chwileczkę|einen moment|un instant",
+     "state": "challenge"},
+    {"text": r"performing security verification|przeprowadzanie weryfikacji zabezpieczeń|verify you are human",
+     "state": "challenge"},
+]
+
+# service key → name, kind (sub = subscription), Wikidata properties with their page URLs ("{cc}" = the country's
+# lower-case code, for stores that are per country), where its page is checked ("agent", "phone" or None = link only)
+# and the rules. Order = the order shown.
 SERVICES = {
     "netflix": {"name": "Netflix", "kind": "sub", "check": "agent",
-                "props": {"P1874": "https://www.netflix.com/title/{}"}},
+                "props": {"P1874": "https://www.netflix.com/title/{}"},
+                "rules": [{"status": 404, "state": "not_here"},
+                          {"status": 200, "text": r'"isAvailable":false', "state": "not_here"},
+                          {"status": 200, "text": r'"isAvailable":true', "state": "here",
+                           "ads": r'"isPlayableOnAdsPlan":true'}]},
     "disney": {"name": "Disney+", "kind": "sub", "check": "phone",
                "props": {"P13902": "https://www.disneyplus.com/browse/{}",
                          "P7595": "https://www.disneyplus.com/movies/wd/{}",
-                         "P7596": "https://www.disneyplus.com/series/wp/{}"}},
-    "hbomax": {"name": "HBO Max", "kind": "sub", "check": "phone",
-               "props": {"P8298": "https://play.hbomax.com/{}"}},
+                         "P7596": "https://www.disneyplus.com/series/wp/{}"},
+               # not offered in this country: a redirect to the country's home page (/pl-pl); a stale id: a 404 page
+               "rules": [{"title": r"cannot be found", "state": "not_here"},
+                         {"url": r"^https://www\.disneyplus\.com/[a-z]{2}-[a-z]{2}/?(\?.*)?$", "state": "not_here"},
+                         {"url": r"/browse/entity-", "title": r"\| Disney\+$", "state": "here"}]},
+    "hbomax": {"name": "HBO Max", "kind": "sub", "check": "agent",
+               "props": {"P8298": "https://play.hbomax.com/{}"},
+               # play.hbomax.com answers 301 to www.hbomax.com/show/<uuid> (here) or to the home page (not here)
+               "rules": [{"url": r"^https://www\.hbomax\.com/([a-z]{2}/[a-z]{2}/?)?(\?.*)?$", "state": "not_here"},
+                         {"status": 200, "url": r"^https://www\.hbomax\.com/(?:[a-z]{2}/[a-z]{2}/)?[a-z-]+/[0-9a-f-]{36}",
+                          "state": "here"}]},
     "prime": {"name": "Prime Video", "kind": "sub", "check": "phone",
-              "props": {"P14440": "https://www.primevideo.com/detail/{}"}},
-    "apple": {"name": "Apple TV", "kind": "sub", "check": "phone",
-              "props": {"P9586": "https://tv.apple.com/movie/{}", "P9751": "https://tv.apple.com/show/{}"}},
+              "props": {"P14440": "https://www.primevideo.com/detail/{}"},
+              "rules": [{"title": r"to nie powinno się zdarzyć|page not found|this shouldn't happen", "state": "not_here"},
+                        {"title": r"^Prime Video: ", "text": r"okres próbny|free trial|subskrybuj|subscribe|wypożycz|"
+                                                            r"\bkup\b|\brent\b|\bbuy\b|dołączon|included with prime",
+                         "state": "here"},
+                        {"text": r"niedostępn|currently unavailable|not available in your location", "state": "not_here"}]},
+    "apple": {"name": "Apple TV", "kind": "sub", "check": "agent",
+              "props": {"P9586": "https://tv.apple.com/{cc}movie/{}", "P9751": "https://tv.apple.com/{cc}show/{}"},
+              # the country's store (/pl/): 404 = not in it; "Watch X - Apple TV" = on Apple TV+; a store page without
+              # an offer on the web (rent or buy in the app) stays unknown
+              "rules": [{"status": 404, "url": r"^https://tv\.apple\.com/[a-z]{2}/", "state": "not_here"},
+                        {"status": 200, "url": r"^https://tv\.apple\.com/[a-z]{2}/", "title": r"^\W*Watch ",
+                         "state": "here"}]},
     "crunchyroll": {"name": "Crunchyroll", "kind": "sub", "check": "phone",
-                    "props": {"P11330": "https://www.crunchyroll.com/series/{}"}},
+                    "props": {"P11330": "https://www.crunchyroll.com/series/{}"},
+                    # behind Cloudflare; the series page's title after it loads (not confirmed on a phone yet)
+                    "rules": [{"title": r"^(watch|oglądaj|obejrzyj) .+ [-|] crunchyroll", "state": "here"},
+                              {"text": r"not available in your region|niedostępn", "state": "not_here"}]},
     "paramount": {"name": "Paramount+", "kind": "sub", "check": None,
                   "props": {"P13147": "https://www.paramountplus.com/shows/video/{}/"}},
 }
 PROP_SERVICE = {p: (k, url) for k, s in SERVICES.items() for p, url in s["props"].items()}
-# hosts "Open on computer" may open: the services' sites only, never an arbitrary address from a device
+# Filmweb's provider ids of services that also have a key above, and of the common Polish ones (the app's colours)
+FILMWEB_KEYS = {2: "netflix", 1: "hbomax", 42: "disney", 8: "prime", 10: "apple", 44: "skyshowtime", 6: "player",
+                20: "canalplus", 34: "polsatboxgo", 65: "cda", 7: "tvpvod", 89: "mubi", 9: "itunes",
+                66: "prime_store", 47: "rakuten", 11: "chili", 72: "crunchyroll"}
+# hosts "Open on computer" may open besides the links the agent itself handed out: the services' sites only
 OPEN_HOSTS = re.compile(r"^https://([a-z0-9-]+\.)*(netflix\.com|disneyplus\.com|hbomax\.com|max\.com|primevideo\.com|"
                         r"amazon\.[a-z.]+|apple\.com|crunchyroll\.com|paramountplus\.com|skyshowtime\.com|"
                         r"player\.pl|canalplus\.com|polsatboxgo\.pl|cda\.pl|youtube\.com|tv\.google\.com|"
-                        r"play\.google\.com|chili\.com|rakuten\.tv|mubi\.com)(/|$)")
+                        r"play\.google\.com|chili\.com|rakuten\.tv|mubi\.com|vod\.tvp\.pl)(/|$)")
 IMDB = re.compile(r"tt\d{5,10}")
+STATE_ORDER = {"here": 0, "phone": 1, "unknown": 2, "not_here": 3}
+KIND_ORDER = {"sub": 0, "free": 1, "rent": 2}
 
 
-# ---- verifiers: one per service checked on the agent; (state, extra) from the page
+def _system_zone():
+    """The IANA time zone of the system ("Europe/Warsaw"), or None (Windows, or no zone set)."""
+    try:
+        return open("/etc/timezone").read().strip() or None
+    except OSError:
+        pass
+    try:
+        p = os.path.realpath("/etc/localtime")
+        return p.split("/zoneinfo/", 1)[1] if "/zoneinfo/" in p else None
+    except OSError:
+        return None
 
-def check_netflix(sid, fetch):
-    """netflix.com/title/<id>: 404 = not in this country; 200 with "isAvailable":true/false in the page's data."""
-    status, _url, body = fetch(f"https://www.netflix.com/title/{sid}")
-    if status == 404:
-        return "not_here", {}
-    if status != 200:
+
+def guess_country(zone=None, zonetab="/usr/share/zoneinfo/zone.tab"):
+    """The household's country, or None. The time zone first (Europe/Warsaw → PL): many people run their system in
+    English, so the language says little about where they are. Then the region parts of the locale (money, address),
+    then the language's (pl_PL.UTF-8 → PL)."""
+    zone = zone or os.environ.get("TZ", "").lstrip(":") or _system_zone()
+    if zone:
+        try:
+            with open(zonetab, encoding="utf-8") as f:
+                for line in f:
+                    cols = line.split("\t")
+                    if len(cols) >= 3 and not line.startswith("#") and cols[2].strip() == zone:
+                        return cols[0]
+        except OSError:
+            pass
+    for v in (os.environ.get("LC_MONETARY"), os.environ.get("LC_ADDRESS"), os.environ.get("LC_ALL"),
+              os.environ.get("LC_MESSAGES"), os.environ.get("LANG"), (locale.getlocale() or (None,))[0]):
+        m = re.match(r"[a-z]{2,3}_([A-Z]{2})\b", v or "")
+        if m:
+            return m.group(1)
+    return None
+
+
+# ---- rules
+
+def match_rules(rules, page):
+    """(state, extra) of the first rule that matches `page` ({status, url, title, text}); ("unknown", {}) if none."""
+    for r in rules:
+        ok = True
+        for f in ("status", "url", "title", "text"):
+            if f not in r:
+                continue
+            if f == "status":
+                ok = page.get("status") in (r[f] if isinstance(r[f], list) else [r[f]])
+            else:
+                ok = re.search(r[f], page.get(f) or "", re.I) is not None
+            if not ok:
+                break
+        if ok:
+            extra = {"ads": True} if r.get("ads") and re.search(r["ads"], page.get("text") or "", re.I) else {}
+            return r["state"], extra
+    return "unknown", {}
+
+
+def page_title(body):
+    m = re.search(r"<title[^>]*>(.*?)</title>", body or "", re.S | re.I)
+    return html.unescape(m.group(1)).replace("‎", "").strip() if m else ""
+
+
+def check_page(key, link, fetch):
+    """The agent's check of one service's title page with its rules: (state, extra)."""
+    status, url, body = fetch(link)
+    if not status:
         return "unknown", {}
-    m = re.search(r'"isAvailable":(true|false)', body)
-    if not m:
-        return "unknown", {}
-    if m.group(1) == "false":
-        return "not_here", {}
-    extra = {}
-    if '"isPlayableOnAdsPlan":true' in body:
-        extra["ads"] = True
-    return "here", extra
+    page = {"status": status, "url": url, "title": page_title(body), "text": body}
+    state, extra = match_rules(CHALLENGE_RULES + SERVICES[key]["rules"], page)
+    return ("unknown", {}) if state == "challenge" else (state, extra)
 
 
-VERIFIERS = {"netflix": check_netflix}
-
+# ---- network
 
 def _fetch(url, timeout=15):
     """(status, final url, text) of a public page; network errors → (0, url, ""). Asked gzipped: Netflix's plain
@@ -101,7 +205,7 @@ def _fetch(url, timeout=15):
                 body = gzip.GzipFile(fileobj=io.BytesIO(body)).read(16 << 20)
             return r.status, r.geturl(), body.decode("utf-8", "replace")
     except urllib.error.HTTPError as e:
-        return e.code, url, ""
+        return e.code, e.geturl() or url, ""
     except (OSError, ValueError, EOFError, http.client.HTTPException):
         return 0, url, ""
 
@@ -114,26 +218,106 @@ def _sparql(query, timeout=30):
 
 def candidates_query(imdbs):
     values = " ".join(f'"{i}"' for i in imdbs)
-    props = " ".join(f"wdt:{p}" for p in PROP_SERVICE)
+    props = " ".join(f"wdt:{p}" for p in list(PROP_SERVICE) + [P_FILMWEB])
     return ("SELECT ?imdb ?p ?v WHERE { VALUES ?imdb { " + values + " } ?i wdt:P345 ?imdb. VALUES ?p { " + props
             + " } ?i ?p ?v }")
 
 
+def names_query(imdbs):
+    """Original title, English label and year of titles without a Filmweb id (for Filmweb's search)."""
+    values = " ".join(f'"{i}"' for i in imdbs)
+    return ("SELECT ?imdb ?t ?l ?d WHERE { VALUES ?imdb { " + values + " } ?i wdt:P345 ?imdb. "
+            "OPTIONAL { ?i wdt:P1476 ?t } OPTIONAL { ?i rdfs:label ?l FILTER(lang(?l) = \"en\") } "
+            "OPTIONAL { ?i wdt:P577 ?d } }")
+
+
 def parse_candidates(rows, imdbs):
-    """SPARQL rows → {imdb: {service: link}} (the first property listed for a service wins: newer ids first)."""
+    """SPARQL rows → {imdb: {"cand": {service: link}, "fw": filmweb id or None}} (the first property listed for a
+    service wins: newer ids first). Links may hold "{cc}" (see `localize`)."""
     found = {i: {} for i in imdbs}
+    fw = {i: None for i in imdbs}
     for b in rows:
         imdb = (b.get("imdb") or {}).get("value")
         p = ((b.get("p") or {}).get("value") or "").rsplit("/", 1)[-1]
         v = (b.get("v") or {}).get("value")
-        if imdb not in found or p not in PROP_SERVICE or not v:
+        if imdb not in found or not v:
+            continue
+        if p == P_FILMWEB:
+            if v.isdigit():
+                fw[imdb] = int(v)
+            continue
+        if p not in PROP_SERVICE:
             continue
         key, url = PROP_SERVICE[p]
         order = list(SERVICES[key]["props"])
         old = found[imdb].get(key)
         if old is None or order.index(p) < order.index(old[0]):
-            found[imdb][key] = (p, url.format(urllib.parse.quote(v, safe="/-_.")))
-    return {i: {k: link for k, (_, link) in d.items()} for i, d in found.items()}
+            found[imdb][key] = (p, url.replace("{}", urllib.parse.quote(v, safe="/-_.:")))
+    return {i: {"cand": {k: link for k, (_, link) in d.items()}, "fw": fw[i]} for i, d in found.items()}
+
+
+def parse_names(rows):
+    """names_query rows → {imdb: {"titles": [...], "year": int or None}}."""
+    out = {}
+    for b in rows:
+        imdb = (b.get("imdb") or {}).get("value")
+        if not imdb:
+            continue
+        e = out.setdefault(imdb, {"titles": [], "year": None})
+        for f in ("t", "l"):
+            t = (b.get(f) or {}).get("value")
+            if t and t not in e["titles"]:
+                e["titles"].append(t)
+        m = re.match(r"(\d{4})", (b.get("d") or {}).get("value") or "")
+        if m:
+            y = int(m.group(1))
+            e["year"] = y if e["year"] is None else min(e["year"], y)
+    return out
+
+
+def localize(link, country):
+    """"{cc}" in a link → the country's store ("pl/"), or nothing without a country."""
+    return link.replace("{cc}", f"{country.lower()}/" if country else "")
+
+
+def _norm(t):
+    return re.sub(r"[^0-9a-ząćęłńóśźżäöüéèà]+", "", (t or "").lower())
+
+
+def parse_filmweb_offers(rows, providers, now_iso):
+    """Filmweb's /vod/film/<id>/providers/list → our offers (state here), one per service, cheapest prices."""
+    out = {}
+    y = now_iso[:4]
+    soon = (str(int(y) + 1) + now_iso[4:]) if y.isdigit() else ""
+    for o in rows if isinstance(rows, list) else []:
+        if not isinstance(o, dict) or o.get("status") not in (0, None):
+            continue
+        if (o.get("start") or "") > now_iso or (o.get("end") and o["end"] < now_iso):
+            continue
+        pid = o.get("vodProvider")
+        p = providers.get(pid) or {}
+        link = o.get("link") or p.get("link") or ""
+        if not link.startswith("https://"):
+            continue
+        key = FILMWEB_KEYS.get(pid, f"fw{pid}")
+        pays = [x for x in o.get("payments") or [] if isinstance(x, dict)]
+        rents = [x["price"] / 100 for x in pays if x.get("rent") and isinstance(x.get("price"), (int, float))]
+        buys = [x["price"] / 100 for x in pays if x.get("buy") and isinstance(x.get("price"), (int, float))]
+        kind = ("free" if any(x.get("free") for x in pays) else
+                "sub" if not pays or any(x.get("subscription") for x in pays) else "rent")
+        offer = out.get(key) or {"service": key, "name": p.get("displayName") or SERVICES.get(key, {}).get("name")
+                                 or f"VOD {pid}", "kind": kind, "state": "here", "link": link, "source": "filmweb"}
+        if KIND_ORDER[kind] < KIND_ORDER[offer["kind"]]:
+            offer.update(kind=kind, link=link)
+        for f, vals in (("rent_from", rents), ("buy_from", buys)):
+            if vals:
+                offer[f] = min([offer[f]] + vals) if f in offer else min(vals)
+                offer["currency"] = "PLN"
+        # an end over a year away is a placeholder (2049-12-31 seen), not a real "leaving on"
+        if o.get("end") and o["end"] < soon:
+            offer["until"] = min(offer.get("until") or "9999", o["end"][:10])
+        out[key] = offer
+    return list(out.values())
 
 
 class Where:
@@ -141,9 +325,11 @@ class Where:
         self.path, self.cfg, self.ident, self.log = path, cfg, ident, log
         self.fetch, self.sparql = fetch or _fetch, sparql or _sparql
         self.lock = threading.Lock()
-        self.svc_locks = {k: threading.Lock() for k in SERVICES}
+        self.svc_locks = {k: threading.Lock() for k in list(SERVICES) + ["filmweb"]}
         self.last = {}
         self.filling = set()
+        self.providers = {}         # Filmweb's services by id, with the time they were fetched
+        self.providers_at = 0
         try:
             with open(path) as f:
                 self.db = json.load(f)
@@ -168,21 +354,46 @@ class Where:
     def online(self):
         return bool(self.ident.online) and self.cfg.get("where", True) is not False
 
+    def country(self):
+        c = self.cfg.get("where_country")
+        return c.upper() if isinstance(c, str) and re.fullmatch(r"[A-Za-z]{2}", c) else guess_country()
+
     def _enabled(self, key):
         return (self.cfg.get("where_check") or {}).get(key, True) is not False
 
+    def _filmweb(self):
+        return self.country() in FILMWEB_COUNTRIES and self._enabled("filmweb")
+
+    @staticmethod
+    def _check_of(key):
+        s = SERVICES[key]
+        return s["check"] if s.get("rules") else None
+
     def settings(self):
-        """For the app's "Services and keys": the switch, each service's check and where it runs."""
+        """For the app's "Services and keys": the switch, the sources and each service's check and where it runs."""
+        rows = []
+        if self.country() in FILMWEB_COUNTRIES:
+            rows.append({"service": "filmweb", "name": "Filmweb", "check": "agent", "source": True,
+                         "on": self._enabled("filmweb")})
+        rows += [{"service": k, "name": s["name"], "check": self._check_of(k), "on": self._enabled(k)}
+                 for k, s in SERVICES.items()]
         return {"enabled": self.cfg.get("where", True) is not False, "online": bool(self.ident.online),
-                "services": [{"service": k, "name": s["name"], "check": s["check"], "on": self._enabled(k)}
-                             for k, s in SERVICES.items()]}
+                "country": self.country(), "services": rows}
 
     def set_settings(self, d, save):
-        """{"enabled"?: bool, "checks"?: {service: bool}} → settings(); `save` writes the config."""
+        """{"enabled"?: bool, "checks"?: {service|"filmweb": bool}, "country"?: "PL"|""} → settings()."""
         if "enabled" in d:
             self.cfg["where"] = bool(d["enabled"])
+        if "country" in d:
+            c = d["country"]
+            if c in ("", None):
+                self.cfg.pop("where_country", None)
+            elif isinstance(c, str) and re.fullmatch(r"[A-Za-z]{2}", c):
+                self.cfg["where_country"] = c.upper()
+            else:
+                raise ValueError("bad country")
         checks = d.get("checks") or {}
-        if not isinstance(checks, dict) or any(k not in SERVICES for k in checks):
+        if not isinstance(checks, dict) or any(k not in SERVICES and k != "filmweb" for k in checks):
             raise ValueError("unknown service")
         if checks:
             cur = dict(self.cfg.get("where_check") or {})
@@ -195,15 +406,32 @@ class Where:
         save(self.cfg)
         return self.settings()
 
+    # ---- polite requests: one at a time per site, GAP apart
+    def _polite(self, site, fn, *a):
+        with self.svc_locks[site]:
+            wait = self.last.get(site, 0) + GAP - time.time()
+            if wait > 0:
+                time.sleep(wait)
+            try:
+                return fn(*a)
+            finally:
+                self.last[site] = time.time()
+
     # ---- step 1: Wikidata
     def _candidates(self, imdbs):
         now = time.time()
         with self.lock:
-            need = [i for i in imdbs if now - (self.db.get(i) or {}).get("cand_at", 0) > CAND_TTL]
+            # "cv": candidates fetched with the Filmweb id (1.27); older entries are fetched again
+            need = [i for i in imdbs if now - (self.db.get(i) or {}).get("cand_at", 0) > CAND_TTL
+                    or (self.db.get(i) or {}).get("cv") != CAND_VERSION]
         for n in range(0, len(need), BATCH):
             part = need[n:n + BATCH]
             try:
                 got = parse_candidates(self.sparql(candidates_query(part)), part)
+                names = {}
+                nofw = [i for i in part if got[i]["fw"] is None]
+                if nofw and self.country() in FILMWEB_COUNTRIES:
+                    names = parse_names(self.sparql(names_query(nofw)))
             except Exception as e:  # noqa: BLE001 (network: try again in an hour)
                 self.log("where: Wikidata failed:", e)
                 with self.lock:
@@ -215,24 +443,79 @@ class Where:
             with self.lock:
                 for i in part:
                     e2 = self.db.setdefault(i, {})
-                    e2["cand"], e2["cand_at"], e2["at"] = got[i], now, now
+                    e2["cand"], e2["cand_at"], e2["at"], e2["cv"] = got[i]["cand"], now, now, CAND_VERSION
+                    if got[i]["fw"] is not None:
+                        e2["fw"] = got[i]["fw"]
+                    elif i in names:
+                        e2["names"] = names[i]
         if need:
             self._save()
 
-    # ---- step 2: the services' pages
+    # ---- step 2a: Filmweb
+    def _fw_json(self, path):
+        status, _u, body = self.fetch(FILMWEB + path)
+        if status != 200:
+            raise OSError(f"Filmweb {status}")
+        return json.loads(body)
+
+    def _providers(self):
+        if self.providers and time.time() - self.providers_at < PROVIDERS_TTL:
+            return self.providers
+        rows = self._polite("filmweb", self._fw_json, "/vod/providers/list?countryCode=" + self.country())
+        self.providers = {p["id"]: p for p in rows if isinstance(p, dict) and "id" in p}
+        self.providers_at = time.time()
+        return self.providers
+
+    def _fw_search(self, names):
+        """Filmweb's id for a title without one in Wikidata: its search by the original title, the year within ±1."""
+        year = names.get("year")
+        for t in names.get("titles", [])[:2]:
+            hits = self._polite("filmweb", self._fw_json, "/live/search?query=" + urllib.parse.quote(t))
+            for h in (hits.get("searchHits") or [])[:4]:
+                if h.get("type") not in ("film", "serial") or not h.get("id"):
+                    continue
+                info = self._polite("filmweb", self._fw_json, f"/title/{int(h['id'])}/info")
+                same = _norm(t) in (_norm(info.get("originalTitle")), _norm(info.get("title")))
+                if same and (year is None or abs((info.get("year") or 0) - year) <= 1):
+                    return int(h["id"])
+        return None
+
+    def _filmweb_check(self, imdb):
+        with self.lock:
+            e2 = dict(self.db.get(imdb) or {})
+        if self._fresh(e2.get("fwres")):
+            return
+        fid = e2.get("fw")
+        try:
+            if fid is None:
+                if not e2.get("names") or time.time() - e2.get("fw_search_at", 0) < CAND_TTL:
+                    return
+                fid = self._fw_search(e2["names"])
+                with self.lock:
+                    e3 = self.db.setdefault(imdb, {})
+                    e3["fw_search_at"] = time.time()
+                    if fid:
+                        e3["fw"] = fid
+                if not fid:
+                    return
+            prov = self._providers()
+            rows = self._polite("filmweb", self._fw_json,
+                                f"/vod/film/{int(fid)}/providers/list?countryCode={self.country()}")
+            offers = parse_filmweb_offers(rows, prov, time.strftime("%Y-%m-%dT%H:%M:%S"))
+            res = {"state": "here", "t": time.time(), "offers": offers}
+        except Exception as e:  # noqa: BLE001 (a changed API must not break the answer; the backup checks still run)
+            self.log("where: Filmweb failed:", e)
+            res = {"state": "unknown", "t": time.time(), "offers": (e2.get("fwres") or {}).get("offers", [])}
+        with self.lock:
+            self.db.setdefault(imdb, {})["fwres"] = res
+
+    # ---- step 2b: the services' pages (the backup)
     def _check(self, imdb, key, link):
-        sid = link.rstrip("/").rsplit("/", 1)[-1]
-        lock = self.svc_locks[key]
-        with lock:
-            wait = self.last.get(key, 0) + GAP - time.time()
-            if wait > 0:
-                time.sleep(wait)
-            try:
-                state, extra = VERIFIERS[key](urllib.parse.unquote(sid), self.fetch)
-            except Exception as e:  # noqa: BLE001 (a changed page must not break the answer)
-                self.log(f"where: {key} check failed:", e)
-                state, extra = "unknown", {}
-            self.last[key] = time.time()
+        try:
+            state, extra = self._polite(key, check_page, key, link, self.fetch)
+        except Exception as e:  # noqa: BLE001 (a changed page must not break the answer)
+            self.log(f"where: {key} check failed:", e)
+            state, extra = "unknown", {}
         with self.lock:
             e2 = self.db.setdefault(imdb, {})
             e2.setdefault("res", {})[key] = dict(extra, state=state, t=time.time(), by="agent")
@@ -243,15 +526,38 @@ class Where:
         ttl = UNKNOWN_TTL if r.get("state") == "unknown" else CHECK_TTL
         return time.time() - r.get("t", 0) < ttl
 
+    def _fw_ok(self, e2):
+        """Filmweb knows the title and answered: it is the whole answer, the services' pages aren't asked."""
+        return self._filmweb() and (e2.get("fwres") or {}).get("state") == "here"
+
+    def _agent_todo(self, e2):
+        """The agent's checks still needed for one title: Filmweb, then the services Filmweb doesn't list."""
+        todo = []
+        if self._filmweb() and not self._fresh(e2.get("fwres")) and (
+                e2.get("fw") is not None or (e2.get("names") and time.time() - e2.get("fw_search_at", 0) > CAND_TTL)):
+            todo.append(("filmweb", None))
+        if self._fw_ok(e2):
+            return todo
+        country = self.country()
+        for k, link in (e2.get("cand") or {}).items():
+            if (self._check_of(k) == "agent" and self._enabled(k)
+                    and ("{cc}" not in link or country) and not self._fresh((e2.get("res") or {}).get(k))):
+                todo.append((k, localize(link, country)))
+        return todo
+
     def _run_checks(self, imdb):
         with self.lock:
             e2 = dict(self.db.get(imdb) or {})
-        todo = [(k, link) for k, link in (e2.get("cand") or {}).items()
-                if SERVICES[k]["check"] == "agent" and k in VERIFIERS and self._enabled(k)
-                and not self._fresh((e2.get("res") or {}).get(k))]
+        todo = self._agent_todo(e2)
+        did = bool(todo)
+        if todo and todo[0][0] == "filmweb":
+            self._filmweb_check(imdb)
+            with self.lock:
+                e2 = dict(self.db.get(imdb) or {})
+            todo = [t for t in self._agent_todo(e2) if t[0] != "filmweb"]
         for k, link in todo:
             self._check(imdb, k, link)
-        if todo:
+        if did:
             self._save()
 
     # ---- answers
@@ -259,27 +565,35 @@ class Where:
         with self.lock:
             e2 = self.db.get(imdb) or {}
             cand, res = dict(e2.get("cand") or {}), dict(e2.get("res") or {})
-        offers = []
+            fr = dict(e2.get("fwres") or {})
+            fw_ok = self._fw_ok(e2)
+        country = self.country()
+        offers = [dict(o) for o in fr.get("offers", [])] if self._filmweb() else []
+        listed = {o["service"] for o in offers}
         for key, s in SERVICES.items():
-            if key not in cand:
+            if key not in cand or key in listed or fw_ok:
                 continue
             r = res.get(key) if self._fresh(res.get(key)) else None
+            check = self._check_of(key)
             if r:
                 state = r["state"]
-            elif s["check"] == "agent" and self._enabled(key):
-                state = "unknown"
-            elif s["check"] == "phone" and self._enabled(key):
+            elif check == "phone" and self._enabled(key):
                 state = "phone"
             else:
                 state = "unknown"
-            o = {"service": key, "name": s["name"], "kind": s["kind"], "state": state, "link": cand[key]}
+            link = localize(cand[key], country)
+            o = {"service": key, "name": s["name"], "kind": s["kind"], "state": state, "link": link,
+                 "source": (r or {}).get("by") or "wikidata"}
             if r and r.get("ads"):
                 o["ads"] = True
+            if state == "phone":
+                o["rules"] = s["rules"] + CHALLENGE_RULES
             offers.append(o)
-        order = {"here": 0, "phone": 1, "unknown": 2, "not_here": 3}
-        offers.sort(key=lambda o: order[o["state"]])
-        checked = [r.get("t", 0) for r in res.values()]
-        return {"imdb": imdb, "offers": offers, "checked_at": int(max(checked)) if checked else None}
+        offers.sort(key=lambda o: (STATE_ORDER[o["state"]], KIND_ORDER.get(o["kind"], 3),
+                                   o.get("rent_from") or o.get("buy_from") or 0))
+        checked = [r.get("t", 0) for r in res.values()] + ([fr["t"]] if fr.get("t") else [])
+        return {"imdb": imdb, "country": country, "offers": offers,
+                "checked_at": int(max(checked)) if checked else None}
 
     def title(self, imdb):
         """One title, waiting for Wikidata and the agent's checks (a few seconds the first time)."""
@@ -291,18 +605,18 @@ class Where:
         self._run_checks(imdb)
         return self._answer(imdb)
 
+    def _needs_work(self, i):
+        e2 = self.db.get(i) or {}
+        return (time.time() - e2.get("cand_at", 0) > CAND_TTL or e2.get("cv") != CAND_VERSION
+                or bool(self._agent_todo(e2)))
+
     def many(self, imdbs):
         """Up to BATCH titles from the cache only; the unknown ones are filled in the background (`pending`)."""
         ids = list(dict.fromkeys(i for i in imdbs if IMDB.fullmatch(i or "")))[:BATCH]
         if not self.online():
             return {"items": {}, "pending": [], "offline": True}
-        now = time.time()
         with self.lock:
-            pending = [i for i in ids if now - (self.db.get(i) or {}).get("cand_at", 0) > CAND_TTL
-                       or any(SERVICES[k]["check"] == "agent" and k in VERIFIERS and self._enabled(k)
-                              and not self._fresh(((self.db.get(i) or {}).get("res") or {}).get(k))
-                              for k in ((self.db.get(i) or {}).get("cand") or {}))]
-            pending = [i for i in pending if i not in self.filling]
+            pending = [i for i in ids if i not in self.filling and self._needs_work(i)]
             self.filling.update(pending)
         if pending:
             threading.Thread(target=self._fill, args=(pending,), daemon=True, name="where-fill").start()
@@ -343,6 +657,16 @@ class Where:
             e2["at"] = now
         self._save()
         return self._answer(imdb)
+
+    def can_open(self, url):
+        """A service's site, or a link this agent handed out itself (Filmweb's links go to many small services)."""
+        if can_open(url):
+            return True
+        if not isinstance(url, str) or len(url) >= 500 or not url.startswith("https://"):
+            return False
+        with self.lock:
+            return any(o.get("link") == url for e2 in self.db.values()
+                       for o in (e2.get("fwres") or {}).get("offers", []))
 
 
 def can_open(url):

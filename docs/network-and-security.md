@@ -42,6 +42,9 @@ MagneticPlayer is designed for a home network:
   ids of it (by IMDb id) and opens the public title pages of the services it can check (Netflix) like a browser
   would: no account, no cookies kept. The services see the home IP and the title asked about, nothing else. Results
   are in `where.json`. `"ident_online": false` turns it off, `"where_check": {"netflix": false}` one service.
+  Agent 1.27+: in Poland it first asks filmweb.pl's public JSON API for the title's offers (the Filmweb id comes from
+  Wikidata, else from a Filmweb search by the original title and year); `"where_check": {"filmweb": false}` turns that
+  off. Services that need a real browser are checked by the phone in a hidden WebView, the same way.
   "Open on computer" opens a service's page in the computer's browser; only the services' sites are accepted.
 
 ## Guests

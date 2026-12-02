@@ -30,4 +30,15 @@
     <string name="wh_settings_by_phone">checked by the phone while you look at a title</string>
     <string name="wh_settings_link_only">not checked yet, the link only</string>
     <string name="wh_settings_offline">Online lookups are off on this server (ident_online), so nothing is checked.</string>
+    <string name="wh_free">free</string>
+    <string name="wh_source_filmweb">Offers from filmweb.pl, the services\' pages only for what it doesn\'t know</string>
+    <string name="wh_rent_group">Rent or buy from %1$s (%2$d)</string>
+    <string name="wh_rent_group_noprice">Rent or buy (%1$d)</string>
+    <string name="wh_rent_note">rent %1$s</string>
+    <string name="wh_buy_note">buy %1$s</string>
+    <string name="wh_sheet_rent_from">Rent from %1$s</string>
+    <string name="wh_sheet_buy_from">buy from %1$s</string>
+    <string name="wh_sheet_until">Available until %1$s</string>
+    <string name="wh_settings_country">Country: %1$s</string>
+    <string name="wh_settings_filmweb">all services\' offers in Poland, with prices; the server asks filmweb.pl</string>
 </resources>

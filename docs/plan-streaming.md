@@ -67,11 +67,12 @@ Two steps, both keyed by the IMDb id the catalog already has. No file names or d
    | service | what the page says | verdict |
    |---|---|---|
    | Netflix | 404 = not in this country; 200 with `"isAvailable":true/false` in the page's data (also `isPlayableOnAdsPlan`, `availabilityStartTime`) | **works**, three clear states |
-   | HBO Max | plain HTTP: a title page answers with the title; one stale id redirected to the home page | likely works on the agent: redirect to home = `not_here`; to confirm |
+   | HBO Max | plain HTTP: `play.hbomax.com/<id>` answers 301 to `www.hbomax.com/<type>/<uuid>` when the title is offered here, to `www.hbomax.com/` (the home page) when not (2026-12-02) | **works on the agent** |
    | Disney+ | plain HTTP: every id redirects to `/browse/entity-<uuid>` with 200. Browser: an available title shows its page (title, seasons, description; a Disney+ original series was used), a stale id a 404 page "The page you were looking for cannot be found". A real id of a title not offered in this country redirects to the country's home page (`/pl-pl`); an offered one ends at `/pl-pl/browse/entity-…` titled "Oglądaj <title> \| Disney+" (2026-12-02, mobile and desktop alike) | **works on the phone** |
-   | Prime Video | plain HTTP: 200 for one title, 503 "Website Temporarily Unavailable" (bot protection) for the next | phone; browser not probed yet |
-   | Crunchyroll | plain HTTP: 403 Cloudflare challenge. Browser: the challenge passed by itself (200), but after 8 s both a surely available series and a stale id showed only the site's shell | phone; reading the result needs a closer look (wait for the series data, or its JSON request) |
-   | Apple TV, Paramount+ | not probed yet | |
+   | Prime Video | plain HTTP: 200 for one title, 503 "Website Temporarily Unavailable" (bot protection) for the next. Browser: always 200; the page text says what can be done (rent, buy, a free trial of a channel, included); a stale id shows "This shouldn't happen" (2026-12-02) | phone, from the page text |
+   | Crunchyroll | plain HTTP: 403 Cloudflare challenge. Browser: the challenge passed by itself (200), but after 8 s both a surely available series and a stale id showed only the site's shell; the 2026-12-02 probe got stuck on the challenge page | phone, rules on the title; weakest of all |
+   | Apple TV | plain HTTP on `tv.apple.com/<cc>/…`: 404 = not in this country's store; a title "Watch <title> - Apple TV" = on Apple TV+; store titles (rent/buy) show no price on the web (2026-12-02) | **works on the agent** for Apple TV+ |
+   | Paramount+ | not offered in Poland; not probed | link only |
 
    Rules for the verifiers:
    - at most one request per service per second, on demand (title page) or, on the agent only, in a slow background
@@ -84,6 +85,29 @@ Two steps, both keyed by the IMDb id the catalog already has. No file names or d
    This reads public pages, so it is scraping. It is low volume and for personal use, but against the letter of most
    services' terms. The worst realistic outcome is the home IP being challenged by that service's website (the apps
    use other endpoints). Each verifier can be turned off in the config (`watch_check: {"netflix": false}`).
+
+**Rules as data (agent 1.27).** Every verifier is a list of rules in `mp_where.SERVICES`, not code: a page is its
+HTTP status, final address, title and visible text, and the first rule whose fields all match (regexes, case
+ignored) gives the state; shared rules recognise bot-check pages. Services checked on the phone get their rules in
+the offer (`rules`), so the app has one generic hidden-WebView check and a new service is a change on the agent only.
+A rule on the status is the agent's alone (a WebView doesn't see it).
+
+**Filmweb, the main source in Poland (owner, 2026-12-02: "Filmweb as the main verifier, the probe as a backup").**
+filmweb.pl's site reads its own public JSON API (`/api/v1`), no key or login:
+- `/vod/providers/list?countryCode=PL`: 64 services (subscriptions, stores, TV apps, free ones);
+- `/vod/film/<id>/providers/list?countryCode=PL`: the title's offers with the service, a link to the title on it,
+  dates and payments (subscription, rent, buy, free; price in grosze);
+- `/live/search?query=` and `/title/<id>/info` for titles without an id.
+
+The Filmweb id comes from Wikidata (P5032, about 60 000 titles), else from a search by the original title and year
+(±1). When Filmweb knows the title its list is the answer: services' pages and the phone are not asked, and services
+it doesn't list aren't shown. When it doesn't know it, fails, or is switched off, the page checks above run as
+before. Only Poland: for other countries the same API lists a handful of services (US, GB) or none (DE, CZ, FR). One
+request per second to filmweb.pl, cached like the checks. It is the same kind of scraping as the page checks, of one
+site instead of many. Other countries: see the open questions.
+
+**Country.** `where_country` in the config, else the system's time zone (Europe/Warsaw → PL; many systems run in English, so the language says little), else the locale's region; it picks Filmweb (PL only) and the
+country part of Apple TV's links. Set in Settings (`POST /api/config/where {"country"}`).
 
 **Titles without a Wikidata id** (most Polish services: Player, Canal+ Online, SkyShowtime, Polsat Box Go, CDA
 Premium, and titles a service added recently): the phone's WebView searches the service's public search page by the
@@ -104,13 +128,14 @@ Each service is one verifier (agent or phone) and, without a Wikidata id, one se
 after a probe like the one above, and the table in this file says how it was checked.
 
 **Optional key-based sources**, for those who want completeness without the scrapers (never required):
-- Streaming Availability API (movieofthenight, via RapidAPI): about 60 countries including Poland, a free plan of
-  100 requests a day without a card. With the agent's day-long cache that covers a household's lookups;
+- Streaming Availability API (movieofthenight): 65 countries including Poland, lookup by IMDb id; its own pricing
+  page (checked 2026-12-02) says 1,000 requests a month free, commercial use allowed, caching allowed, attribution
+  when shown publicly. With the agent's day-long cache that covers a household's lookups;
 - TMDB watch providers (JustWatch data, attribution required).
 
 A key, when set, answers first; the verifiers fill what it doesn't know.
 
-## Agent (1.26.0, `server/mp_where.py`)
+## Agent (1.26.0, `server/mp_where.py`; Filmweb, rules and country in 1.27.0)
 
 - Candidates from Wikidata (one SPARQL query per batch of up to 50 titles; for Disney+ the newer browse id P13902 wins
   over the old ones) and verifiers: one small function per service checked on the agent (`VERIFIERS`), tested
@@ -128,7 +153,10 @@ A key, when set, answers first; the verifiers fill what it doesn't know.
   page in the default browser of the graphical session (`xdg-open`; Windows `os.startfile`). Only the services' sites
   (`mp_where.OPEN_HOSTS`), never an arbitrary address.
 - `ident_online: false` turns it off; `where_check: {"netflix": false}` turns one service's check off.
-- The agent keeps no subscriptions and no country: its home IP is the country.
+- The agent keeps no subscriptions. Its home IP is the country for the page checks; `where_country` (1.27) only picks
+  the sources (Filmweb in PL) and the links' country.
+- 1.27: offers also carry `source` (`filmweb`, `agent`, `phone` or `wikidata`), and Filmweb's `kind` `free`/`sub`/`rent` with `rent_from`,
+  `buy_from`, `currency` and `until`; `rules` on `phone` offers.
 
 ## App
 
@@ -164,12 +192,22 @@ A key, when set, answers first; the verifiers fill what it doesn't know.
    the magnet line, wishlist badges, Settings → Services and keys); not on a phone yet.
 3. Phone verifiers in a hidden WebView, with the "check you're human" step: Disney+ (proven in a browser), then
    Crunchyroll and Prime Video after a probe on the phone; HBO Max on the agent if its redirect holds; Apple TV and
-   Paramount+ after a probe.
+   Paramount+ after a probe. Agent 1.27: HBO Max and Apple TV on the agent, Prime Video and Crunchyroll on the phone,
+   all as rules; Filmweb as the main source in Poland, with rent and buy prices (the app groups the stores into one
+   "Rent or buy from …" chip).
 4. Search on the phone for titles without an id, service by service, starting with the Polish ones.
 5. Magnet screen line; wishlist and Discover logos.
 6. Web page; "Open on computer".
 
 Each step is a release of its own.
+
+## Other countries (research 2026-12-02)
+
+`docs/research-where-to-watch-countries.md`: no single no-key source covers the world; each country has its own
+site with offer data, reachable from the IMDb id through Wikidata: moviepilot.de (DE), ČSFD (CZ/SK), the AlloCiné
+family (FR/ES/BR), Filmweb.no (NO), eiga.com (JP), and Reelgood's undocumented API for US/UK/CA/AU/NZ. None found for
+NL/BE, SE/DK/FI, IT, UA: there the per-service page checks are the only no-key answer. Each would be one module like
+the Filmweb one, chosen by `where_country`; not started.
 
 ## Open questions for the owner
 

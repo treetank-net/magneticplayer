@@ -30,4 +30,15 @@
     <string name="wh_settings_by_phone">sprawdza telefon, gdy oglądasz stronę tytułu</string>
     <string name="wh_settings_link_only">jeszcze niesprawdzany, tylko link</string>
     <string name="wh_settings_offline">Ten serwer ma wyłączone zapytania do sieci (ident_online), więc nic nie jest sprawdzane.</string>
+    <string name="wh_free">za darmo</string>
+    <string name="wh_source_filmweb">Oferty z filmweb.pl, strony serwisów tylko dla tego, czego nie zna</string>
+    <string name="wh_rent_group">Wypożycz lub kup od %1$s (%2$d)</string>
+    <string name="wh_rent_group_noprice">Wypożycz lub kup (%1$d)</string>
+    <string name="wh_rent_note">wypożyczenie %1$s</string>
+    <string name="wh_buy_note">kupno %1$s</string>
+    <string name="wh_sheet_rent_from">Wypożyczenie od %1$s</string>
+    <string name="wh_sheet_buy_from">kupno od %1$s</string>
+    <string name="wh_sheet_until">Dostępny do %1$s</string>
+    <string name="wh_settings_country">Kraj: %1$s</string>
+    <string name="wh_settings_filmweb">oferty wszystkich serwisów w Polsce, z cenami; serwer pyta filmweb.pl</string>
 </resources>

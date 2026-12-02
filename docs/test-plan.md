@@ -1505,3 +1505,21 @@ App (`Where.kt`, release v1.261202.0843 on the emulator against jmpc agent 1.26.
 - [x] Wish (2026-12-01): "Want to watch" also on the page of a title on the disks (button next to Episodes / What
       next; it turns into "On your list" and the title shows on the wishlist as "on a disk") (2026-12-02, emulator, v1.261202.0843);
       the owner hasn't tried the wishlist itself yet (Library → the chips under the carousel → "Want to watch (N)")
+
+Agent 1.27.0 + app (all services, Filmweb):
+- [ ] Wish (2026-12-02): every service prepared as data ("like the search engines with {q}"), the hidden WebView for
+      those that need a browser; Filmweb as the main source, the page checks as a backup; know which services other
+      countries have (the customer won't be only Polish)
+- [x] Filmweb on a throwaway agent on the laptop (country PL): a film with a subscription on Netflix and nine rent
+      stores from 8.90 zł; a series on Disney+ and a Polish store; a series on HBO Max, Canal+ and Netflix; an Apple TV+
+      series on Apple TV (2026-12-02, laptop, API only, before Filmweb became the only answer when it knows the title)
+- [x] the same on jmpc after deploy: `country` PL guessed from the time zone (the system runs in English: the first
+      guess from `LANG` said US, fixed), the "filmweb" row; a film → Netflix subscription and ten stores from 8.90 zł,
+      another → Prime Video and ten stores; titles cached by 1.26 are fetched again with the Filmweb id
+      (2026-12-02, jmpc, agent 1.27.0, API only)
+- [ ] title page: subscriptions as chips, the stores as one "Rent or buy from … (N)" chip that opens into the stores
+      with their prices; the sheet of a store says "Rent from …"; the note under the row names filmweb.pl
+- [ ] a title Filmweb doesn't know (outside Poland, or switched off): the page checks as in 1.26, Prime Video and
+      Crunchyroll checked by the phone from the agent's rules, Disney+ still right
+- [ ] wishlist badges and the magnet line only for a subscription or a free offer, never for a store
+- [ ] Settings: "Country: Poland", the Filmweb row and its switch

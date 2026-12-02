@@ -1,7 +1,9 @@
-"""Where to watch (mp_where) against canned Wikidata rows and service pages: no network, temporary files only.
+"""Where to watch (mp_where) against canned Wikidata rows, Filmweb answers and service pages: no network, temporary
+files only.
 
 Run: python3 -m unittest discover -s server/tests   (from the repository root)
 """
+import json
 import os
 import sys
 import tempfile
@@ -13,10 +15,15 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import mp_where  # noqa: E402
 
 WD = "http://www.wikidata.org/prop/direct/"
+FW = mp_where.FILMWEB
 
 
 def row(imdb, prop, value):
     return {"imdb": {"value": imdb}, "p": {"value": WD + prop}, "v": {"value": value}}
+
+
+def name_row(imdb, title, year):
+    return {"imdb": {"value": imdb}, "t": {"value": title}, "d": {"value": f"{year}-05-01T00:00:00Z"}}
 
 
 class Ident:
@@ -24,7 +31,7 @@ class Ident:
 
 
 class Pages:
-    """Canned service pages by URL; records what was asked."""
+    """Canned pages by URL ((status, final url, body)); records what was asked."""
     def __init__(self, pages):
         self.pages, self.asked = pages, []
 
@@ -34,17 +41,37 @@ class Pages:
 
 
 class Sparql:
-    def __init__(self, rows):
-        self.rows, self.calls = rows, 0
+    def __init__(self, rows, names=()):
+        self.rows, self.names, self.calls = rows, list(names), 0
 
     def __call__(self, query):
         self.calls += 1
-        return [r for r in self.rows if f'"{r["imdb"]["value"]}"' in query]
+        rows = self.names if "P1476" in query else self.rows
+        return [r for r in rows if f'"{r["imdb"]["value"]}"' in query]
+
+
+def js(x):
+    return (200, "", json.dumps(x))
 
 
 NF = "https://www.netflix.com/title/"
 HERE_PAGE = (200, NF + "1", 'x "isAvailable":true, "isPlayableOnAdsPlan":true y')
 GONE_PAGE = (200, NF + "2", 'x "isAvailable":false y')
+PROVIDERS = [{"id": 2, "displayName": "Netflix", "link": "https://www.netflix.com"},
+             {"id": 6, "displayName": "Player", "link": "https://player.pl"},
+             {"id": 11, "displayName": "Chili", "link": "https://pl.chili.com"},
+             {"id": 75, "displayName": "GONET.TV", "link": "https://www.gonet.tv"}]
+FW_OFFERS = [
+    {"vodProvider": 2, "link": "https://www.netflix.com/pl/title/1", "start": "2020-01-01T00:00:00", "status": 0,
+     "end": "2027-01-15T00:00:00"},
+    {"vodProvider": 11, "link": "https://pl.chili.com/content/x", "start": "2020-01-01T00:00:00", "status": 0,
+     "payments": [{"price": 990, "rent": True}, {"price": 3990, "buy": True}]},
+    {"vodProvider": 6, "link": "https://deeplink.player.pl/deeplink/item/detail?itemId=1", "status": 0,
+     "start": "2020-01-01T00:00:00", "end": "2099-01-01T00:00:00", "payments": [{"price": 1000, "rent": True}]},
+    {"vodProvider": 75, "link": "https://www.gonet.tv/x", "start": "2099-01-01T00:00:00", "status": 0},   # not yet
+    {"vodProvider": 75, "link": "https://www.gonet.tv/y", "start": "2001-01-01T00:00:00",
+     "end": "2002-01-01T00:00:00", "status": 0},                                                          # over
+]
 
 
 class WhereTest(unittest.TestCase):
@@ -56,34 +83,80 @@ class WhereTest(unittest.TestCase):
     def tearDown(self):
         self.dir.cleanup()
 
-    def make(self, rows, pages, cfg=None):
-        self.sparql, self.pages = Sparql(rows), Pages(pages)
-        return mp_where.Where(self.path, cfg or {}, Ident(), lambda *a: None, fetch=self.pages, sparql=self.sparql)
+    def make(self, rows, pages, cfg=None, names=()):
+        self.sparql, self.pages = Sparql(rows, names), Pages(pages)
+        return mp_where.Where(self.path, cfg if cfg is not None else {"where_country": "US"}, Ident(), lambda *a: None,
+                              fetch=self.pages, sparql=self.sparql)
 
+    # ---- rules
     def test_netflix_states(self):
         f = Pages({NF + "1": HERE_PAGE, NF + "2": GONE_PAGE, NF + "3": (404, NF + "3", ""),
                    NF + "4": (200, NF + "4", "<html>no data</html>"), NF + "5": (503, NF + "5", "")})
-        self.assertEqual(mp_where.check_netflix("1", f), ("here", {"ads": True}))
-        self.assertEqual(mp_where.check_netflix("2", f)[0], "not_here")
-        self.assertEqual(mp_where.check_netflix("3", f)[0], "not_here")
-        self.assertEqual(mp_where.check_netflix("4", f)[0], "unknown")
-        self.assertEqual(mp_where.check_netflix("5", f)[0], "unknown")
+        self.assertEqual(mp_where.check_page("netflix", NF + "1", f), ("here", {"ads": True}))
+        for n, want in (("2", "not_here"), ("3", "not_here"), ("4", "unknown"), ("5", "unknown")):
+            self.assertEqual(mp_where.check_page("netflix", NF + n, f)[0], want, n)
 
-    def test_candidates_prefer_newer_property(self):
+    def test_hbomax_and_apple_rules(self):
+        hb = "https://play.hbomax.com/"
+        f = Pages({hb + "show/a": (200, "https://www.hbomax.com/show/52dae4c7-2ab1-4bb9-ab1c-8100fd54e2f9",
+                                   "<title>Watch Sintel | HBO Max</title>"),
+                   hb + "series/b": (200, "https://www.hbomax.com/", "<title>HBO Max | Stream</title>"),
+                   "https://tv.apple.com/pl/show/s": (200, "https://tv.apple.com/pl/show/sintel/s",
+                                                      "<title>&lrm;Watch Sintel - Apple TV</title>"),
+                   "https://tv.apple.com/pl/movie/i": (200, "https://tv.apple.com/pl/movie/inception/i",
+                                                       "<title>‎Inception - Apple TV</title>"),
+                   "https://tv.apple.com/pl/movie/g": (404, "https://tv.apple.com/pl/movie/g", "")})
+        self.assertEqual(mp_where.check_page("hbomax", hb + "show/a", f)[0], "here")
+        self.assertEqual(mp_where.check_page("hbomax", hb + "series/b", f)[0], "not_here")
+        self.assertEqual(mp_where.check_page("apple", "https://tv.apple.com/pl/show/s", f)[0], "here")
+        self.assertEqual(mp_where.check_page("apple", "https://tv.apple.com/pl/movie/i", f)[0], "unknown")
+        self.assertEqual(mp_where.check_page("apple", "https://tv.apple.com/pl/movie/g", f)[0], "not_here")
+
+    def test_phone_rules(self):
+        d = mp_where.SERVICES["disney"]["rules"] + mp_where.CHALLENGE_RULES
+        m = mp_where.match_rules
+        self.assertEqual(m(d, {"url": "https://www.disneyplus.com/pl-pl", "title": "Disney+ Polska"})[0], "not_here")
+        self.assertEqual(m(d, {"url": "https://www.disneyplus.com/pl-pl/browse/entity-1",
+                               "title": "Oglądaj Sintel | Disney+"})[0], "here")
+        self.assertEqual(m(d, {"url": "https://www.disneyplus.com/browse/entity-0",
+                               "title": "The page you were looking for cannot be found."})[0], "not_here")
+        c = mp_where.SERVICES["crunchyroll"]["rules"] + mp_where.CHALLENGE_RULES
+        self.assertEqual(m(c, {"url": "https://www.crunchyroll.com/series/G", "title": "Cierpliwości..."})[0], "challenge")
+        p = mp_where.SERVICES["prime"]["rules"]
+        self.assertEqual(m(p, {"title": "Prime Video: Sintel", "text": "Wypożycz UHD 9,99 zł Kup UHD 39,99 zł"})[0],
+                         "here")
+        self.assertEqual(m(p, {"title": "To nie powinno się zdarzyć."})[0], "not_here")
+
+    # ---- Wikidata
+    def test_candidates_prefer_newer_property_and_filmweb_id(self):
         got = mp_where.parse_candidates([row("tt0000001", "P7596", "old"), row("tt0000001", "P13902", "entity-x"),
-                                         row("tt0000001", "P1874", "1"), row("tt0000009", "P1874", "9")],
-                                        ["tt0000001"])
-        self.assertEqual(got, {"tt0000001": {"disney": "https://www.disneyplus.com/browse/entity-x",
-                                             "netflix": NF + "1"}})
+                                         row("tt0000001", "P1874", "1"), row("tt0000009", "P1874", "9"),
+                                         row("tt0000001", "P5032", "259945"),
+                                         row("tt0000001", "P8298", "series/urn:hbo:series:G1")], ["tt0000001"])
+        self.assertEqual(got, {"tt0000001": {"cand": {"disney": "https://www.disneyplus.com/browse/entity-x",
+                                                      "netflix": NF + "1",
+                                                      "hbomax": "https://play.hbomax.com/series/urn:hbo:series:G1"},
+                                             "fw": 259945}})
 
+    def test_apple_link_uses_the_country_store(self):
+        w = self.make([row("tt0000001", "P9751", "umc.cmc.s")],
+                      {"https://tv.apple.com/de/show/umc.cmc.s": (404, "https://tv.apple.com/de/show/umc.cmc.s", "")},
+                      cfg={"where_country": "DE"})
+        o = w.title("tt0000001")["offers"][0]
+        self.assertEqual((o["state"], o["link"]), ("not_here", "https://tv.apple.com/de/show/umc.cmc.s"))
+
+    # ---- the services' pages
     def test_title_checks_agent_services_and_leaves_others_to_the_phone(self):
         w = self.make([row("tt0000001", "P1874", "1"), row("tt0000001", "P11330", "GABC")], {NF + "1": HERE_PAGE})
         out = w.title("tt0000001")
         self.assertEqual([(o["service"], o["state"]) for o in out["offers"]], [("netflix", "here"), ("crunchyroll", "phone")])
         self.assertTrue(out["offers"][0]["ads"])
+        self.assertTrue(any(r["state"] == "challenge" for r in out["offers"][1]["rules"]))   # the phone gets the rules
+        self.assertNotIn("rules", out["offers"][0])
         self.assertEqual(self.pages.asked, [NF + "1"])  # Crunchyroll's page is never fetched by the agent
         # cached: no second Wikidata query or page request, also after a restart
-        w2 = mp_where.Where(self.path, {}, Ident(), lambda *a: None, fetch=self.pages, sparql=self.sparql)
+        w2 = mp_where.Where(self.path, {"where_country": "US"}, Ident(), lambda *a: None, fetch=self.pages,
+                            sparql=self.sparql)
         self.assertEqual(w2.title("tt0000001")["offers"][0]["state"], "here")
         self.assertEqual((self.sparql.calls, len(self.pages.asked)), (1, 1))
 
@@ -97,7 +170,8 @@ class WhereTest(unittest.TestCase):
         self.assertEqual(len(self.pages.asked), 2)
 
     def test_check_switched_off(self):
-        w = self.make([row("tt0000001", "P1874", "1")], {NF + "1": HERE_PAGE}, cfg={"where_check": {"netflix": False}})
+        w = self.make([row("tt0000001", "P1874", "1")], {NF + "1": HERE_PAGE},
+                      cfg={"where_country": "US", "where_check": {"netflix": False}})
         self.assertEqual(w.title("tt0000001")["offers"][0]["state"], "unknown")
         self.assertEqual(self.pages.asked, [])
 
@@ -117,15 +191,77 @@ class WhereTest(unittest.TestCase):
                       {NF + "1": HERE_PAGE, NF + "2": GONE_PAGE})
         first = w.many(["tt0000001", "tt0000002", "bad"])
         self.assertEqual(sorted(first["pending"]) + sorted(first["items"]), ["tt0000001", "tt0000002"])
-        for _ in range(100):
-            if not w.filling:
-                break
-            time.sleep(0.02)
+        self.wait(w)
         again = w.many(["tt0000001", "tt0000002"])
         self.assertEqual(again["pending"], [])
         self.assertEqual(again["items"]["tt0000001"][0]["state"], "here")
         self.assertEqual(again["items"]["tt0000002"][0]["state"], "not_here")
 
+    @staticmethod
+    def wait(w):
+        for _ in range(100):
+            if not w.filling:
+                break
+            time.sleep(0.02)
+
+    # ---- Filmweb
+    def fw_pages(self, fid=259945, offers=FW_OFFERS):
+        return {FW + "/vod/providers/list?countryCode=PL": js(PROVIDERS),
+                FW + f"/vod/film/{fid}/providers/list?countryCode=PL": js(offers)}
+
+    def test_filmweb_offers(self):
+        got = mp_where.parse_filmweb_offers(FW_OFFERS, {p["id"]: p for p in PROVIDERS}, "2026-12-02T10:00:00")
+        by = {o["service"]: o for o in got}
+        self.assertEqual(set(by), {"netflix", "chili", "player"})
+        self.assertEqual((by["netflix"]["kind"], by["netflix"]["until"]), ("sub", "2027-01-15"))
+        self.assertEqual((by["chili"]["kind"], by["chili"]["rent_from"], by["chili"]["buy_from"]), ("rent", 9.9, 39.9))
+        self.assertEqual((by["player"]["rent_from"], by["player"].get("until")), (10.0, None))
+
+    def test_filmweb_is_the_main_source_in_poland(self):
+        pages = self.fw_pages()
+        pages[NF + "1"] = GONE_PAGE    # the page check would say not here: Filmweb lists it, so it isn't asked
+        w = self.make([row("tt0000001", "P5032", "259945"), row("tt0000001", "P1874", "1"),
+                       row("tt0000001", "P8298", "show/x")], pages, cfg={"where_country": "PL"})
+        out = w.title("tt0000001")
+        got = [(o["service"], o["state"], o["kind"]) for o in out["offers"]]
+        self.assertEqual(got[0], ("netflix", "here", "sub"))
+        self.assertIn(("chili", "here", "rent"), got)
+        self.assertNotIn("hbomax", [g[0] for g in got])      # Filmweb knows the title: a service it doesn't list
+        self.assertEqual([u for u in self.pages.asked if not u.startswith(FW)], [])   # isn't asked or shown
+        # links handed out by the agent may be opened on the computer, others from those hosts not
+        self.assertTrue(w.can_open("https://www.gonet.tv/x") is False)
+        self.assertTrue(w.can_open("https://deeplink.player.pl/deeplink/item/detail?itemId=1"))
+        # one Filmweb answer a day
+        n = len(self.pages.asked)
+        w.title("tt0000001")
+        self.assertEqual(len(self.pages.asked), n)
+
+    def test_filmweb_search_without_wikidata_id(self):
+        pages = self.fw_pages(fid=7)
+        pages[FW + "/live/search?query=Metropolis"] = js({"searchHits": [
+            {"id": 5, "type": "film"}, {"id": 7, "type": "film"}, {"id": 9, "type": "person"}]})
+        pages[FW + "/title/5/info"] = js({"id": 5, "title": "Metropolis", "originalTitle": "Metropolis", "year": 2001})
+        pages[FW + "/title/7/info"] = js({"id": 7, "title": "Metropolia", "originalTitle": "Metropolis", "year": 1927})
+        w = self.make([row("tt0000001", "P1874", "1")], pages, cfg={"where_country": "PL"},
+                      names=[name_row("tt0000001", "Metropolis", 1927)])
+        out = w.title("tt0000001")
+        self.assertEqual(w.db["tt0000001"]["fw"], 7)
+        self.assertIn("chili", [o["service"] for o in out["offers"]])
+
+    def test_filmweb_failure_falls_back_to_the_pages(self):
+        w = self.make([row("tt0000001", "P5032", "1"), row("tt0000001", "P1874", "1")], {NF + "1": HERE_PAGE},
+                      cfg={"where_country": "PL"})
+        out = w.title("tt0000001")
+        self.assertEqual([(o["service"], o["state"]) for o in out["offers"]], [("netflix", "here")])
+
+    def test_filmweb_off_outside_poland_and_by_switch(self):
+        w = self.make([row("tt0000001", "P5032", "259945")], self.fw_pages(), cfg={"where_country": "PL",
+                                                                                   "where_check": {"filmweb": False}})
+        self.assertEqual(w.title("tt0000001")["offers"], [])
+        self.assertEqual(self.pages.asked, [])
+        self.assertNotIn("filmweb", [s["service"] for s in self.make([], {}).settings()["services"]])
+
+    # ---- phone and settings
     def test_phone_report(self):
         w = self.make([row("tt0000001", "P11330", "GABC")], {})
         w.title("tt0000001")
@@ -146,13 +282,41 @@ class WhereTest(unittest.TestCase):
         w = self.make([row("tt0000001", "P1874", "1")], {NF + "1": HERE_PAGE})
         out = w.set_settings({"checks": {"netflix": False}}, saved.append)
         self.assertEqual([x["on"] for x in out["services"] if x["service"] == "netflix"], [False])
+        self.assertEqual({x["service"]: x["check"] for x in out["services"]}["paramount"], None)
         self.assertEqual(w.title("tt0000001")["offers"][0]["state"], "unknown")
-        w.set_settings({"checks": {"netflix": True}, "enabled": False}, saved.append)
-        self.assertEqual(w.cfg, {"where": False, "where_check": {}})
+        out = w.set_settings({"checks": {"netflix": True, "filmweb": False}, "country": "pl", "enabled": False},
+                             saved.append)
+        self.assertEqual(w.cfg, {"where": False, "where_check": {"filmweb": False}, "where_country": "PL"})
+        self.assertEqual((out["country"], out["services"][0]["service"], out["services"][0]["on"]), ("PL", "filmweb", False))
         self.assertTrue(w.title("tt0000001")["offline"])
         self.assertEqual(len(saved), 2)
-        with self.assertRaises(ValueError):
-            w.set_settings({"checks": {"nope": True}}, saved.append)
+        for bad in ({"checks": {"nope": True}}, {"country": "Poland"}):
+            with self.assertRaises(ValueError):
+                w.set_settings(bad, saved.append)
+
+    def test_guess_country(self):
+        keys = ("LC_ALL", "LC_MESSAGES", "LANG", "LC_MONETARY", "LC_ADDRESS", "TZ")
+        old = {k: os.environ.get(k) for k in keys}
+        tab = os.path.join(tempfile.mkdtemp(), "zone.tab")
+        with open(tab, "w") as f:
+            f.write("# comment\nPL\t+5215+02100\tEurope/Warsaw\nAT\t+4813+01620\tEurope/Vienna\n")
+        try:
+            for k in keys:
+                os.environ.pop(k, None)
+            os.environ["LANG"] = "en_US.UTF-8"
+            # the time zone wins over an English system
+            self.assertEqual(mp_where.guess_country("Europe/Warsaw", tab), "PL")
+            # unknown zone: the money locale, then the language's
+            os.environ["LC_MONETARY"] = "de_AT.UTF-8"
+            self.assertEqual(mp_where.guess_country("Nowhere/Else", tab), "AT")
+            os.environ.pop("LC_MONETARY")
+            self.assertEqual(mp_where.guess_country("Nowhere/Else", tab), "US")
+        finally:
+            for k, v in old.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
 
     def test_open_only_service_pages(self):
         self.assertTrue(mp_where.can_open(NF + "1"))
