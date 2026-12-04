@@ -250,13 +250,14 @@ A key, when set, answers first; the verifiers fill what it doesn't know.
   takes only `vod.tvp.pl/deeplink…`, but `/deeplink` + the web path opened only its home screen (emulator): its links
   stay in the browser, since an app that takes a link and lands elsewhere is worse than the browser. Apple TV
   and Paramount+ weren't downloadable (APKMirror answered 403).
-  Apps change their link filters with updates: `tools/applinks/applinks.py`, run by hand, re-reads them (the newest
-  APK of each app in `tools/applinks/apps.json` from APKMirror, the maker's signature pinned, only the manifest read,
-  never installed or run) and reports a filter that differs from `tools/applinks/snapshot.json`, a link the phone
-  sends (`expect`) that no longer matches, or one the phone rewrites (`not`) that now matches as it is. A changed
-  filter is a hint only: a rewrite still needs a test in the app (Prime Video's app took the web id and then showed
-  an error). APKMirror answers 403 to a server's IP (tried from the CI runner, 2026-12-04), so it runs from home;
-  APKs pulled from a phone (`adb pull` + `--apk`) work too.
+  Apps change their link filters with updates, so `tools/applinks/applinks.py` re-reads them once a month (GitLab
+  pipeline schedule on the 3rd at 04:00, job `applinks`): the newest APK of each app in `tools/applinks/apps.json`
+  from APKPure by package name (APKMirror as the fallback; it answers 403 to the runner's IP), the maker's signature
+  pinned (a repackaged file fails), only the manifest read, never installed or run. The job fails, and its owner gets
+  a mail, when a filter differs from `tools/applinks/snapshot.json`, a link the phone sends (`expect`) no longer
+  matches, or one the phone rewrites (`not`) now matches as it is. A changed filter is a hint only: a rewrite still
+  needs a test in the app (Prime Video's app took the web id and then showed an error). After checking, refresh the
+  snapshot with `--write` (or take `snapshot.json` from the job's artifacts).
 - **On computer** (owner, 2026-12-01): the agent opens the service's page in the computer's default browser in the
   graphical session, as "On computer" does for mpv (Chrome on Linux plays Netflix and Disney+ with Widevine, at a
   lower resolution). The user logs in and presses play there.

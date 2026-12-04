@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Which links the streaming services' Android apps take: a check by hand for "Watch on" (docs/plan-streaming.md).
+"""Which links the streaming services' Android apps take: a monthly check for "Watch on" (docs/plan-streaming.md).
 
-For every app in apps.json: download its newest release from APKMirror (the maker's original, signer pinned), read
+For every app in apps.json: download its newest release from APKPure, or APKMirror when that fails (the maker's
+original: signer pinned, a repackaged file fails), read
 the link filters (VIEW intent filters) from its manifest, check that the link shapes the phone hands it (`expect`)
 still match, and compare everything with the last snapshot (snapshot.json). Exit 1 when something changed or an
-expected link no longer matches. It never changes the app's code: a filter
+expected link no longer matches, so the scheduled CI job fails and mails. It never changes the app's code: a filter
 only says an app accepts a link, not that it shows the title (Prime Video's app accepted the web page's id and then
 showed an error), so a new rewrite still needs a test in the app.
 
@@ -19,7 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 APKMIRROR = "https://www.apkmirror.com"
 UA = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36"
 IMAGE = "ghcr.io/cirruslabs/android-sdk:36"
-PAUSE = float(os.environ.get("APPLINKS_PAUSE", "25"))    # seconds between apps: APKMirror answers 403 to bursts
+PAUSE = float(os.environ.get("APPLINKS_PAUSE", "10"))    # seconds between apps (APKMirror answers 403 to bursts)
 ANDROID = "http://schemas.android.com/apk/res/android:"
 
 
@@ -82,6 +83,29 @@ class Mirror:
             fh.write(data)
 
 
+class ApkPure:
+    """APKPure's direct download by package name (the one apkeep uses); answers servers' IPs, unlike APKMirror."""
+    URL = "https://d.apkpure.com/b/XAPK/{}?version=latest"
+
+    def get(self, pkg, rng=None):
+        r = urllib.request.Request(self.URL.format(pkg), headers={"User-Agent": UA, **({"Range": rng} if rng else {})})
+        return urllib.request.urlopen(r, timeout=300)
+
+    def latest(self, pkg):
+        """An id of the newest release (the file's URL names package, version code and hash) without downloading it."""
+        with self.get(pkg, "bytes=0-3") as f:
+            if f.read(2) != b"PK":
+                raise RuntimeError("APKPure: not a zip for " + pkg)
+            return "apkpure:" + f.geturl().split("?")[0].rsplit("/", 1)[-1]
+
+    def download(self, pkg, out):
+        with self.get(pkg) as f, open(out, "wb") as fh:
+            shutil.copyfileobj(f, fh)
+        with open(out, "rb") as fh:
+            if fh.read(2) != b"PK":
+                raise RuntimeError("APKPure: not a zip for " + pkg)
+
+
 # ---- SDK tools
 class Sdk:
     def __init__(self, work):
@@ -98,13 +122,14 @@ class Sdk:
         return subprocess.run(cmd, capture_output=True, text=True, timeout=600).stdout
 
 
-def base_apk(path, work):
-    """The base APK of an APK or a bundle (.apkm/.xapk: a zip with base.apk and splits)."""
+def base_apk(path, work, pkg=""):
+    """The base APK of an APK or a bundle (.apkm: base.apk + splits; .xapk: <package>.apk + config.*.apk)."""
     with zipfile.ZipFile(path) as z:
         names = z.namelist()
         if "AndroidManifest.xml" in names:
             return path
-        base = "base.apk" if "base.apk" in names else next((n for n in names if n.endswith(".apk") and "split" not in n), None)
+        base = next((n for n in ("base.apk", pkg + ".apk") if n in names), None) or next(
+            (n for n in names if n.endswith(".apk") and "split" not in n and not n.startswith("config.")), None)
         if not base:
             raise RuntimeError("no base.apk in " + path)
         out = os.path.join(work, os.path.basename(path) + ".base.apk")
@@ -262,7 +287,7 @@ def main():
     work = a.work or tempfile.mkdtemp(prefix="applinks-")
     os.makedirs(work, exist_ok=True)
     work = os.path.abspath(work)
-    sdk, mirror = Sdk(work), Mirror()
+    sdk, mirror, pure = Sdk(work), Mirror(), ApkPure()
     new, problems, changes = dict(old), [], []
     first = True
     for app in apps:
@@ -277,13 +302,17 @@ def main():
                     path = os.path.join(work, os.path.basename(path))
                 rel = "local"
             else:
-                if not app.get("apkmirror"):
-                    log(f"{pkg}: no APKMirror page, skipped")
-                    continue
                 if not first:
                     time.sleep(PAUSE)
                 first = False
-                rel, var = mirror.latest(app["apkmirror"])
+                # APKPure first (by package name), APKMirror when it fails and the app has a page there
+                try:
+                    rel, var, src = pure.latest(pkg), pkg, pure
+                except Exception as e:
+                    if not app.get("apkmirror"):
+                        raise
+                    log(f"{pkg}: APKPure failed ({e}), trying APKMirror")
+                    (rel, var), src = mirror.latest(app["apkmirror"]), mirror
                 prev = old.get(pkg) or {}
                 if prev.get("release") == rel and not a.write:
                     log(f"{pkg}: {rel.rstrip('/').rsplit('/', 1)[-1]} unchanged since the snapshot")
@@ -291,9 +320,9 @@ def main():
                     rel = None
                 if rel:
                     path = os.path.join(work, pkg + ".bin")
-                    mirror.download(var, path)
+                    src.download(var, path)
             if rel:
-                apk = base_apk(path, work)
+                apk = base_apk(path, work, pkg)
                 certs = signers(sdk, apk)
                 got_pkg, ver, filters = manifest(sdk, apk)
                 if got_pkg != pkg:
