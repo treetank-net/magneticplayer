@@ -1592,8 +1592,8 @@ must not say "available" while the household is in Poland, with a VPN on the pho
       it, and Firefox opened: 2026-12-04, Pixel). MUBI, SkyShowtime, Polsat Box Go, Canal+ through their apps (read from
       their APKs, not on the test phone); Rakuten TV films through `deeplinkmobile.rakuten.tv/movies/<slug>` (the
       rewrite checked on the emulator with the app, 2026-12-04; the app button itself not yet)
-- [ ] monthly check of the apps' link filters (`tools/applinks`, schedule-only CI job `applinks`): offline run on 13
+- [ ] check of the apps' link filters by hand (`tools/applinks`): offline run on 13
       apps (7 pulled from the Pixel, 6 from APKMirror) reproduces the filters found by hand and the expected links,
       and reports a changed filter (2026-12-04, laptop). The first run on the `vps2` runner: APKMirror answers 403 to
-      the VPS's IP for every app (2026-12-04), so the job needs a runner on a home connection; the guessed APKMirror
+      the VPS's IP for every app (2026-12-04), so the schedule was dropped: it runs by hand from home; the guessed APKMirror
       pages of Prime Video, Netflix and Disney+ resolve from home, Crunchyroll's not checked (403 burst)

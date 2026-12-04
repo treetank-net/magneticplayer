@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Which links the streaming services' Android apps take: a monthly check for "Watch on" (docs/plan-streaming.md).
+"""Which links the streaming services' Android apps take: a check by hand for "Watch on" (docs/plan-streaming.md).
 
 For every app in apps.json: download its newest release from APKMirror (the maker's original, signer pinned), read
 the link filters (VIEW intent filters) from its manifest, check that the link shapes the phone hands it (`expect`)
 still match, and compare everything with the last snapshot (snapshot.json). Exit 1 when something changed or an
-expected link no longer matches, so a scheduled CI job fails and mails. It never changes the app's code: a filter
+expected link no longer matches. It never changes the app's code: a filter
 only says an app accepts a link, not that it shows the title (Prime Video's app accepted the web page's id and then
 showed an error), so a new rewrite still needs a test in the app.
 
