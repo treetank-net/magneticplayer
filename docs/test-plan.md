@@ -1576,4 +1576,7 @@ must not say "available" while the household is in Poland, with a VPN on the pho
 - [ ] the service's app opens on the title from "Watch on" (next app): Prime Video (was the browser: the app takes only
       `app.primevideo.com/detail?gti=…`, the phone now fetches the gti), Max (`www.hbomax.com` → `play.hbomax.com`, the
       app opened on the film by hand, 2026-12-04, Pixel), Prime Video store offers into the Prime app too, Player and
-      CDA through their apps; without the app or when the gti fetch fails, the browser
+      CDA through their apps; without the app or when the gti fetch fails, the browser. A channel inside Prime Video
+      ("Crunchyroll (Prime Video)") opens the Prime app (v1.261204.1919 sent it to the Crunchyroll app, which refused
+      it, and Firefox opened: 2026-12-04, Pixel). MUBI, SkyShowtime, Polsat Box Go, Canal+ through their apps (read from
+      their APKs, not on the test phone)

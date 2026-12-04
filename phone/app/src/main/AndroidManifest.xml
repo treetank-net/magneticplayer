@@ -35,6 +35,12 @@
         <package android:name="com.cbs.app" />
         <package android:name="pl.tvn.player" />
         <package android:name="pl.cda" />
+        <package android:name="com.mubi" />
+        <package android:name="com.skyshowtime.skyshowtime.google" />
+        <package android:name="pl.cyfrowypolsat.cpgo" />
+        <package android:name="com.canal.android.canal" />
+        <package android:name="tv.wuaki" />
+        <package android:name="com.tvp.vodtv.mobile" />
     </queries>
 
     <application

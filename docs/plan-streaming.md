@@ -235,7 +235,16 @@ A key, when set, answers first; the verifiers fill what it doesn't know.
   `play.max.com` (any path), so the app swaps the host of a `www.hbomax.com` link; Prime Video takes
   `app.primevideo.com/detail`, but only with the title's gti (`?gti=amzn1.dv.gti.…`), the web page's id gives an error
   in the app, so the phone fetches the title's page once (its `pageTitleId`) when the logo is tapped. When that fails,
-  or the app refuses the link, the browser opens the web link. Canal+, SkyShowtime and Apple TV weren't installed.
+  or the app refuses the link, the browser opens the web link. The link's host picks the app, not the offer's service:
+  a channel inside Prime Video ("Crunchyroll (Prime Video)") has a primevideo.com link only the Prime app takes.
+  Apps not on the phone, read from their APKs (APKMirror, the makers' signatures checked with `apksigner`, manifests
+  with `aapt2`, code with jadx; 2026-12-04): Canal+ (`com.canal.android.canal`) takes any `www.canalplus.com` path;
+  MUBI (`com.mubi`) `mubi.com/…/films/…` and `/series/…`; Polsat Box Go (`pl.cyfrowypolsat.cpgo`) `polsatboxgo.pl/wideo/…`
+  and similar; SkyShowtime (`com.skyshowtime.skyshowtime.google`) `www.skyshowtime.com/watch/asset/…`. Rakuten TV
+  (`tv.wuaki`) takes only `deeplinkmobile.rakuten.tv` (the app builds `…/movies/<id>` itself) and TVP VOD
+  (`com.tvp.vodtv.mobile`, React Native) only `vod.tvp.pl/deeplink…`: rewriting our links for them waits for a test
+  on a phone with the app, since an app that takes a link and then shows an error is worse than the browser. Apple TV
+  and Paramount+ weren't downloadable (APKMirror answered 403).
 - **On computer** (owner, 2026-12-01): the agent opens the service's page in the computer's default browser in the
   graphical session, as "On computer" does for mpv (Chrome on Linux plays Netflix and Disney+ with Widevine, at a
   lower resolution). The user logs in and presses play there.

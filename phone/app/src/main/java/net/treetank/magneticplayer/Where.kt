@@ -178,14 +178,24 @@ object WhereLook {
         "hbomax" to listOf("com.wbd.stream", "com.hbo.hbonow"), "prime" to listOf("com.amazon.avod.thirdpartyclient"),
         "apple" to listOf("com.apple.atve.androidtv.appletv", "com.apple.atve.amazon.appletv"),
         "crunchyroll" to listOf("com.crunchyroll.crunchyroid"), "paramount" to listOf("com.cbs.app"),
-        "prime_store" to listOf("com.amazon.avod.thirdpartyclient"), "player" to listOf("pl.tvn.player"), "cda" to listOf("pl.cda"))
+        "prime_store" to listOf("com.amazon.avod.thirdpartyclient"), "player" to listOf("pl.tvn.player"), "cda" to listOf("pl.cda"),
+        "mubi" to listOf("com.mubi"), "skyshowtime" to listOf("com.skyshowtime.skyshowtime.google"),
+        "polsatboxgo" to listOf("pl.cyfrowypolsat.cpgo"), "canalplus" to listOf("com.canal.android.canal"),
+        "rakuten" to listOf("tv.wuaki"), "tvpvod" to listOf("com.tvp.vodtv.mobile"))
 
     fun color(s: String) = Color(colors[s] ?: 0xFF555B66)
     fun letter(s: String, name: String) = letters[s] ?: name.take(1)
 
-    fun installed(ctx: Context, service: String): String? = packages[service]?.firstOrNull { p ->
-        runCatching { ctx.packageManager.getPackageInfo(p, 0) }.isSuccess
-    }
+    // A link's host decides the app, not the offer's service: a channel inside Prime Video (e.g. "Crunchyroll (Prime
+    // Video)") has a primevideo.com link that only the Prime Video app takes.
+    private val linkServices = listOf(Regex("^https://([a-z0-9-]+\\.)*(primevideo\\.com|amazon\\.[a-z.]+)/") to "prime",
+        Regex("^https://([a-z0-9-]+\\.)*(hbo)?max\\.com/") to "hbomax")
+
+    /** The installed app that opens this offer's link, or null. */
+    fun installed(ctx: Context, o: WhereOffer): String? =
+        packages[linkServices.firstOrNull { it.first.containsMatchIn(o.link) }?.second ?: o.service]?.firstOrNull { p ->
+            runCatching { ctx.packageManager.getPackageInfo(p, 0) }.isSuccess
+        }
 
     // The apps' own link filters (read from the installed apps): Max takes only play.(hbo)max.com, any path; Prime Video
     // takes app.primevideo.com/detail, but only with the title's gti, not the web page's id (that one shows an error).
@@ -210,7 +220,7 @@ object WhereLook {
     /** Opens the title on this phone: in the service's app when it is installed, otherwise in the browser. */
     fun openOnPhone(ctx: Context, o: WhereOffer) {
         val web = Intent(Intent.ACTION_VIEW, Uri.parse(o.link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        val pkg = installed(ctx, o.service)
+        val pkg = installed(ctx, o)
         if (pkg == null) { runCatching { ctx.startActivity(web) }; return }
         val main = android.os.Handler(android.os.Looper.getMainLooper())
         Thread {
@@ -381,7 +391,7 @@ fun WhereRow(api: Api, imdb: String, snack: SnackbarHostState) {
                 o.until?.let { Text(stringResource(R.string.wh_sheet_until, it), style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 Spacer(Modifier.size(6.dp))
-                val app = WhereLook.installed(ctx, o.service) != null
+                val app = WhereLook.installed(ctx, o) != null
                 SheetOption(Icons.Filled.PhoneAndroid,
                     if (app) stringResource(R.string.wh_open_app, o.name) else stringResource(R.string.wh_open_browser),
                     stringResource(R.string.wh_open_phone_hint)) { picked = null; WhereLook.openOnPhone(ctx, o) }
