@@ -1,0 +1,134 @@
+{
+ "_comment": "Apps that 'Watch on' hands links to (Where.kt). expect: links the phone sends to the app (after appLink rewrites); not: links the app ignores today, so a rewrite is still needed. Ids in links are made up. signer: SHA-256 of the maker's certificate.",
+ "apps": [
+  {
+   "service": "prime",
+   "package": "com.amazon.avod.thirdpartyclient",
+   "apkmirror": "/apk/amazon-mobile-llc/amazon-prime-video/",
+   "expect": [
+    "https://app.primevideo.com/detail?gti=amzn1.dv.gti.00000000-0000-0000-0000-000000000000"
+   ],
+   "not": [
+    "https://www.primevideo.com/detail/0ABCDEFGHIJKLMNOPQRSTUVWXY/"
+   ],
+   "signer": "2f19adeb284eb36f7f07786152b9a1d14b21653203ad0b04ebbf9c73ab6d7625"
+  },
+  {
+   "service": "hbomax",
+   "package": "com.wbd.stream",
+   "apkmirror": "/apk/wbd-streaming/max-stream-hbo-tv-movies/",
+   "expect": [
+    "https://play.hbomax.com/movie/00000000-0000-0000-0000-000000000000"
+   ],
+   "not": [
+    "https://www.hbomax.com/movies/example/00000000-0000-0000-0000-000000000000"
+   ],
+   "signer": "619cbb027b715560b843d15a5599f900485af1cd4294097811a77609bc8273a8"
+  },
+  {
+   "service": "netflix",
+   "package": "com.netflix.mediaclient",
+   "apkmirror": "/apk/netflix-inc/netflix/",
+   "expect": [
+    "https://www.netflix.com/title/80000000"
+   ],
+   "signer": "86e17577ebe94bd64ff61590651863fb5a2d125f405fcbbf76ba0fe483a31d91"
+  },
+  {
+   "service": "disney",
+   "package": "com.disney.disneyplus",
+   "apkmirror": "/apk/disney/disney/",
+   "expect": [
+    "https://www.disneyplus.com/browse/entity-00000000-0000-0000-0000-000000000000"
+   ],
+   "signer": "b4d251e979ea974d8f070feb5ab69fc4c2873f4e8add421ff63ad5f2789d63d4"
+  },
+  {
+   "service": "crunchyroll",
+   "package": "com.crunchyroll.crunchyroid",
+   "apkmirror": "/apk/crunchyroll-llc-2/crunchyroll-everything-anime/",
+   "expect": [
+    "https://www.crunchyroll.com/series/GAAAAAAAA/example"
+   ],
+   "signer": "1c2dbdd136487d30a37ee0ee380e615e8a2341c0f2ac91165199e54b744c7ec7"
+  },
+  {
+   "service": "cda",
+   "package": "pl.cda",
+   "apkmirror": "",
+   "expect": [
+    "https://www.cda.pl/video/0000000"
+   ],
+   "signer": "19cad1a81cb2f726aaa0794b053114f9504bcf7ba15aaaa236e422b606d974b2"
+  },
+  {
+   "service": "player",
+   "package": "pl.tvn.player",
+   "apkmirror": "",
+   "expect": [],
+   "signer": "0337339c1bb340aa730dfc70ea065945e89cac44ac868a6feaf3c3ddba3bec82",
+   "not": [
+    "https://player.pl/programy-online/example,1"
+   ]
+  },
+  {
+   "service": "mubi",
+   "package": "com.mubi",
+   "apkmirror": "/apk/mubi/mubi-curated-cinema/",
+   "signer": "9f5808d09cdb139776e0b33b8c92702a12bbf5a373033d86c1907503903060fe",
+   "expect": [
+    "https://mubi.com/pl/films/example"
+   ]
+  },
+  {
+   "service": "skyshowtime",
+   "package": "com.skyshowtime.skyshowtime.google",
+   "apkmirror": "/apk/skyshowtime/skyshowtime/",
+   "signer": "a1cc094a36640c8d41f58c01d04eb5c275e64ffe718edfe53342a846d3b9096a",
+   "expect": [],
+   "not": [
+    "https://www.skyshowtime.com/pl/stream/movies/example/1"
+   ]
+  },
+  {
+   "service": "polsatboxgo",
+   "package": "pl.cyfrowypolsat.cpgo",
+   "apkmirror": "/apk/cyfrowy-polsat-s-a/polsat-box-go/",
+   "signer": "3961fcf9b655afb6f17ad42cb12a61d418985e9221e11c1d69d8477a397e37fe",
+   "expect": [
+    "https://polsatboxgo.pl/wideo/example/1"
+   ]
+  },
+  {
+   "service": "canalplus",
+   "package": "com.canal.android.canal",
+   "apkmirror": "/apk/groupe-canal/mycanal-vos-programmes-en-live-ou-en-replay/",
+   "signer": "feea41f0b5270e3812dd916cbd068fed30aed69b88b6d0c7a4d408e91f750d6e",
+   "expect": [
+    "https://www.canalplus.com/pl/filmy/example/h/1_1"
+   ]
+  },
+  {
+   "service": "rakuten",
+   "package": "tv.wuaki",
+   "apkmirror": "/apk/rakuten-tv/rakuten-tv-movies-tv-series/",
+   "signer": "8946075477b022ce0585139db4d85e1578fc5b549305f1c8a72aa37ed6d2775e",
+   "expect": [
+    "https://deeplinkmobile.rakuten.tv/movies/example"
+   ],
+   "not": [
+    "https://www.rakuten.tv/pl/movies/example"
+   ]
+  },
+  {
+   "service": "tvpvod",
+   "package": "com.tvp.vodtv.mobile",
+   "apkmirror": "/apk/tvp-s-a/tvp-vod/",
+   "signer": "61c95668a11debf97a98e18f00108f96e6a875c624850d9c17c50c3f988e7b48",
+   "expect": [],
+   "not": [
+    "https://vod.tvp.pl/filmy-fabularne,136/example,1"
+   ]
+  }
+ ]
+}

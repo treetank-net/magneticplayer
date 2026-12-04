@@ -1,0 +1,2027 @@
+{
+ "com.amazon.avod.thirdpartyclient": {
+  "filters": [
+   {
+    "activity": "YourMembershipAndSubscriptionsDeepLinkActivity",
+    "hosts": [
+     "app.primevideo.com"
+    ],
+    "paths": [
+     [
+      "path",
+      "/webpage"
+     ]
+    ],
+    "schemes": [
+     "aiv",
+     "https"
+    ],
+    "verified": false
+   },
+   {
+    "activity": "PaymentInboundReturnActivity",
+    "hosts": [
+     "app.primevideo.com"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/inboundReturn"
+     ]
+    ],
+    "schemes": [
+     "aiv",
+     "https"
+    ],
+    "verified": false
+   },
+   {
+    "activity": "ThirdPartyPlaybackActivity",
+    "hosts": [
+     "app.primevideo.com",
+     "watch.amazon.co.jp",
+     "watch.amazon.co.uk",
+     "watch.amazon.com",
+     "watch.amazon.de"
+    ],
+    "paths": [
+     [
+      "pathPattern",
+      "/watch"
+     ]
+    ],
+    "schemes": [
+     "aiv",
+     "http",
+     "https",
+     "intent"
+    ],
+    "verified": false
+   },
+   {
+    "activity": "BrowsePageActivity",
+    "hosts": [
+     "app.primevideo.com",
+     "watch.amazon.co.jp",
+     "watch.amazon.co.uk",
+     "watch.amazon.com",
+     "watch.amazon.de"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/browse"
+     ]
+    ],
+    "schemes": [
+     "aiv",
+     "https"
+    ],
+    "verified": false
+   },
+   {
+    "activity": "CantileverWebViewActivity",
+    "hosts": [
+     "app.primevideo.com",
+     "watch.amazon.co.jp",
+     "watch.amazon.co.uk",
+     "watch.amazon.com",
+     "watch.amazon.de"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/cantilever"
+     ]
+    ],
+    "schemes": [
+     "aiv",
+     "https"
+    ],
+    "verified": false
+   },
+   {
+    "activity": "MainActivity",
+    "hosts": [
+     "app.primevideo.com",
+     "watch.amazon.co.jp",
+     "watch.amazon.co.uk",
+     "watch.amazon.com",
+     "watch.amazon.de"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/clips"
+     ],
+     [
+      "pathPrefix",
+      "/companion"
+     ],
+     [
+      "pathPrefix",
+      "/landing"
+     ],
+     [
+      "pathPrefix",
+      "/linearStation"
+     ],
+     [
+      "pathPrefix",
+      "/prime"
+     ],
+     [
+      "pathPrefix",
+      "/search"
+     ],
+     [
+      "pathPrefix",
+      "/sportsFavorites"
+     ]
+    ],
+    "schemes": [
+     "aiv",
+     "https"
+    ],
+    "verified": false
+   },
+   {
+    "activity": "DetailPageActivity",
+    "hosts": [
+     "app.primevideo.com",
+     "watch.amazon.co.jp",
+     "watch.amazon.co.uk",
+     "watch.amazon.com",
+     "watch.amazon.de"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/detail"
+     ]
+    ],
+    "schemes": [
+     "aiv",
+     "https"
+    ],
+    "verified": false
+   },
+   {
+    "activity": "DownloadsLandingActivity",
+    "hosts": [
+     "app.primevideo.com",
+     "watch.amazon.co.jp",
+     "watch.amazon.co.uk",
+     "watch.amazon.com",
+     "watch.amazon.de"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/downloads"
+     ]
+    ],
+    "schemes": [
+     "aiv",
+     "https"
+    ],
+    "verified": false
+   },
+   {
+    "activity": "MainActivity",
+    "hosts": [
+     "app.primevideo.com",
+     "watch.amazon.co.jp",
+     "watch.amazon.co.uk",
+     "watch.amazon.com",
+     "watch.amazon.de"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/gp/f.html"
+     ],
+     [
+      "pathPrefix",
+      "/gp/r.html"
+     ]
+    ],
+    "schemes": [
+     "aiv",
+     "https"
+    ],
+    "verified": false
+   },
+   {
+    "activity": "HomeScreenActivity",
+    "hosts": [
+     "app.primevideo.com",
+     "watch.amazon.co.jp",
+     "watch.amazon.co.uk",
+     "watch.amazon.com",
+     "watch.amazon.de"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/home"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "LibraryActivity",
+    "hosts": [
+     "app.primevideo.com",
+     "watch.amazon.co.jp",
+     "watch.amazon.co.uk",
+     "watch.amazon.com",
+     "watch.amazon.de"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/library"
+     ]
+    ],
+    "schemes": [
+     "aiv",
+     "https"
+    ],
+    "verified": false
+   },
+   {
+    "activity": "WatchlistListActivity",
+    "hosts": [
+     "app.primevideo.com",
+     "watch.amazon.co.jp",
+     "watch.amazon.co.uk",
+     "watch.amazon.com",
+     "watch.amazon.de"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/list_watchlist"
+     ]
+    ],
+    "schemes": [
+     "aiv",
+     "https"
+    ],
+    "verified": false
+   },
+   {
+    "activity": "FavoritesActivity",
+    "hosts": [
+     "app.primevideo.com",
+     "watch.amazon.co.jp",
+     "watch.amazon.co.uk",
+     "watch.amazon.com",
+     "watch.amazon.de"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/myFavorites"
+     ]
+    ],
+    "schemes": [
+     "aiv",
+     "https"
+    ],
+    "verified": false
+   },
+   {
+    "activity": "QrCodeSignInAlertActivity",
+    "hosts": [
+     "app.primevideo.com",
+     "watch.amazon.co.jp",
+     "watch.amazon.co.uk",
+     "watch.amazon.com",
+     "watch.amazon.de"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/mytv"
+     ]
+    ],
+    "schemes": [
+     "aiv",
+     "https"
+    ],
+    "verified": false
+   },
+   {
+    "activity": "WebViewSignUpActivity",
+    "hosts": [
+     "app.primevideo.com",
+     "watch.amazon.co.jp",
+     "watch.amazon.co.uk",
+     "watch.amazon.com",
+     "watch.amazon.de"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/offers"
+     ],
+     [
+      "pathPrefix",
+      "/signup"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": false
+   },
+   {
+    "activity": "RecordingsActivity",
+    "hosts": [
+     "app.primevideo.com",
+     "watch.amazon.co.jp",
+     "watch.amazon.co.uk",
+     "watch.amazon.com",
+     "watch.amazon.de"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/recordings"
+     ]
+    ],
+    "schemes": [
+     "aiv",
+     "https"
+    ],
+    "verified": false
+   },
+   {
+    "activity": "DeepLinkSettingsForwardingActivity",
+    "hosts": [
+     "app.primevideo.com",
+     "watch.amazon.co.jp",
+     "watch.amazon.co.uk",
+     "watch.amazon.com",
+     "watch.amazon.de"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/settings"
+     ]
+    ],
+    "schemes": [
+     "aiv",
+     "https"
+    ],
+    "verified": false
+   },
+   {
+    "activity": "WatchlistListActivity",
+    "hosts": [
+     "app.primevideo.com",
+     "watch.amazon.co.jp",
+     "watch.amazon.co.uk",
+     "watch.amazon.com",
+     "watch.amazon.de"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/watchlist"
+     ]
+    ],
+    "schemes": [
+     "aiv",
+     "https"
+    ],
+    "verified": false
+   },
+   {
+    "activity": "ATBSSOListenerActivity",
+    "hosts": [
+     "link.mobileauth.amazon.com"
+    ],
+    "paths": [
+     [
+      "path",
+      "/atb/primevideo/v3"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "ThirdPartyPlaybackActivity",
+    "hosts": [
+     "www.amazon.co.jp",
+     "www.amazon.co.uk",
+     "www.amazon.com",
+     "www.amazon.de"
+    ],
+    "paths": [
+     [
+      "pathPattern",
+      "/piv-apk-play*"
+     ]
+    ],
+    "schemes": [
+     "com.amazon.avod.thirdparty",
+     "http",
+     "https"
+    ],
+    "verified": false
+   },
+   {
+    "activity": "DeepLinkSettingsForwardingActivity",
+    "hosts": [
+     "www.amazon.co.jp",
+     "www.amazon.co.uk",
+     "www.amazon.com",
+     "www.amazon.de"
+    ],
+    "paths": [
+     [
+      "pathPattern",
+      "/piv-apk-settings"
+     ]
+    ],
+    "schemes": [
+     "http",
+     "https"
+    ],
+    "verified": false
+   }
+  ],
+  "release": "local",
+  "service": "prime",
+  "signers": [
+   "2f19adeb284eb36f7f07786152b9a1d14b21653203ad0b04ebbf9c73ab6d7625"
+  ],
+  "version": "3.0.482.2447"
+ },
+ "com.canal.android.canal": {
+  "filters": [
+   {
+    "activity": "DeepLinkActivity",
+    "hosts": [
+     "mycan.al"
+    ],
+    "paths": [],
+    "schemes": [
+     "http",
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "DeepLinkActivity",
+    "hosts": [
+     "mycanal.onelink.me"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/1424707377"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "DeepLinkActivity",
+    "hosts": [
+     "www.canalplus.com"
+    ],
+    "paths": [],
+    "schemes": [
+     "http",
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "DeepLinkActivity",
+    "hosts": [
+     "www.mycanal.fr"
+    ],
+    "paths": [],
+    "schemes": [
+     "http",
+     "https"
+    ],
+    "verified": true
+   }
+  ],
+  "release": "local",
+  "service": "canalplus",
+  "signers": [
+   "feea41f0b5270e3812dd916cbd068fed30aed69b88b6d0c7a4d408e91f750d6e"
+  ],
+  "version": "5.73.0-42749669"
+ },
+ "com.crunchyroll.crunchyroid": {
+  "filters": [
+   {
+    "activity": "DeeplinkActivity",
+    "hosts": [
+     "com.crunchyroll.crunchyroid",
+     "pg-router.dev.razorpay.in"
+    ],
+    "paths": [],
+    "schemes": [
+     "https",
+     "razorpay"
+    ],
+    "verified": false
+   },
+   {
+    "activity": "StartupActivity",
+    "hosts": [
+     "crunchyroll.com",
+     "www.crunchyroll.com"
+    ],
+    "paths": [
+     [
+      "path",
+      "/activate"
+     ],
+     [
+      "pathPattern",
+      "/..*/artist/..*"
+     ],
+     [
+      "pathPattern",
+      "/..*/series/..*"
+     ],
+     [
+      "pathPattern",
+      "/..*/watch/..*"
+     ],
+     [
+      "pathPattern",
+      "/artist/..*"
+     ],
+     [
+      "pathPattern",
+      "/offer-inpremium"
+     ],
+     [
+      "pathPattern",
+      "/series/..*"
+     ],
+     [
+      "pathPattern",
+      "/watch/..*"
+     ]
+    ],
+    "schemes": [
+     "http",
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "StartupActivity",
+    "hosts": [
+     "sso.crunchyroll.com"
+    ],
+    "paths": [
+     [
+      "path",
+      "/android/oauth-callback"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "StartupActivity",
+    "hosts": [
+     "sso.crunchyroll.com"
+    ],
+    "paths": [
+     [
+      "pathPattern",
+      "/..*/login/magic-link/..*"
+     ],
+     [
+      "pathPattern",
+      "/login/magic-link/..*"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   }
+  ],
+  "release": "local",
+  "service": "crunchyroll",
+  "signers": [
+   "1c2dbdd136487d30a37ee0ee380e615e8a2341c0f2ac91165199e54b744c7ec7"
+  ],
+  "version": "3.130.2"
+ },
+ "com.disney.disneyplus": {
+  "filters": [
+   {
+    "activity": "MainActivity",
+    "hosts": [
+     "click.mail.disneyplus.com"
+    ],
+    "paths": [
+     [
+      "path",
+      "/"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "MainActivity",
+    "hosts": [
+     "eu-central-1.mail2.disneyplus.com",
+     "eu-west-1.mail2.disneyplus.com",
+     "us-east-1.mail2.disneyplus.com",
+     "us-east-2.mail2.disneyplus.com",
+     "us-west-2.mail2.disneyplus.com"
+    ],
+    "paths": [
+     [
+      "path",
+      "/"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "MainActivity",
+    "hosts": [
+     "links.messaging.disneyplus.com"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/f/open-in-app"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "MainActivity",
+    "hosts": [
+     "www.disneyplus.com"
+    ],
+    "paths": [],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   }
+  ],
+  "release": "local",
+  "service": "disney",
+  "signers": [
+   "b4d251e979ea974d8f070feb5ab69fc4c2873f4e8add421ff63ad5f2789d63d4"
+  ],
+  "version": "26.22.0+rc3-2026.12.02"
+ },
+ "com.mubi": {
+  "filters": [
+   {
+    "activity": "MainActivity",
+    "hosts": [
+     "*.mubi.com",
+     "mubi.com"
+    ],
+    "paths": [
+     [
+      "pathPattern",
+      "/.*/.*/cast/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/.*/collections/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/.*/films/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/.*/series/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/.*/series/season/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/.*/series/season/.*/episode/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/.*/showing"
+     ],
+     [
+      "pathPattern",
+      "/.*/.*/specials/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/cast/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/collections/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/films/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/films/.*/cast"
+     ],
+     [
+      "pathPattern",
+      "/.*/films/.*/gift"
+     ],
+     [
+      "pathPattern",
+      "/.*/films/.*/player"
+     ],
+     [
+      "pathPattern",
+      "/.*/films/.*/trailer"
+     ],
+     [
+      "pathPattern",
+      "/.*/open-in-app/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/open-in-mubi/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/premiere-apps"
+     ],
+     [
+      "pathPattern",
+      "/.*/premiere/go"
+     ],
+     [
+      "pathPattern",
+      "/.*/retrospective"
+     ],
+     [
+      "pathPattern",
+      "/.*/retrospective/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/retrospective/.*/for_you"
+     ],
+     [
+      "pathPattern",
+      "/.*/series/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/series/.*/season/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/series/.*/season/.*/episode/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/showing"
+     ],
+     [
+      "pathPattern",
+      "/.*/specials/.*"
+     ],
+     [
+      "pathPattern",
+      "/films/.*/cast"
+     ],
+     [
+      "pathPattern",
+      "/films/.*/gift"
+     ],
+     [
+      "pathPattern",
+      "/films/.*/player"
+     ],
+     [
+      "pathPattern",
+      "/films/.*/trailer"
+     ],
+     [
+      "pathPattern",
+      "/premiere-apps"
+     ],
+     [
+      "pathPattern",
+      "/premiere/go"
+     ],
+     [
+      "pathPattern",
+      "/retrospective/.*/for_you"
+     ],
+     [
+      "pathPattern",
+      "/series/.*/season/.*"
+     ],
+     [
+      "pathPattern",
+      "/series/.*/season/.*/episode/.*"
+     ],
+     [
+      "pathPattern",
+      "/showing"
+     ],
+     [
+      "pathPattern",
+      "/start_onboarding_flow"
+     ],
+     [
+      "pathPrefix",
+      "/cast/"
+     ],
+     [
+      "pathPrefix",
+      "/collections/"
+     ],
+     [
+      "pathPrefix",
+      "/films/"
+     ],
+     [
+      "pathPrefix",
+      "/referrals"
+     ],
+     [
+      "pathPrefix",
+      "/retrospective"
+     ],
+     [
+      "pathPrefix",
+      "/series/"
+     ],
+     [
+      "pathPrefix",
+      "/specials/"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "OnboardingActivity",
+    "hosts": [
+     "mubi.com"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/magic_link"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": false
+   }
+  ],
+  "release": "local",
+  "service": "mubi",
+  "signers": [
+   "9f5808d09cdb139776e0b33b8c92702a12bbf5a373033d86c1907503903060fe"
+  ],
+  "version": "102.5"
+ },
+ "com.netflix.mediaclient": {
+  "filters": [
+   {
+    "activity": "NetflixComLaunchActivity",
+    "hosts": [
+     "app.netflix.com",
+     "games.netflix.com",
+     "qr.netflix.com"
+    ],
+    "paths": [
+     [
+      "pathPattern",
+      "/C/.*"
+     ],
+     [
+      "pathPattern",
+      "/K/.*"
+     ],
+     [
+      "pathPattern",
+      "/bU4kXkYg/.*"
+     ],
+     [
+      "pathPattern",
+      "/connection/.*"
+     ],
+     [
+      "pathPattern",
+      "/invite/.*"
+     ],
+     [
+      "pathPattern",
+      "/oAuth2Init"
+     ],
+     [
+      "pathPattern",
+      "/session-invite-dev/.*"
+     ],
+     [
+      "pathPattern",
+      "/session-invite/.*"
+     ],
+     [
+      "pathPrefix",
+      "/438c60eb"
+     ],
+     [
+      "pathPrefix",
+      "/Browse"
+     ],
+     [
+      "pathPrefix",
+      "/browse"
+     ]
+    ],
+    "schemes": [
+     "http",
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "NetflixComLaunchActivity",
+    "hosts": [
+     "msg.netflix.com"
+    ],
+    "paths": [],
+    "schemes": [
+     "http",
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "NetflixComLaunchActivity",
+    "hosts": [
+     "www.netflix.com"
+    ],
+    "paths": [
+     [
+      "pathPattern",
+      "/.*/CLIPS"
+     ],
+     [
+      "pathPattern",
+      "/.*/Clips"
+     ],
+     [
+      "pathPattern",
+      "/.*/add/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/browse"
+     ],
+     [
+      "pathPattern",
+      "/.*/browse/audio-description"
+     ],
+     [
+      "pathPattern",
+      "/.*/browse/coming-soon"
+     ],
+     [
+      "pathPattern",
+      "/.*/browse/genre/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/clips"
+     ],
+     [
+      "pathPattern",
+      "/.*/dislike/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/download/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/game/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/games/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/like/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/love/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/nmwatch/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/profiles"
+     ],
+     [
+      "pathPattern",
+      "/.*/profiles/icon.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/record/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/search"
+     ],
+     [
+      "pathPattern",
+      "/.*/search/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/sync/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/title/.*"
+     ],
+     [
+      "pathPattern",
+      "/.*/watch/.*"
+     ],
+     [
+      "pathPattern",
+      "/CLIPS"
+     ],
+     [
+      "pathPattern",
+      "/CLIPS/.*"
+     ],
+     [
+      "pathPattern",
+      "/Clips"
+     ],
+     [
+      "pathPattern",
+      "/Clips/.*"
+     ],
+     [
+      "pathPattern",
+      "/Kids/character/.*"
+     ],
+     [
+      "pathPattern",
+      "/Kids/title/.*"
+     ],
+     [
+      "pathPattern",
+      "/account/profiles"
+     ],
+     [
+      "pathPattern",
+      "/account/signup"
+     ],
+     [
+      "pathPattern",
+      "/add/.*"
+     ],
+     [
+      "pathPattern",
+      "/browse"
+     ],
+     [
+      "pathPattern",
+      "/browse/audio-description"
+     ],
+     [
+      "pathPattern",
+      "/browse/coming-soon"
+     ],
+     [
+      "pathPattern",
+      "/browse/genre/.*"
+     ],
+     [
+      "pathPattern",
+      "/browse/my-list"
+     ],
+     [
+      "pathPattern",
+      "/clips"
+     ],
+     [
+      "pathPattern",
+      "/clips/.*"
+     ],
+     [
+      "pathPattern",
+      "/dislike/.*"
+     ],
+     [
+      "pathPattern",
+      "/download/.*"
+     ],
+     [
+      "pathPattern",
+      "/extras/.*"
+     ],
+     [
+      "pathPattern",
+      "/extrasFeed"
+     ],
+     [
+      "pathPattern",
+      "/extrasFeed/.*"
+     ],
+     [
+      "pathPattern",
+      "/extrasfeed"
+     ],
+     [
+      "pathPattern",
+      "/extrasfeed/.*"
+     ],
+     [
+      "pathPattern",
+      "/game"
+     ],
+     [
+      "pathPattern",
+      "/game/.*"
+     ],
+     [
+      "pathPattern",
+      "/games"
+     ],
+     [
+      "pathPattern",
+      "/games/.*"
+     ],
+     [
+      "pathPattern",
+      "/hook/.*"
+     ],
+     [
+      "pathPattern",
+      "/like/.*"
+     ],
+     [
+      "pathPattern",
+      "/love/.*"
+     ],
+     [
+      "pathPattern",
+      "/mobilehelp"
+     ],
+     [
+      "pathPattern",
+      "/nmwatch/.*"
+     ],
+     [
+      "pathPattern",
+      "/notification/.*"
+     ],
+     [
+      "pathPattern",
+      "/oAuth2Init"
+     ],
+     [
+      "pathPattern",
+      "/oAuth2Login"
+     ],
+     [
+      "pathPattern",
+      "/profiles"
+     ],
+     [
+      "pathPattern",
+      "/profiles/icon.*"
+     ],
+     [
+      "pathPattern",
+      "/record/.*"
+     ],
+     [
+      "pathPattern",
+      "/remind-me/.*"
+     ],
+     [
+      "pathPattern",
+      "/search"
+     ],
+     [
+      "pathPattern",
+      "/search/.*"
+     ],
+     [
+      "pathPattern",
+      "/specials/.*"
+     ],
+     [
+      "pathPattern",
+      "/sync/.*"
+     ],
+     [
+      "pathPattern",
+      "/title/.*"
+     ],
+     [
+      "pathPattern",
+      "/watch/.*"
+     ],
+     [
+      "pathPattern",
+      "/yourAccount"
+     ],
+     [
+      "pathPattern",
+      "/yourAccountLite"
+     ],
+     [
+      "pathPattern",
+      "/youraccount"
+     ],
+     [
+      "pathPattern",
+      "/youraccountlite"
+     ],
+     [
+      "pathPrefix",
+      "/profiles/icon"
+     ]
+    ],
+    "schemes": [
+     "http",
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "NetflixComLaunchActivity",
+    "hosts": [
+     "www.netflix.com"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/Browse"
+     ],
+     [
+      "pathPrefix",
+      "/browse"
+     ]
+    ],
+    "schemes": [
+     "http",
+     "https",
+     "nflx"
+    ],
+    "verified": true
+   }
+  ],
+  "release": "local",
+  "service": "netflix",
+  "signers": [
+   "363863596ea99241eb71b1a985553aa604de3ea3c5f0c546742390e682164e6b",
+   "86e17577ebe94bd64ff61590651863fb5a2d125f405fcbbf76ba0fe483a31d91"
+  ],
+  "version": "9.95.0 build 3 74836"
+ },
+ "com.skyshowtime.skyshowtime.google": {
+  "filters": [
+   {
+    "activity": "DeeplinkActivity",
+    "hosts": [
+     "skyshowtime-alternate.app.link",
+     "skyshowtime-alternate.test-app.link",
+     "skyshowtime.app.link",
+     "skyshowtime.test-app.link"
+    ],
+    "paths": [],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "DeeplinkActivity",
+    "hosts": [
+     "www.skyshowtime.com"
+    ],
+    "paths": [
+     [
+      "pathPattern",
+      "/deeplink"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "DeeplinkActivity",
+    "hosts": [
+     "www.skyshowtime.com"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/watch/asset"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": false
+   },
+   {
+    "activity": "DeeplinkActivity",
+    "hosts": [
+     "www.skyshowtime.com"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/watch/playback"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": false
+   }
+  ],
+  "release": "local",
+  "service": "skyshowtime",
+  "signers": [
+   "a1cc094a36640c8d41f58c01d04eb5c275e64ffe718edfe53342a846d3b9096a"
+  ],
+  "version": "7.11.21"
+ },
+ "com.tvp.vodtv.mobile": {
+  "filters": [
+   {
+    "activity": "MainActivity",
+    "hosts": [
+     "vod.tvp.pl"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/deeplink"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   }
+  ],
+  "release": "local",
+  "service": "tvpvod",
+  "signers": [
+   "61c95668a11debf97a98e18f00108f96e6a875c624850d9c17c50c3f988e7b48"
+  ],
+  "version": "3.6.4"
+ },
+ "com.wbd.stream": {
+  "filters": [
+   {
+    "activity": "FuseActivity",
+    "hosts": [
+     "ablink.alerts.hbomax.com",
+     "ablink.alerts.max.com",
+     "ablink.email.hbomax.com",
+     "ablink.info.hbomax.com",
+     "ablink.info.max.com",
+     "ablink.mail.hbomax.com",
+     "ablink.marketing.hbomax.com",
+     "ablink.marketing.max.com",
+     "ablink.message.hbomax.com",
+     "ablink.message.max.com",
+     "ablink.recommendations.hbomax.com",
+     "ablink.recommendations.max.com",
+     "ablink.service.hbomax.com",
+     "ablink.service.max.com",
+     "ablink.stream.hbomax.com",
+     "ablink.stream.max.com",
+     "ablink.updates.hbomax.com",
+     "ablink.updates.max.com"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/uni"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "FuseActivity",
+    "hosts": [
+     "auth.hbomax.com"
+    ],
+    "paths": [
+     [
+      "path",
+      "/link-login"
+     ],
+     [
+      "path",
+      "/link-sign-in"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "FuseActivity",
+    "hosts": [
+     "iem1b-alternate.app.link",
+     "iem1b.app.link",
+     "onmax-alternate.app.link",
+     "onmax.app.link"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/5j4W"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "FuseActivity",
+    "hosts": [
+     "links.hbomax.com",
+     "links.max.com"
+    ],
+    "paths": [],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "FuseActivity",
+    "hosts": [
+     "on.hbomax.com"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/5j4W"
+     ],
+     [
+      "pathPrefix",
+      "/ZZrX"
+     ],
+     [
+      "pathPrefix",
+      "/uy74"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "FuseActivity",
+    "hosts": [
+     "on.max.com"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/5j4W"
+     ],
+     [
+      "pathPrefix",
+      "/Da0f"
+     ],
+     [
+      "pathPrefix",
+      "/uy74"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "FuseActivity",
+    "hosts": [
+     "onhbomax.onelink.me"
+    ],
+    "paths": [],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "FuseActivity",
+    "hosts": [
+     "onmax-alternate.app.link",
+     "onmax.app.link"
+    ],
+    "paths": [
+     [
+      "pathPrefix",
+      "/Da0f"
+     ],
+     [
+      "pathPrefix",
+      "/uy74"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "FuseActivity",
+    "hosts": [
+     "onmax.onelink.me"
+    ],
+    "paths": [],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "FuseActivity",
+    "hosts": [
+     "play.hbomax.com"
+    ],
+    "paths": [],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "SignInMvpdFlowActivity",
+    "hosts": [
+     "play.hbomax.com"
+    ],
+    "paths": [
+     [
+      "path",
+      "/gisdk/signinmvpd"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "FuseActivity",
+    "hosts": [
+     "play.max.com"
+    ],
+    "paths": [],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   }
+  ],
+  "release": "local",
+  "service": "hbomax",
+  "signers": [
+   "619cbb027b715560b843d15a5599f900485af1cd4294097811a77609bc8273a8"
+  ],
+  "version": "22.1.0.340"
+ },
+ "pl.cda": {
+  "filters": [
+   {
+    "activity": "DeepLinkHandlerActivity",
+    "hosts": [
+     "ebd.cda.pl"
+    ],
+    "paths": [],
+    "schemes": [
+     "http",
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "DeepLinkHandlerActivity",
+    "hosts": [
+     "m.cda.pl",
+     "www.cda.pl"
+    ],
+    "paths": [
+     [
+      "path",
+      "/"
+     ],
+     [
+      "path",
+      "/dla-dzieci"
+     ],
+     [
+      "path",
+      "/info"
+     ],
+     [
+      "path",
+      "/kolekcje"
+     ],
+     [
+      "path",
+      "/powtorki-z-telewizji"
+     ],
+     [
+      "path",
+      "/premium"
+     ],
+     [
+      "path",
+      "/seriale"
+     ],
+     [
+      "path",
+      "/tv"
+     ],
+     [
+      "path",
+      "/video"
+     ],
+     [
+      "pathPattern",
+      "/info/.*"
+     ],
+     [
+      "pathPattern",
+      "/kolekcje/.*"
+     ],
+     [
+      "pathPattern",
+      "/powtorki-z-telewizji/.*"
+     ],
+     [
+      "pathPattern",
+      "/premium/.*"
+     ],
+     [
+      "pathPattern",
+      "/tv/.*"
+     ],
+     [
+      "pathPattern",
+      "/video/.*"
+     ]
+    ],
+    "schemes": [
+     "http",
+     "https"
+    ],
+    "verified": true
+   }
+  ],
+  "release": "local",
+  "service": "cda",
+  "signers": [
+   "19cad1a81cb2f726aaa0794b053114f9504bcf7ba15aaaa236e422b606d974b2"
+  ],
+  "version": "1.2.326 build 22440"
+ },
+ "pl.cyfrowypolsat.cpgo": {
+  "filters": [
+   {
+    "activity": "LaunchAppLinkActivity",
+    "hosts": [
+     "polsatboxgo.pl"
+    ],
+    "paths": [
+     [
+      "path",
+      "/epg"
+     ],
+     [
+      "pathPrefix",
+      "/epg/"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "LaunchAppLinkActivity",
+    "hosts": [
+     "polsatboxgo.pl"
+    ],
+    "paths": [
+     [
+      "path",
+      "/highlight"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "LaunchAppLinkActivity",
+    "hosts": [
+     "polsatboxgo.pl"
+    ],
+    "paths": [
+     [
+      "path",
+      "/kanaly-tv"
+     ],
+     [
+      "pathPrefix",
+      "/kanaly-tv/"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "LaunchAppLinkActivity",
+    "hosts": [
+     "polsatboxgo.pl"
+    ],
+    "paths": [
+     [
+      "path",
+      "/kolekcja"
+     ],
+     [
+      "pathPrefix",
+      "/kolekcja/"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "LaunchAppLinkActivity",
+    "hosts": [
+     "polsatboxgo.pl"
+    ],
+    "paths": [
+     [
+      "path",
+      "/live"
+     ],
+     [
+      "pathPrefix",
+      "/live/"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "LaunchAppLinkActivity",
+    "hosts": [
+     "polsatboxgo.pl"
+    ],
+    "paths": [
+     [
+      "path",
+      "/powtorki"
+     ],
+     [
+      "pathPrefix",
+      "/powtorki/"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "LaunchAppLinkActivity",
+    "hosts": [
+     "polsatboxgo.pl"
+    ],
+    "paths": [
+     [
+      "path",
+      "/program-tv"
+     ],
+     [
+      "pathPrefix",
+      "/program-tv/"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "LaunchAppLinkActivity",
+    "hosts": [
+     "polsatboxgo.pl"
+    ],
+    "paths": [
+     [
+      "path",
+      "/start"
+     ],
+     [
+      "pathPrefix",
+      "/start/"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "LaunchAppLinkActivity",
+    "hosts": [
+     "polsatboxgo.pl"
+    ],
+    "paths": [
+     [
+      "path",
+      "/wideo"
+     ],
+     [
+      "pathPrefix",
+      "/wideo/"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   }
+  ],
+  "release": "local",
+  "service": "polsatboxgo",
+  "signers": [
+   "3961fcf9b655afb6f17ad42cb12a61d418985e9221e11c1d69d8477a397e37fe"
+  ],
+  "version": "2.31.1"
+ },
+ "pl.tvn.player": {
+  "filters": [
+   {
+    "activity": "MainActivity",
+    "hosts": [
+     "deeplink.player.pl"
+    ],
+    "paths": [
+     [
+      "pathPattern",
+      "/deeplink/.*"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "MainActivity",
+    "hosts": [
+     "player.pl"
+    ],
+    "paths": [
+     [
+      "pathPattern",
+      "/deeplink/.*"
+     ]
+    ],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   }
+  ],
+  "release": "local",
+  "service": "player",
+  "signers": [
+   "0337339c1bb340aa730dfc70ea065945e89cac44ac868a6feaf3c3ddba3bec82"
+  ],
+  "version": "8.11.1"
+ },
+ "tv.wuaki": {
+  "filters": [
+   {
+    "activity": "LaunchActivity",
+    "hosts": [
+     "deeplinkmobile.rakuten.tv"
+    ],
+    "paths": [],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "LaunchActivity",
+    "hosts": [
+     "q82u.app.link"
+    ],
+    "paths": [],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   },
+   {
+    "activity": "LaunchActivity",
+    "hosts": [
+     "rakutentv.page.link"
+    ],
+    "paths": [],
+    "schemes": [
+     "https"
+    ],
+    "verified": true
+   }
+  ],
+  "release": "local",
+  "service": "rakuten",
+  "signers": [
+   "8946075477b022ce0585139db4d85e1578fc5b549305f1c8a72aa37ed6d2775e"
+  ],
+  "version": "3.35.12"
+ }
+}
