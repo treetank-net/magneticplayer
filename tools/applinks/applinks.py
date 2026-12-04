@@ -28,6 +28,10 @@ def log(*a):
     print(*a, file=sys.stderr, flush=True)
 
 
+class Unavailable(Exception):
+    """No usable file for the app this time (no source, or only another device's build)."""
+
+
 # ---- APKMirror
 class Mirror:
     def __init__(self):
@@ -177,6 +181,7 @@ def manifest(sdk, apk):
         return line.split("=", 1)[-1].strip()
 
     pkg = ver = code = None
+    tv, feat = False, None
     stack, act, filt, out = [], None, None, []
     for line in tree.splitlines():
         m = re.match(r"(\s*)E: (\S+)", line)
@@ -204,6 +209,10 @@ def manifest(sdk, apk):
         elif el == "manifest" and name == "versionCode":
             hx, dec = re.search(r"\)=\(type 0x10\)0x([0-9a-f]+)", line), re.search(r'\)="?(\d+)', line)
             code = int(hx.group(1), 16) if hx else int(dec.group(1)) if dec else None
+        elif el == "uses-feature" and name == "name":
+            feat = val(line)
+        elif el == "uses-feature" and name == "required" and feat == "android.software.leanback":
+            tv = "0xffffffff" in line or "true" in line
         elif el in ("activity", "activity-alias") and name == "name":
             act = val(line)
         elif filt is not None:
@@ -225,6 +234,8 @@ def manifest(sdk, apk):
     filters.sort(key=lambda f: (f["hosts"], f["paths"], f["activity"]))
     for f in filters:
         f["paths"] = [list(p) for p in f["paths"]]
+    if tv:      # a build for Android TV under the same package (APKPure has only that one of SkyShowtime and Max)
+        raise Unavailable(f"the file is the Android TV build ({ver})")
     return pkg, ver, code, filters
 
 
@@ -359,7 +370,7 @@ def main():
                 if takes(rec["filters"], link):
                     problems.append(f"{pkg}: now takes {link} (a rewrite may be unnecessary)")
             log(f"{pkg} {rec.get('version')}: {len(rec['filters'])} link filters")
-        except urllib.error.URLError as e:     # no source this time: reported, fails the job only when most apps miss
+        except (urllib.error.URLError, Unavailable) as e:     # no source this time: reported, fails the job only when most apps miss
             missing.append(f"{pkg}: {e}")
             log(f"{pkg}: {e}")
         except Exception as e:      # one app's failure doesn't stop the others

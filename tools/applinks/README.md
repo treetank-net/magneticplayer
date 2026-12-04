@@ -15,8 +15,8 @@ tools/applinks/applinks.py --write               # after checking: save the new 
   app, after the rewrites in `Where.kt`) and `not` (links the phone rewrites because the app ignores them). Made-up ids.
 - `snapshot.json`: the link filters last seen (VIEW intent filters with http/https, per activity).
 - `UNAVAILABLE`: no source had the app this time (APKPure has no Crunchyroll; APKMirror blocks servers); fails the
-  job only when most apps are missing. A source serving an older build than the snapshot's (by version code: APKPure
-  gave SkyShowtime 6.11 for 7.11) is ignored with a note.
+  job only when most apps are missing. An Android TV build under the same package (APKPure has only that one of SkyShowtime
+  and Max) is `UNAVAILABLE` too; an older build than the snapshot's (by version code) is ignored with a note.
 - `PROBLEM` lines: an expected link stopped matching, a rewritten one matches as it is, a wrong signer, a failed
   download. `CHANGED`: a filter differs from the snapshot. A filter says only that the app accepts the link: test a
   new rewrite in the app before releasing it.

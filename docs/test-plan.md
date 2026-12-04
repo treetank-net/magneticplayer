@@ -1598,5 +1598,5 @@ must not say "available" while the household is in Poland, with a VPN on the pho
       the VPS's IP for every app (2026-12-04), so APKPure's direct download became the source (from the
       laptop: MUBI, Rakuten, CDA and Player with the pinned signers and unchanged filters, 2026-12-04); APKMirror
       stays as the fallback. First scheduled run on the runner with APKPure (2026-12-04): 12 of 13 downloaded,
-      but APKPure served older builds of Max and SkyShowtime (reported as changes: an older build is now ignored by
-      version code) and has no Crunchyroll (now `UNAVAILABLE`, not a failure)
+      but APKPure has only the Android TV builds of Max and SkyShowtime (reported as changes; such a build is now
+      `UNAVAILABLE`, checked on its SkyShowtime file) and no Crunchyroll (`UNAVAILABLE`, not a failure)
