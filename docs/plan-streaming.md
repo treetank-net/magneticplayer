@@ -250,6 +250,12 @@ A key, when set, answers first; the verifiers fill what it doesn't know.
   takes only `vod.tvp.pl/deeplink…`, but `/deeplink` + the web path opened only its home screen (emulator): its links
   stay in the browser, since an app that takes a link and lands elsewhere is worse than the browser. Apple TV
   and Paramount+ weren't downloadable (APKMirror answered 403).
+  Other countries' apps, read the same way (2026-12-04): Hulu, Peacock, NOW, WOW, ITVX, Channel 4, Stan, Crave,
+  Pluto TV, TV 2 Play, NRK TV, Hulu Japan (`www.hulu.jp`, its own key `hulujp` picked by the link's host), YouTube and
+  Google TV take their services' web links; Telia Play only by its site's assetlinks. Amazon's US/UK/DE store pages
+  (`www.amazon.*/gp/video/detail/amzn1.dv.gti.…`) aren't taken by the Prime Video app, but the gti is in the link, so
+  the phone rewrites them to `app.primevideo.com/detail?gti=…` without fetching anything. Link shapes the agent gets
+  from aggregators (allocine and its family) lead to the aggregator's own page, so those offers stay in the browser.
   Apps change their link filters with updates, so `tools/applinks/applinks.py` re-reads them once a month (GitLab
   pipeline schedule on the 3rd at 04:00, job `applinks`): the newest APK of each app in `tools/applinks/apps.json`
   from APKPure by package name (APKMirror as the fallback; it answers 403 to the runner's IP), the maker's signature

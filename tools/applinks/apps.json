@@ -9,7 +9,8 @@
     "https://app.primevideo.com/detail?gti=amzn1.dv.gti.00000000-0000-0000-0000-000000000000"
    ],
    "not": [
-    "https://www.primevideo.com/detail/0ABCDEFGHIJKLMNOPQRSTUVWXY/"
+    "https://www.primevideo.com/detail/0ABCDEFGHIJKLMNOPQRSTUVWXY/",
+    "https://www.amazon.com/gp/video/detail/amzn1.dv.gti.00000000-0000-0000-0000-000000000000"
    ],
    "signer": "2f19adeb284eb36f7f07786152b9a1d14b21653203ad0b04ebbf9c73ab6d7625"
   },
@@ -128,6 +129,130 @@
    "expect": [],
    "not": [
     "https://vod.tvp.pl/filmy-fabularne,136/example,1"
+   ]
+  },
+  {
+   "service": "hulu",
+   "package": "com.hulu.plus",
+   "apkmirror": "",
+   "signer": "cfbdf8dcd96469243dde618ad6a12fa37685ba98f5c6f4c778ba9fbf75a8b145",
+   "expect": [
+    "https://www.hulu.com/movie/example-00000000-0000-0000-0000-000000000000"
+   ]
+  },
+  {
+   "service": "hulujp",
+   "package": "jp.happyon.android",
+   "apkmirror": "",
+   "signer": "05c119d652e7534d0144b9b7cd0715ccbbc83315ec98030d2b4d8e74c0f05775",
+   "expect": [
+    "https://www.hulu.jp/movie/example"
+   ]
+  },
+  {
+   "service": "peacock",
+   "package": "com.peacocktv.peacockandroid",
+   "apkmirror": "",
+   "signer": "e5efd56fa3246e480546ecac4d7928051422a26c5676190e459791fafa8c8093",
+   "expect": [
+    "https://www.peacocktv.com/watch/asset/movies/example/00000000-0000-0000-0000-000000000000"
+   ]
+  },
+  {
+   "service": "nowtv",
+   "package": "com.bskyb.nowtv.beta",
+   "apkmirror": "",
+   "signer": "416a4592ae2c583de3cc9490ff929712f7d92959073214c864f49b3b399de240",
+   "expect": [
+    "https://www.nowtv.com/watch/asset/movies/example/00000000-0000-0000-0000-000000000000"
+   ]
+  },
+  {
+   "service": "wow",
+   "package": "de.sky.online",
+   "apkmirror": "",
+   "signer": "9acd83274b3a89102f8ba3f7398bcd979bc1b5d65d0c7e282f59813ddc55bfae",
+   "expect": [
+    "https://www.wowtv.de/watch/asset/filme/example/00000000-0000-0000-0000-000000000000"
+   ]
+  },
+  {
+   "service": "itvx",
+   "package": "air.ITVMobilePlayer",
+   "apkmirror": "",
+   "signer": "94999b3e959e29651dbf1df002d95b30123ba53997ec56e5038a71ac44dbbac2",
+   "expect": [
+    "https://www.itv.com/watch/example/10a0000"
+   ]
+  },
+  {
+   "service": "channel4",
+   "package": "com.channel4.ondemand",
+   "apkmirror": "",
+   "signer": "105fce062d1549c7ba1d1dd40bd117c0f4c10f01e8942afa4ef52c47a9d0c4fd",
+   "expect": [
+    "https://www.channel4.com/programmes/example"
+   ]
+  },
+  {
+   "service": "stan",
+   "package": "au.com.stan.and",
+   "apkmirror": "",
+   "signer": "b1e70cc8a6ed3d5fbaf1a13bd4fad2661d2f04954f64d65dce6898321818a958",
+   "expect": [
+    "https://play.stan.com.au/programs/0000000"
+   ]
+  },
+  {
+   "service": "crave",
+   "package": "ca.bellmedia.cravetv",
+   "apkmirror": "",
+   "signer": "df228760c35226839bf0969e38408e52272c6c591cd5ffc869dcddcd00a4c07b",
+   "expect": [
+    "https://www.crave.ca/en/movie/example-00000"
+   ]
+  },
+  {
+   "service": "plutotv",
+   "package": "tv.pluto.android",
+   "apkmirror": "/apk/pluto-inc/pluto-tv/",
+   "signer": "29946c49261522d69e4daf1110b400d9341736be25517700a81ccbfde130e96c",
+   "expect": [
+    "https://pluto.tv/on-demand/movies/example"
+   ]
+  },
+  {
+   "service": "tv2play",
+   "package": "no.tv2.sumo",
+   "apkmirror": "",
+   "signer": "9f53db52a713166f18c0a6796a2cfc2716d1ff7b906e6ecc1926de07b8249e11",
+   "expect": [
+    "https://play.tv2.no/film/example"
+   ]
+  },
+  {
+   "service": "teliaplay",
+   "package": "no.get.play",
+   "apkmirror": "",
+   "signer": "675890f14fa33fe8a527c4fe366678965c74c989f889ac4a72ecef5f4639fff5",
+   "expect": []
+  },
+  {
+   "service": "nrktv",
+   "package": "no.nrk.tv",
+   "apkmirror": "",
+   "signer": "80be6cc260b047e5f389ace35f7e1892f574e8fe78d9f8db9775b5f554e7e81e",
+   "expect": [
+    "https://tv.nrk.no/program/ABCD00000000"
+   ]
+  },
+  {
+   "service": "youtube",
+   "package": "com.google.android.youtube",
+   "apkmirror": "",
+   "signer": "5aad2bee6db95d17e05a08d7d1e64c10a1511879154483916b6ae6c7fd9cb0c6",
+   "expect": [
+    "https://www.youtube.com/watch?v=AAAAAAAAAAA"
    ]
   }
  ]

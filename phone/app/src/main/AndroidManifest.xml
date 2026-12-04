@@ -41,6 +41,21 @@
         <package android:name="com.canal.android.canal" />
         <package android:name="tv.wuaki" />
         <package android:name="com.tvp.vodtv.mobile" />
+        <package android:name="com.hulu.plus" />
+        <package android:name="jp.happyon.android" />
+        <package android:name="com.peacocktv.peacockandroid" />
+        <package android:name="com.bskyb.nowtv.beta" />
+        <package android:name="de.sky.online" />
+        <package android:name="air.ITVMobilePlayer" />
+        <package android:name="com.channel4.ondemand" />
+        <package android:name="au.com.stan.and" />
+        <package android:name="ca.bellmedia.cravetv" />
+        <package android:name="tv.pluto.android" />
+        <package android:name="no.tv2.sumo" />
+        <package android:name="no.get.play" />
+        <package android:name="no.nrk.tv" />
+        <package android:name="com.google.android.youtube" />
+        <package android:name="com.google.android.videos" />
     </queries>
 
     <application

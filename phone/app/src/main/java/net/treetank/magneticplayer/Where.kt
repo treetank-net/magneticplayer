@@ -181,7 +181,14 @@ object WhereLook {
         "prime_store" to listOf("com.amazon.avod.thirdpartyclient"), "player" to listOf("pl.tvn.player"), "cda" to listOf("pl.cda"),
         "mubi" to listOf("com.mubi"), "skyshowtime" to listOf("com.skyshowtime.skyshowtime.google"),
         "polsatboxgo" to listOf("pl.cyfrowypolsat.cpgo"), "canalplus" to listOf("com.canal.android.canal"),
-        "rakuten" to listOf("tv.wuaki"), "tvpvod" to listOf("com.tvp.vodtv.mobile"))
+        "rakuten" to listOf("tv.wuaki"), "tvpvod" to listOf("com.tvp.vodtv.mobile"),
+        // other countries (their apps' link filters read from the makers' APKs, tools/applinks)
+        "hulu" to listOf("com.hulu.plus"), "hulujp" to listOf("jp.happyon.android"),
+        "peacock" to listOf("com.peacocktv.peacockandroid"), "nowtv" to listOf("com.bskyb.nowtv.beta"),
+        "wow" to listOf("de.sky.online"), "itvx" to listOf("air.ITVMobilePlayer"), "channel4" to listOf("com.channel4.ondemand"),
+        "stan" to listOf("au.com.stan.and"), "crave" to listOf("ca.bellmedia.cravetv"), "plutotv" to listOf("tv.pluto.android"),
+        "tv2play" to listOf("no.tv2.sumo"), "teliaplay" to listOf("no.get.play"), "nrktv" to listOf("no.nrk.tv"),
+        "youtube" to listOf("com.google.android.youtube"), "googleplay" to listOf("com.google.android.videos"))
 
     fun color(s: String) = Color(colors[s] ?: 0xFF555B66)
     fun letter(s: String, name: String) = letters[s] ?: name.take(1)
@@ -189,7 +196,7 @@ object WhereLook {
     // A link's host decides the app, not the offer's service: a channel inside Prime Video (e.g. "Crunchyroll (Prime
     // Video)") has a primevideo.com link that only the Prime Video app takes.
     private val linkServices = listOf(Regex("^https://([a-z0-9-]+\\.)*(primevideo\\.com|amazon\\.[a-z.]+)/") to "prime",
-        Regex("^https://([a-z0-9-]+\\.)*(hbo)?max\\.com/") to "hbomax")
+        Regex("^https://([a-z0-9-]+\\.)*(hbo)?max\\.com/") to "hbomax", Regex("^https://([a-z0-9-]+\\.)*hulu\\.jp/") to "hulujp")
 
     /** The installed app that opens this offer's link, or null. */
     fun installed(ctx: Context, o: WhereOffer): String? =
@@ -202,6 +209,8 @@ object WhereLook {
     private val maxHost = Regex("^https://(www\\.)?(hbo)?max\\.com/")
     private val rakutenMovie = Regex("^https://www\\.rakuten\\.tv/[a-z]{2}/movies/([a-z0-9-]+)")
     private val primeDetail =Regex("^https://(www\\.)?primevideo\\.com/(.*/)?detail/([0-9A-Z]{10,})")
+    // Amazon store pages (US, UK, DE) carry the gti in the link itself; the Prime Video app doesn't take www.amazon.*
+    private val amazonGti = Regex("^https://www\\.amazon\\.[a-z.]+/.*?(amzn1\\.dv\\.gti\\.[0-9a-f-]{36})")
     private val primeGti = Regex("\"pageTitleId\":\"(amzn1\\.dv\\.gti\\.[0-9a-f-]{36})\"")
     private val gtis = java.util.concurrent.ConcurrentHashMap<String, String>()
 
@@ -210,6 +219,7 @@ object WhereLook {
         maxHost.find(link)?.let { m -> return "https://play." + (m.groupValues[2] + "max.com/") + link.substring(m.range.last + 1) }
         // Rakuten TV's app takes only deeplinkmobile.rakuten.tv; its movie id is the web page's slug (shows: the browser)
         rakutenMovie.find(link)?.let { m -> return "https://deeplinkmobile.rakuten.tv/movies/" + m.groupValues[1] }
+        amazonGti.find(link)?.let { m -> return "https://app.primevideo.com/detail?gti=" + m.groupValues[1] }
         val id = primeDetail.find(link)?.groupValues?.get(3) ?: return link
         val gti = gtis[id] ?: runCatching {
             val c = java.net.URL("https://www.primevideo.com/detail/$id").openConnection() as java.net.HttpURLConnection

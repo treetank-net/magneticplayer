@@ -5,7 +5,7 @@ Which links the streaming services' Android apps take, for the phone's "Watch on
 month at 04:00) and by hand:
 
 ```bash
-tools/applinks/applinks.py                       # all apps, newest APKs from APKMirror; exit 1 = look at it
+tools/applinks/applinks.py                       # all apps, newest APKs (APKPure, APKMirror); exit 1 = look at it
 tools/applinks/applinks.py --only tv.wuaki       # one app
 tools/applinks/applinks.py --apk tv.wuaki=x.apkm # a local APK or bundle (e.g. `adb pull` of an installed app)
 tools/applinks/applinks.py --write               # after checking: save the new snapshot.json

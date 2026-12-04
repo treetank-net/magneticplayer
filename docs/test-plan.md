@@ -1564,6 +1564,14 @@ Agent 1.31.0 + app (Reelgood: US, CA, GB, AU, NZ):
       1959 series found as a show, offers from its episodes (2026-12-02, laptop, API only)
 - [ ] the app with country US: dollar prices, "Offers from reelgood.com and the services' own pages"
 
+App (other countries' apps in "Watch on", their filters read from the makers' APKs, not on a device):
+- [ ] an Amazon US/UK store link (`www.amazon.*/gp/video/detail/amzn1.dv.gti.…`) opens the film in the Prime Video app
+      (rewritten to `app.primevideo.com/detail?gti=…`); the Pixel has the Prime app
+- [ ] Hulu, Peacock, ITVX, NRK TV etc.: the button names the app when it is installed (only with such an app on a
+      phone; YouTube is on every phone: a YouTube rental offer from NO/US says "YouTube")
+- [ ] the first monthly applinks run after this change: the new apps get snapshot entries, no PROBLEM lines for the
+      made-up `expect` links
+
 Agent 1.32.0 + app (a VPN doesn't mix another country in; the owner's wish, 2026-12-02: Netflix seen from Czechia
 must not say "available" while the household is in Poland, with a VPN on the phone or on the server):
 - [x] agent: behind another country it skips its page checks and says `away`, a phone check `from` another country
