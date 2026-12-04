@@ -1565,8 +1565,10 @@ Agent 1.31.0 + app (Reelgood: US, CA, GB, AU, NZ):
 - [ ] the app with country US: dollar prices, "Offers from reelgood.com and the services' own pages"
 
 App (other countries' apps in "Watch on", their filters read from the makers' APKs, not on a device):
-- [ ] an Amazon US/UK store link (`www.amazon.*/gp/video/detail/amzn1.dv.gti.…`) opens the film in the Prime Video app
-      (rewritten to `app.primevideo.com/detail?gti=…`); the Pixel has the Prime app
+- [x] the Prime Video app doesn't take an Amazon US/UK store link (`www.amazon.*/gp/video/detail/amzn1.dv.gti.…`,
+      `cmd package resolve-activity`), the rewritten `app.primevideo.com/detail?gti=…` opens the film's page in it
+      (2026-12-04, Pixel, by `am start`)
+- [ ] the same from an offer's button in the released app (the rewrite itself checked only on sample links)
 - [ ] Hulu, Peacock, ITVX, NRK TV etc.: the button names the app when it is installed (only with such an app on a
       phone; YouTube is on every phone: a YouTube rental offer from NO/US says "YouTube")
 - [ ] the first monthly applinks run after this change: the new apps get snapshot entries, no PROBLEM lines for the
