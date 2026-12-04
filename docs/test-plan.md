@@ -1115,6 +1115,10 @@ Deluge, phone or browser:
 - [ ] web page, Downloading tab: "Internet Archive (public domain)" dialog, search, "Download" with the sequential
       and after-download choices of the magnet form; the download lands in the recognised folder when the agent is
       sure; "Download again" in the history for an archive item; English and Polish
+      (dialog and search seen in Chrome in English and Polish, licences, sizes and item links shown, 2026-12-04, agent
+      1.33.0; "Download" not pressed)
+- [x] web page, Downloading tab on a phone-width window: a torrent's numbers no longer squeezed into a narrow column by
+      the after-download select in English (it wraps below) (2026-12-04, Chrome 412 px, page from the working tree)
 - [ ] errors in plain words: no torrent client (409), item without a video file (422), archive.org down (502)
 - [ ] Transmission backend (if any server uses it): `files-unwanted` and the rename work
 
@@ -1590,5 +1594,6 @@ must not say "available" while the household is in Poland, with a VPN on the pho
       rewrite checked on the emulator with the app, 2026-12-04; the app button itself not yet)
 - [ ] monthly check of the apps' link filters (`tools/applinks`, schedule-only CI job `applinks`): offline run on 13
       apps (7 pulled from the Pixel, 6 from APKMirror) reproduces the filters found by hand and the expected links,
-      and reports a changed filter (2026-12-04, laptop); the first scheduled run on the runner (APKMirror from its IP,
-      the guessed APKMirror pages of the big apps) not yet
+      and reports a changed filter (2026-12-04, laptop). The first run on the `vps2` runner: APKMirror answers 403 to
+      the VPS's IP for every app (2026-12-04), so the job needs a runner on a home connection; the guessed APKMirror
+      pages of Prime Video, Netflix and Disney+ resolve from home, Crunchyroll's not checked (403 burst)

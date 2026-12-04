@@ -625,7 +625,8 @@ const Torrents = (() => {
         h("button", { class: "btn owner-only", onclick: () => act(() => api(`/api/torrents/${t.id}/action`, { action: paused ? "resume" : "pause" })).then(refresh) }, paused ? tr("resume") : tr("pause"))),
       bar(t.progress / 100, done),
       h("div", { class: "row muted" },
-        h("span", { class: "grow" }, `${t.progress.toFixed(1)}% · ${bytes(t.size)} · ${t.state}`,
+        // min-width: on a phone the after-download select wraps below instead of squeezing the numbers
+        h("span", { class: "grow", style: "min-width:14em" }, `${t.progress.toFixed(1)}% · ${bytes(t.size)} · ${t.state}`,
           t.down_rate ? ` · ↓ ${bytes(t.down_rate)}/s` : "", t.peers ? tr("peers", t.peers) : "", eta(t.eta) ? tr("left", eta(t.eta)) : ""),
         after),
       openId === t.id ? files(t) : null);
