@@ -241,9 +241,11 @@ A key, when set, answers first; the verifiers fill what it doesn't know.
   with `aapt2`, code with jadx; 2026-12-04): Canal+ (`com.canal.android.canal`) takes any `www.canalplus.com` path;
   MUBI (`com.mubi`) `mubi.com/…/films/…` and `/series/…`; Polsat Box Go (`pl.cyfrowypolsat.cpgo`) `polsatboxgo.pl/wideo/…`
   and similar; SkyShowtime (`com.skyshowtime.skyshowtime.google`) `www.skyshowtime.com/watch/asset/…`. Rakuten TV
-  (`tv.wuaki`) takes only `deeplinkmobile.rakuten.tv` (the app builds `…/movies/<id>` itself) and TVP VOD
-  (`com.tvp.vodtv.mobile`, React Native) only `vod.tvp.pl/deeplink…`: rewriting our links for them waits for a test
-  on a phone with the app, since an app that takes a link and then shows an error is worse than the browser. Apple TV
+  (`tv.wuaki`) takes only `deeplinkmobile.rakuten.tv`: `…/movies/<slug>` with the web page's slug opens the film
+  (checked on the emulator with the makers' APK: the app loaded the movie from its API), so the phone rewrites a
+  `www.rakuten.tv/<cc>/movies/<slug>` link; shows go to the browser. TVP VOD (`com.tvp.vodtv.mobile`, React Native)
+  takes only `vod.tvp.pl/deeplink…`, but `/deeplink` + the web path opened only its home screen (emulator): its links
+  stay in the browser, since an app that takes a link and lands elsewhere is worse than the browser. Apple TV
   and Paramount+ weren't downloadable (APKMirror answered 403).
 - **On computer** (owner, 2026-12-01): the agent opens the service's page in the computer's default browser in the
   graphical session, as "On computer" does for mpv (Chrome on Linux plays Netflix and Disney+ with Widevine, at a
