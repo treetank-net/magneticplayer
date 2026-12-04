@@ -1592,11 +1592,14 @@ must not say "available" while the household is in Poland, with a VPN on the pho
       it, and Firefox opened: 2026-12-04, Pixel). MUBI, SkyShowtime, Polsat Box Go, Canal+ through their apps (read from
       their APKs, not on the test phone); Rakuten TV films through `deeplinkmobile.rakuten.tv/movies/<slug>` (the
       rewrite checked on the emulator with the app, 2026-12-04; the app button itself not yet)
-- [ ] monthly check of the apps' link filters (`tools/applinks`, schedule-only CI job `applinks`): offline run on 13
+- [x] monthly check of the apps' link filters (`tools/applinks`, schedule-only CI job `applinks`): offline run on 13
       apps (7 pulled from the Pixel, 6 from APKMirror) reproduces the filters found by hand and the expected links,
       and reports a changed filter (2026-12-04, laptop). The first run on the `vps2` runner: APKMirror answers 403 to
       the VPS's IP for every app (2026-12-04), so APKPure's direct download became the source (from the
       laptop: MUBI, Rakuten, CDA and Player with the pinned signers and unchanged filters, 2026-12-04); APKMirror
       stays as the fallback. First scheduled run on the runner with APKPure (2026-12-04): 12 of 13 downloaded,
       but APKPure has only the Android TV builds of Max and SkyShowtime (reported as changes; such a build is now
-      `UNAVAILABLE`, checked on its SkyShowtime file) and no Crunchyroll (`UNAVAILABLE`, not a failure)
+      `UNAVAILABLE`, checked on its SkyShowtime file) and no Crunchyroll (`UNAVAILABLE`, not a failure); the third run
+      passed (2026-12-04, `vps2`): 9 apps checked, Max, Disney+ (its APKPure file is the TV build: version code
+      1796250390, armeabi-v7a and xhdpi splits only), SkyShowtime and Crunchyroll unavailable from the runner, so
+      those four only from home or a phone (`adb pull` + `--apk`)
