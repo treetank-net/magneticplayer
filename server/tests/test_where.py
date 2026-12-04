@@ -277,6 +277,22 @@ class WhereTest(unittest.TestCase):
         w.title("tt0000001")
         self.assertEqual(len(self.pages.asked), n)
 
+    def test_filmweb_untracked_service_is_still_checked(self):
+        # Filmweb has Crunchyroll only as a channel inside Prime Video: that offer goes to Prime Video and stays,
+        # and Crunchyroll's own page is still checked (by the phone) although Filmweb knows the title
+        providers = PROVIDERS + [{"id": 72, "displayName": "Crunchyroll (Prime Video)", "link": "https://www.primevideo.com"}]
+        offers = FW_OFFERS[:1] + [{"vodProvider": 72, "link": "https://www.primevideo.com/detail/0X", "status": 0,
+                                   "start": "2020-01-01T00:00:00"}]
+        pages = {FW + "/vod/providers/list?countryCode=PL": js(providers),
+                 FW + "/vod/film/259945/providers/list?countryCode=PL": js(offers)}
+        w = self.make([row("tt0000001", "P5032", "259945"), row("tt0000001", "P11330", "GR0"),
+                       row("tt0000001", "P8298", "show/x")], pages, cfg={"where_country": "PL"})
+        got = [(o["service"], o["name"], o["state"]) for o in w.title("tt0000001")["offers"]]
+        self.assertIn(("fw72", "Crunchyroll (Prime Video)", "here"), got)
+        self.assertIn(("crunchyroll", "Crunchyroll", "phone"), got)
+        self.assertNotIn("hbomax", [g[0] for g in got])       # followed by Filmweb and not listed: not shown
+        self.assertEqual([u for u in self.pages.asked if not u.startswith(FW)], [])
+
     def test_filmweb_search_without_wikidata_id(self):
         pages = self.fw_pages(fid=7)
         pages[FW + "/live/search?query=Metropolis"] = js({"searchHits": [

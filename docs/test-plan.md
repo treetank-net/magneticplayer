@@ -1576,6 +1576,10 @@ must not say "available" while the household is in Poland, with a VPN on the pho
 - [x] Prime Video and Max open in their apps on the title (2026-12-04, Pixel, v1.261204.1945: "Crunchyroll (Prime
       Video)" on a series opened the Prime app's page of that series, the gti fetched by the phone; HBO Max opened the
       Max app on the film)
+- [x] agent 1.33.0: a title Filmweb knows still gets the page checks of services Filmweb doesn't follow; a series
+      with only "Crunchyroll (Prime Video)" on Filmweb now also shows "Crunchyroll" (the phone checked its page: here)
+      and that button opens the Crunchyroll app on the series; the channel's button the Prime app (2026-12-04, Pixel,
+      v1.261204.1945 + agent 1.33.0 hand-deployed)
 - [ ] the service's app opens on the title from "Watch on" (next app): Prime Video (was the browser: the app takes only
       `app.primevideo.com/detail?gti=…`, the phone now fetches the gti), Max (`www.hbomax.com` → `play.hbomax.com`, the
       app opened on the film by hand, 2026-12-04, Pixel), Prime Video store offers into the Prime app too, Player and

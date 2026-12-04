@@ -100,8 +100,11 @@ filmweb.pl's site reads its own public JSON API (`/api/v1`), no key or login:
 - `/live/search?query=` and `/title/<id>/info` for titles without an id.
 
 The Filmweb id comes from Wikidata (P5032, about 60 000 titles), else from a search by the original title and year
-(±1). When Filmweb knows the title its list is the answer: services' pages and the phone are not asked, and services
-it doesn't list aren't shown. When it doesn't know it, fails, or is switched off, the page checks above run as
+(±1). When Filmweb knows the title its list is the answer for the services it follows: their pages and the phone are
+not asked, and those it doesn't list aren't shown. Services Filmweb doesn't follow are still checked on their pages
+(agent 1.33): Filmweb has Crunchyroll only as "Crunchyroll (Prime Video)", a channel inside Prime Video (provider
+72, like SkyShowtime, Viaplay or MGM+ "(Prime Video)"), so a series on Crunchyroll itself was missing. That channel is
+an offer of its own (`fw72`, its link opens the Prime Video app), and Crunchyroll's page is checked by the phone. When it doesn't know it, fails, or is switched off, the page checks above run as
 before. Only Poland: for other countries the same API lists a handful of services (US, GB) or none (DE, CZ, FR). One
 request per second to filmweb.pl, cached like the checks. It is the same kind of scraping as the page checks, of one
 site instead of many. Other countries: see the open questions.

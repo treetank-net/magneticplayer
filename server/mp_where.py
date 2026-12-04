@@ -41,7 +41,8 @@ FILMWEB = "https://www.filmweb.pl/api/v1"
 BROWSER_UA = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) "
                             "Chrome/130.0 Safari/537.36", "Accept-Language": "en"}
 CAND_TTL = 7 * 86400
-CAND_VERSION = 7   # 5: moviepilot ids; 6: ids of the joined sources ("sid"); 7: Filmweb.no and eiga.com ids
+CAND_VERSION = 8   # 5: moviepilot ids; 6: ids of the joined sources ("sid"); 7: Filmweb.no and eiga.com ids;
+                   # 8: Filmweb's Prime Video channels under their own keys (its offers are fetched again)
 CHECK_TTL = 86400
 UNKNOWN_TTL = 3600
 PROVIDERS_TTL = 7 * 86400
@@ -151,7 +152,11 @@ PROP_SERVICE = {p: (k, url) for k, s in SERVICES.items() for p, url in s["props"
 # Filmweb's provider ids of services that also have a key above, and of the common Polish ones (the app's colours)
 FILMWEB_KEYS = {2: "netflix", 1: "hbomax", 42: "disney", 8: "prime", 10: "apple", 44: "skyshowtime", 6: "player",
                 20: "canalplus", 34: "polsatboxgo", 65: "cda", 7: "tvpvod", 89: "mubi", 9: "itunes",
-                66: "prime_store", 47: "rakuten", 11: "chili", 72: "crunchyroll"}
+                66: "prime_store", 47: "rakuten", 11: "chili"}
+# The services Filmweb follows: its silence about one of them means "not there". Others (e.g. Crunchyroll: Filmweb has
+# only "Crunchyroll (Prime Video)", a channel inside Prime Video, kept under its own key) are still checked on their
+# own pages when Filmweb knows the title.
+FILMWEB_TRACKED = set(FILMWEB_KEYS.values())
 # hosts "Open on computer" may open besides the links the agent itself handed out: the services' sites only
 OPEN_HOSTS = re.compile(r"^https://([a-z0-9-]+\.)*(netflix\.com|disneyplus\.com|hbomax\.com|max\.com|primevideo\.com|"
                         r"amazon\.[a-z.]+|apple\.com|crunchyroll\.com|paramountplus\.com|skyshowtime\.com|"
@@ -841,6 +846,8 @@ class Where:
                         # the search's matched title): look again
                         for k in ("fw", "fwres", "fw_search_at", "names"):
                             e2.pop(k, None)
+                    if (e2.get("cv") or 0) < 8:
+                        e2.pop("fwres", None)
                     e2.pop("mp", None)
                     e2.pop("mpres", None)
                     e2["sid"] = got[i]["sid"]
@@ -1004,8 +1011,8 @@ class Where:
         return time.time() - r.get("t", 0) < ttl
 
     def _fw_ok(self, e2):
-        """Filmweb knows the title and lists offers: it is the whole answer, the services' pages aren't asked. An
-        empty list isn't trusted (a wrong match, or a service Filmweb doesn't follow): the pages are checked then."""
+        """Filmweb knows the title and lists offers: it is the whole answer for the services it follows
+        (FILMWEB_TRACKED), their pages aren't asked. An empty list isn't trusted (a wrong match, or a service Filmweb doesn't follow): the pages are checked then."""
         fr = e2.get("fwres") or {}
         return self._filmweb() and fr.get("state") == "here" and bool(fr.get("offers"))
 
@@ -1019,11 +1026,14 @@ class Where:
             if ((self._source_page(k, e2) or self._search_due(k, e2))
                     and not self._fresh((e2.get("srcres") or {}).get(k))):
                 todo.append((k, None))
-        if self._fw_ok(e2) or self._away():
+        if self._away():
             # away: a service's page would answer for the other country; the listing sources still run
             return todo
+        fw_ok = self._fw_ok(e2)
         country = self.country()
         for k, link in (e2.get("cand") or {}).items():
+            if fw_ok and k in FILMWEB_TRACKED:
+                continue
             if (self._check_of(k) == "agent" and self._enabled(k)
                     and ("{cc}" not in link or country) and not self._fresh((e2.get("res") or {}).get(k))):
                 todo.append((k, localize(link, country)))
@@ -1065,7 +1075,7 @@ class Where:
                     offers.append(dict(o))
                     listed.add(o["service"])
         for key, s in SERVICES.items():
-            if key not in cand or key in listed or fw_ok:
+            if key not in cand or key in listed or (fw_ok and key in FILMWEB_TRACKED):
                 continue
             r = res.get(key) if self._fresh(res.get(key)) else None
             check = self._check_of(key)
