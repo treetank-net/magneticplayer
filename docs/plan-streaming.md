@@ -251,7 +251,7 @@ A key, when set, answers first; the verifiers fill what it doesn't know.
   stay in the browser, since an app that takes a link and lands elsewhere is worse than the browser. Apple TV
   and Paramount+ weren't downloadable (APKMirror answered 403).
   Apps change their link filters with updates, so `tools/applinks/applinks.py` re-reads them once a month (GitLab
-  pipeline schedule with `APPLINKS=1`, job `applinks`): the newest APK of each app in `tools/applinks/apps.json`
+  pipeline schedule on the 3rd at 04:00, job `applinks`): the newest APK of each app in `tools/applinks/apps.json`
   from APKMirror, the maker's signature pinned, only the manifest read (never installed or run). The job fails, and
   its owner gets a mail, when a filter differs from `tools/applinks/snapshot.json` or a link the phone sends
   (`expect`) no longer matches, or one the phone rewrites (`not`) now matches as it is. A changed filter is a hint

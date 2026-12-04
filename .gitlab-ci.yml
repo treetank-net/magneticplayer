@@ -53,7 +53,7 @@ release:
   script:
     - phone/tools/release-ci.sh
 
-# Monthly (pipeline schedule with APPLINKS=1): which links the streaming apps take (tools/applinks/applinks.py).
+# Monthly (pipeline schedule "applinks", the 3rd at 04:00): which links the streaming apps take (tools/applinks/applinks.py).
 # Downloads each app's newest APK from APKMirror and reads only its manifest; fails when a link filter changed or a
 # link "Watch on" sends no longer matches, so the schedule's owner gets a mail. Light: 1 CPU, no secrets.
 applinks:
@@ -61,7 +61,7 @@ applinks:
   tags:
     - vps2
   rules:
-    - if: $CI_PIPELINE_SOURCE == "schedule" && $APPLINKS == "1"
+    - if: $CI_PIPELINE_SOURCE == "schedule"
   timeout: 60m
   script:
     - mkdir -p applinks-work

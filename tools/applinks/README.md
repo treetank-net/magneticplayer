@@ -1,8 +1,8 @@
 # applinks
 
 Which links the streaming services' Android apps take, for the phone's "Watch on" button (`Where.kt`, design in
-`docs/plan-streaming.md`). Runs once a month as the GitLab job `applinks` (pipeline schedule with the variable
-`APPLINKS=1`) and by hand:
+`docs/plan-streaming.md`). Runs once a month as the GitLab job `applinks` (pipeline schedule on the 3rd of each
+month at 04:00) and by hand:
 
 ```bash
 tools/applinks/applinks.py                       # all apps, newest APKs from APKMirror; exit 1 = look at it
