@@ -1573,3 +1573,7 @@ must not say "available" while the household is in Poland, with a VPN on the pho
       "checked on the services' own pages, from home" line hidden while the server is away without a listing site
       (2026-12-04, emulator, v1.261202.1344, a Disney+ title: Disney+, Netflix, Apple TV "not checked", both red lines)
 - [ ] a real VPN on the phone and on the server when the owner has one
+- [ ] the service's app opens on the title from "Watch on" (next app): Prime Video (was the browser: the app takes only
+      `app.primevideo.com/detail?gti=…`, the phone now fetches the gti), Max (`www.hbomax.com` → `play.hbomax.com`, the
+      app opened on the film by hand, 2026-12-04, Pixel), Prime Video store offers into the Prime app too, Player and
+      CDA through their apps; without the app or when the gti fetch fails, the browser

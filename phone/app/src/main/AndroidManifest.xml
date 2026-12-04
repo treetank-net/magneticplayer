@@ -33,6 +33,8 @@
         <package android:name="com.apple.atve.amazon.appletv" />
         <package android:name="com.crunchyroll.crunchyroid" />
         <package android:name="com.cbs.app" />
+        <package android:name="pl.tvn.player" />
+        <package android:name="pl.cda" />
     </queries>
 
     <application

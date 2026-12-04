@@ -229,6 +229,13 @@ A key, when set, answers first; the verifiers fill what it doesn't know.
   opens on the title, otherwise the browser does. Whether the app is installed is checked with `PackageManager`
   (`<queries>` for the services' package names, checked on the phone at implementation), only to label the
   button "Open in Netflix" vs "Open in the browser". It never filters what is shown.
+  Read from the installed apps on a Pixel (2026-12-04, `dumpsys package` and `cmd package query-activities`):
+  Netflix (`www.netflix.com/…/title/`), Disney+ (`www.disneyplus.com`, any path), Crunchyroll, Player
+  (`deeplink.player.pl/deeplink/`) and CDA take our links as they are. Two don't: Max takes only `play.hbomax.com` /
+  `play.max.com` (any path), so the app swaps the host of a `www.hbomax.com` link; Prime Video takes
+  `app.primevideo.com/detail`, but only with the title's gti (`?gti=amzn1.dv.gti.…`), the web page's id gives an error
+  in the app, so the phone fetches the title's page once (its `pageTitleId`) when the logo is tapped. When that fails,
+  or the app refuses the link, the browser opens the web link. Canal+, SkyShowtime and Apple TV weren't installed.
 - **On computer** (owner, 2026-12-01): the agent opens the service's page in the computer's default browser in the
   graphical session, as "On computer" does for mpv (Chrome on Linux plays Netflix and Disney+ with Widevine, at a
   lower resolution). The user logs in and presses play there.

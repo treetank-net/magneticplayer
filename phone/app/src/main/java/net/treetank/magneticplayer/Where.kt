@@ -177,7 +177,8 @@ object WhereLook {
     val packages = mapOf("netflix" to listOf("com.netflix.mediaclient"), "disney" to listOf("com.disney.disneyplus"),
         "hbomax" to listOf("com.wbd.stream", "com.hbo.hbonow"), "prime" to listOf("com.amazon.avod.thirdpartyclient"),
         "apple" to listOf("com.apple.atve.androidtv.appletv", "com.apple.atve.amazon.appletv"),
-        "crunchyroll" to listOf("com.crunchyroll.crunchyroid"), "paramount" to listOf("com.cbs.app"))
+        "crunchyroll" to listOf("com.crunchyroll.crunchyroid"), "paramount" to listOf("com.cbs.app"),
+        "prime_store" to listOf("com.amazon.avod.thirdpartyclient"), "player" to listOf("pl.tvn.player"), "cda" to listOf("pl.cda"))
 
     fun color(s: String) = Color(colors[s] ?: 0xFF555B66)
     fun letter(s: String, name: String) = letters[s] ?: name.take(1)
@@ -186,15 +187,42 @@ object WhereLook {
         runCatching { ctx.packageManager.getPackageInfo(p, 0) }.isSuccess
     }
 
+    // The apps' own link filters (read from the installed apps): Max takes only play.(hbo)max.com, any path; Prime Video
+    // takes app.primevideo.com/detail, but only with the title's gti, not the web page's id (that one shows an error).
+    private val maxHost = Regex("^https://(www\\.)?(hbo)?max\\.com/")
+    private val primeDetail = Regex("^https://(www\\.)?primevideo\\.com/(.*/)?detail/([0-9A-Z]{10,})")
+    private val primeGti = Regex("\"pageTitleId\":\"(amzn1\\.dv\\.gti\\.[0-9a-f-]{36})\"")
+    private val gtis = java.util.concurrent.ConcurrentHashMap<String, String>()
+
+    /** The link as the service's app takes it, or null when it can't be had (then the browser opens the web link). */
+    private fun appLink(link: String): String? {
+        maxHost.find(link)?.let { m -> return "https://play." + (m.groupValues[2] + "max.com/") + link.substring(m.range.last + 1) }
+        val id = primeDetail.find(link)?.groupValues?.get(3) ?: return link
+        val gti = gtis[id] ?: runCatching {
+            val c = java.net.URL("https://www.primevideo.com/detail/$id").openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 5000; c.readTimeout = 8000
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130 Safari/537.36")
+            try { c.inputStream.bufferedReader().use { r -> primeGti.find(r.readText())?.groupValues?.get(1) } } finally { c.disconnect() }
+        }.getOrNull()?.also { gtis[id] = it } ?: return null
+        return "https://app.primevideo.com/detail?gti=$gti"
+    }
+
     /** Opens the title on this phone: in the service's app when it is installed, otherwise in the browser. */
     fun openOnPhone(ctx: Context, o: WhereOffer) {
-        val i = Intent(Intent.ACTION_VIEW, Uri.parse(o.link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val web = Intent(Intent.ACTION_VIEW, Uri.parse(o.link)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val pkg = installed(ctx, o.service)
-        try {
-            ctx.startActivity(if (pkg != null) Intent(i).setPackage(pkg) else i)
-        } catch (_: ActivityNotFoundException) {
-            runCatching { ctx.startActivity(i) }
-        }
+        if (pkg == null) { runCatching { ctx.startActivity(web) }; return }
+        val main = android.os.Handler(android.os.Looper.getMainLooper())
+        Thread {
+            val link = appLink(o.link)     // Prime Video: a page fetch for the gti
+            main.post {
+                try {
+                    ctx.startActivity(if (link != null) Intent(web).setData(Uri.parse(link)).setPackage(pkg) else web)
+                } catch (_: ActivityNotFoundException) {
+                    runCatching { ctx.startActivity(web) }
+                }
+            }
+        }.start()
     }
 }
 
