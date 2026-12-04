@@ -1597,4 +1597,6 @@ must not say "available" while the household is in Poland, with a VPN on the pho
       and reports a changed filter (2026-12-04, laptop). The first run on the `vps2` runner: APKMirror answers 403 to
       the VPS's IP for every app (2026-12-04), so APKPure's direct download became the source (from the
       laptop: MUBI, Rakuten, CDA and Player with the pinned signers and unchanged filters, 2026-12-04); APKMirror
-      stays as the fallback. The scheduled run on the runner with APKPure: not yet
+      stays as the fallback. First scheduled run on the runner with APKPure (2026-12-04): 12 of 13 downloaded,
+      but APKPure served older builds of Max and SkyShowtime (reported as changes: an older build is now ignored by
+      version code) and has no Crunchyroll (now `UNAVAILABLE`, not a failure)

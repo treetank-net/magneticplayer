@@ -160,7 +160,7 @@ def strings(sdk, apk):
 
 
 def manifest(sdk, apk):
-    """(package, version, link filters) from the manifest: one filter per <intent-filter> with action VIEW and data."""
+    """(package, version, version code, link filters) from the manifest: one filter per <intent-filter> with action VIEW and data."""
     tree = sdk.run("aapt2", "dump", "xmltree", "--file", "AndroidManifest.xml", apk)
     res = None
 
@@ -176,7 +176,7 @@ def manifest(sdk, apk):
             return res.get(m.group(1), "@" + m.group(1))
         return line.split("=", 1)[-1].strip()
 
-    pkg = ver = None
+    pkg = ver = code = None
     stack, act, filt, out = [], None, None, []
     for line in tree.splitlines():
         m = re.match(r"(\s*)E: (\S+)", line)
@@ -201,6 +201,9 @@ def manifest(sdk, apk):
             pkg = val(line)
         elif el == "manifest" and name == "versionName":
             ver = val(line)
+        elif el == "manifest" and name == "versionCode":
+            hx, dec = re.search(r"\)=\(type 0x10\)0x([0-9a-f]+)", line), re.search(r'\)="?(\d+)', line)
+            code = int(hx.group(1), 16) if hx else int(dec.group(1)) if dec else None
         elif el in ("activity", "activity-alias") and name == "name":
             act = val(line)
         elif filt is not None:
@@ -222,7 +225,7 @@ def manifest(sdk, apk):
     filters.sort(key=lambda f: (f["hosts"], f["paths"], f["activity"]))
     for f in filters:
         f["paths"] = [list(p) for p in f["paths"]]
-    return pkg, ver, filters
+    return pkg, ver, code, filters
 
 
 # ---- Android's matching (IntentFilter + PatternMatcher), enough for http(s) links
@@ -288,7 +291,7 @@ def main():
     os.makedirs(work, exist_ok=True)
     work = os.path.abspath(work)
     sdk, mirror, pure = Sdk(work), Mirror(), ApkPure()
-    new, problems, changes = dict(old), [], []
+    new, problems, changes, missing = dict(old), [], [], []
     first = True
     for app in apps:
         pkg = app["package"]
@@ -324,14 +327,20 @@ def main():
             if rel:
                 apk = base_apk(path, work, pkg)
                 certs = signers(sdk, apk)
-                got_pkg, ver, filters = manifest(sdk, apk)
+                got_pkg, ver, code, filters = manifest(sdk, apk)
                 if got_pkg != pkg:
                     raise RuntimeError(f"the file is {got_pkg}, not {pkg}")
                 if not certs:
                     raise RuntimeError("no valid signature")
                 if app.get("signer") and app["signer"] not in certs:
                     raise RuntimeError(f"signed by {certs}, expected {app['signer']}: not the maker's APK")
-                rec = {"service": app["service"], "version": ver, "release": rel, "signers": certs, "filters": filters}
+                rec = {"service": app["service"], "version": ver, "code": code, "release": rel, "signers": certs,
+                       "filters": filters}
+                prev = old.get(pkg) or {}
+                if code and prev.get("code") and code < prev["code"]:
+                    # a mirror may serve an older or another device's build (APKPure gave SkyShowtime 6.11 for 7.11)
+                    log(f"{pkg}: the source has an older build ({ver}, {code} < {prev['code']}), the snapshot kept")
+                    rec = prev
             new[pkg] = rec
             was = (old.get(pkg) or {}).get("filters")
             if was is not None and was != rec["filters"]:
@@ -350,6 +359,9 @@ def main():
                 if takes(rec["filters"], link):
                     problems.append(f"{pkg}: now takes {link} (a rewrite may be unnecessary)")
             log(f"{pkg} {rec.get('version')}: {len(rec['filters'])} link filters")
+        except urllib.error.URLError as e:     # no source this time: reported, fails the job only when most apps miss
+            missing.append(f"{pkg}: {e}")
+            log(f"{pkg}: {e}")
         except Exception as e:      # one app's failure doesn't stop the others
             problems.append(f"{pkg}: {e}")
             log(f"{pkg}: {e}")
@@ -364,7 +376,10 @@ def main():
         print("PROBLEM", p)
     for c in changes:
         print("CHANGED", c)
-    return 1 if problems or changes else 0
+    for m in missing:
+        print("UNAVAILABLE", m)
+    tried = sum(1 for x in apps if not only or x["package"] in only)
+    return 1 if problems or changes or len(missing) * 2 > tried else 0
 
 
 if __name__ == "__main__":

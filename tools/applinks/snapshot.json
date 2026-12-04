@@ -1,5 +1,6 @@
 {
  "com.amazon.avod.thirdpartyclient": {
+  "code": 482002447,
   "filters": [
    {
     "activity": "YourMembershipAndSubscriptionsDeepLinkActivity",
@@ -469,6 +470,7 @@
   "version": "3.0.482.2447"
  },
  "com.canal.android.canal": {
+  "code": 450261109,
   "filters": [
    {
     "activity": "DeepLinkActivity",
@@ -531,6 +533,7 @@
   "version": "5.73.0-42749669"
  },
  "com.crunchyroll.crunchyroid": {
+  "code": 1240,
   "filters": [
    {
     "activity": "DeeplinkActivity",
@@ -636,6 +639,7 @@
   "version": "3.130.2"
  },
  "com.disney.disneyplus": {
+  "code": 179625039,
   "filters": [
    {
     "activity": "MainActivity",
@@ -709,6 +713,7 @@
   "version": "26.22.0+rc3-2026.12.02"
  },
  "com.mubi": {
+  "code": 29145559,
   "filters": [
    {
     "activity": "MainActivity",
@@ -928,6 +933,7 @@
   "version": "102.5"
  },
  "com.netflix.mediaclient": {
+  "code": 74836,
   "filters": [
    {
     "activity": "NetflixComLaunchActivity",
@@ -1337,6 +1343,7 @@
   "version": "9.95.0 build 3 74836"
  },
  "com.skyshowtime.skyshowtime.google": {
+  "code": 124071121,
   "filters": [
    {
     "activity": "DeeplinkActivity",
@@ -1409,6 +1416,7 @@
   "version": "7.11.21"
  },
  "com.tvp.vodtv.mobile": {
+  "code": 798,
   "filters": [
    {
     "activity": "MainActivity",
@@ -1435,6 +1443,7 @@
   "version": "3.6.4"
  },
  "com.wbd.stream": {
+  "code": 1800027770,
   "filters": [
    {
     "activity": "FuseActivity",
@@ -1658,6 +1667,7 @@
   "version": "22.1.0.340"
  },
  "pl.cda": {
+  "code": 557,
   "filters": [
    {
     "activity": "DeepLinkHandlerActivity",
@@ -1754,6 +1764,7 @@
   "version": "1.2.326 build 22440"
  },
  "pl.cyfrowypolsat.cpgo": {
+  "code": 140000305,
   "filters": [
    {
     "activity": "LaunchAppLinkActivity",
@@ -1940,6 +1951,7 @@
   "version": "2.31.1"
  },
  "pl.tvn.player": {
+  "code": 1423,
   "filters": [
    {
     "activity": "MainActivity",
@@ -1982,6 +1994,7 @@
   "version": "8.11.1"
  },
  "tv.wuaki": {
+  "code": 3351201,
   "filters": [
    {
     "activity": "LaunchActivity",
