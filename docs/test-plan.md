@@ -1569,6 +1569,7 @@ must not say "available" while the household is in Poland, with a VPN on the pho
       Settings → Services and keys (2026-12-02, emulator, v1.261202.1313, PL only)
 - [x] the app with the phone "away" (same setup, a Disney+ title): the phone's red line, no WebView check
       (2026-12-02, emulator, v1.261202.1313)
-- [ ] fixed after that test: the phone-checked service said "checking…" for ever while away, now "not checked"; the
+- [x] fixed after that test: the phone-checked service said "checking…" for ever while away, now "not checked"; the
       "checked on the services' own pages, from home" line hidden while the server is away without a listing site
+      (2026-12-04, emulator, v1.261202.1344, a Disney+ title: Disney+, Netflix, Apple TV "not checked", both red lines)
 - [ ] a real VPN on the phone and on the server when the owner has one
