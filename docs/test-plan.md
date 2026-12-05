@@ -1572,10 +1572,12 @@ Agent 1.33.3 (subtitle downloads):
 - [ ] the same from the app's subtitle sheet
 
 Agent 1.33.4 (archive.org torrents that stop at 99.95 %):
-- [ ] a large archive.org torrent missing only its last piece is completed over HTTP by `mp_iafill` (since agent
+- [x] a large archive.org torrent missing only its last piece is completed over HTTP by `mp_iafill` (since agent
       1.21.1 progress was rounded to one decimal, so 99.95 % read as 100: the fill skipped it as finished, it stayed at
       99.95 % for good and automatic subtitles ran on a file with its last 1 MB missing); percent now says 100 only
-      when complete (`mp_torrents.pct`), unit tests added
+      when complete (`mp_torrents.pct`), unit tests added; on the server a 2 GB item re-added through the API stopped
+      at 99.95 %, 3 minutes later 1 MB fetched from archive.org, MD5 matched, the torrent at 100 % and paused
+      (2026-12-05, server, API)
 
 App (other countries' apps in "Watch on", their filters read from the makers' APKs, not on a device):
 - [x] the Prime Video app doesn't take an Amazon US/UK store link (`www.amazon.*/gp/video/detail/amzn1.dv.gti.…`,
