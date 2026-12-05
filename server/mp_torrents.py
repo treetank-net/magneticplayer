@@ -37,6 +37,12 @@ def ready_end(pieces, start, size):
     return max(start, min(size, k * piece_len - offset))
 
 
+def pct(x):
+    """Percent with one decimal that says 100 only when complete: round(99.95, 1) is 100.0, and a 2 GB archive.org
+    torrent missing its last 1 MB piece looked finished, so nothing completed it (mp_iafill) or ran after it."""
+    return 100.0 if x >= 100 else min(round(x, 1), 99.9)
+
+
 def contiguous_ready(have, piece_len, offset, size):
     """How many bytes of the file are downloaded contiguously from its start (that much can be watched without gaps)."""
     if size <= 0:
@@ -195,7 +201,7 @@ class DelugeBackend:
         out = []
         for tid, t in res.items():
             out.append({
-                "id": tid, "name": t["name"], "progress": round(t["progress"], 1), "state": t["state"],
+                "id": tid, "name": t["name"], "progress": pct(t["progress"]), "state": t["state"],
                 "down_rate": t["download_payload_rate"], "up_rate": t["upload_payload_rate"],
                 "eta": t["eta"], "size": t["total_wanted"], "save_path": t["save_path"],
                 "sequential": t.get("sequential_download", False),
@@ -222,7 +228,7 @@ class DelugeBackend:
             ready = f["size"] if pr >= 1 or have is None else \
                 contiguous_ready(have, st["piece_length"], f["offset"], f["size"])
             files.append({"index": i, "path": f["path"], "size": f["size"],
-                          "progress": round(100 * pr, 1), "ready": ready, "media": is_media(f["path"]),
+                          "progress": pct(100 * pr), "ready": ready, "media": is_media(f["path"]),
                           "_pieces": (f["offset"], st["piece_length"], None if ready >= f["size"] else have)})
         return st["save_path"], files
 
@@ -322,7 +328,7 @@ class TransmissionBackend:
                   "uploadRatio", "secondsSeeding", "isPrivate"]
         r = self.call("torrent-get", {"fields": fields})
         out = [{
-            "id": t["hashString"], "name": t["name"], "progress": round(100 * t["percentDone"], 1),
+            "id": t["hashString"], "name": t["name"], "progress": pct(100 * t["percentDone"]),
             "state": "Error" if t["error"] else self.STATUS.get(t["status"], "?"),
             "down_rate": t["rateDownload"], "up_rate": t["rateUpload"], "eta": t["eta"],
             "size": t["sizeWhenDone"], "save_path": t["downloadDir"], "sequential": False,
@@ -347,7 +353,7 @@ class TransmissionBackend:
             done = f["bytesCompleted"] >= f["length"]
             out.append({
                 "index": i, "path": f["name"], "size": f["length"],
-                "progress": round(100 * f["bytesCompleted"] / f["length"], 1) if f["length"] else 100,
+                "progress": pct(100 * f["bytesCompleted"] / f["length"]) if f["length"] else 100,
                 "ready": f["length"] if done else contiguous_ready(have, t["pieceSize"], offset, f["length"]),
                 "media": is_media(f["name"]),
                 "_pieces": (offset, t["pieceSize"], None if done else have),
