@@ -106,7 +106,7 @@ def rank_key(r):
             not r.get("trusted"), -(r.get("downloads") or 0))
 
 
-_CUE = re.compile(r"(\d+):(\d\d):(\d\d)[,.](\d+)\s*-->\s*(\d+):(\d\d):(\d\d)[,.](\d+)[^\n]*\n(.*?)(?:\n\s*\n|\Z)", re.S)
+_CUE_TIMES = re.compile(r"(\d+):(\d\d):(\d\d)[,.](\d+)\s*-->\s*(\d+):(\d\d):(\d\d)[,.](\d+)[^\n]*\n(.*?)(?:\n\s*\n|\Z)", re.S)
 
 
 def _broken(sub):
@@ -116,7 +116,7 @@ def _broken(sub):
         text = sub.text or ""
     except Exception:  # noqa: BLE001 — undecodable: let subliminal deal with it
         return False
-    cues = _CUE.findall(text)
+    cues = _CUE_TIMES.findall(text)
     if len(cues) < 10:
         return False
     def ms(h, m, s, f):
@@ -238,7 +238,7 @@ def strip_ads(text):
     """SubRip text without the advertising lines services add at the start or end (\"Subtitles downloaded by …\",
     \"Advertise your product or brand here\"): only cues in the first 3 or last 10 minutes are looked at, so a web
     address said in the film stays."""
-    cues = list(_CUE.finditer(text))
+    cues = list(_CUE_TIMES.finditer(text))
     if not cues:
         return text
     end = max(int(m.group(5)) * 3600 + int(m.group(6)) * 60 + int(m.group(7)) for m in cues)

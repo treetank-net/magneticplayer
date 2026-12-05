@@ -1564,6 +1564,13 @@ Agent 1.31.0 + app (Reelgood: US, CA, GB, AU, NZ):
       1959 series found as a show, offers from its episodes (2026-12-02, laptop, API only)
 - [ ] the app with country US: dollar prices, "Offers from reelgood.com and the services' own pages"
 
+Agent 1.33.3 (subtitle downloads):
+- [x] downloading subtitles works again: since agent 1.22.1 a second `_CUE` regex in `mp_subs` replaced the one the
+      empty-file check and the ad stripping used, so every download of an SRT with 10+ cues failed ("ms() missing 4
+      required positional arguments"); Italian subtitles downloaded for a film over the API on the server, unit tests
+      added (2026-12-05, server, API)
+- [ ] the same from the app's subtitle sheet
+
 App (other countries' apps in "Watch on", their filters read from the makers' APKs, not on a device):
 - [x] the Prime Video app doesn't take an Amazon US/UK store link (`www.amazon.*/gp/video/detail/amzn1.dv.gti.…`,
       `cmd package resolve-activity`), the rewritten `app.primevideo.com/detail?gti=…` opens the film's page in it
