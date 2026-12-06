@@ -158,6 +158,24 @@ download "Shrink" step uses the same quality names.
    Similar to the last watched, one genre row rotating, Not on your disks).
 5. **Title page actions labelled** (Play · On screen… · To phone · ♡) instead of icons; Optimise moves into ⋮.
 
+## The owner's answers (2026-12-06)
+
+1. Server page: doubts, "maybe the most logical", **but maybe merge Downloads with the server**. Taken as: the
+   Downloads tab becomes the **Server** tab (Serwer). Downloads are what the server is doing, like encoding and
+   tidy-up, so they live together: Downloads (first, as today) · Background work · Disks and tidy-up · Automation ·
+   Library folders · Devices and pairing · Updates. The header's activity pill and every server notification lead
+   into this tab; the header's server name still switches servers. To confirm on the prototype.
+2. **No "My list" segment.** Want to watch stays a tile on Discover (and the heart on the title page).
+3. **Yes: compression and resolution change are one task** ("it's one ffmpeg run anyway"). Replaces decision 3 of
+   `plan-ux-tasks.md`.
+4. Discover: **rotating rows** instead of a fixed set (taken as: a few fixed rows on top, Continue watching,
+   Recently added, Want to watch, and the rest drawn from the pool of genre/similar/people rows, different on each
+   visit or day). To confirm.
+5. Icons stay when the intent is clear and the place is right; they can be more intuitive than text where space is
+   short. So: no switch to text buttons; instead one icon per meaning everywhere, a long-press tooltip with the name
+   on every icon-only button, and text only where an icon would be ambiguous (e.g. "Optimise" is fine as the wand;
+   the download-to-phone icon vs download-on-server must not look alike).
+
 ## Fixes that need no decision (do first)
 
 - [ ] Finished compression/downscale/modernise/re-encode/fix-sound/Chromecast notifications say what was done, not
