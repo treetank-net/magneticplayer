@@ -1142,7 +1142,7 @@ Deluge, phone or browser:
       starts with "Nothing running or waiting" when idle and has one "Clear" for the recent list instead of a ✕ on
       every line. Seen (2026-12-06, Pixel, v1.261206.2251): Disks, Background (Clear not pressed), header ⋮ tooltip "Więcej opcji";
       Downloads still showed "Torrenty" with nothing above (finished uploads counted): fixed after, compiled only
-- [ ] a server with an empty library (a fresh install, or a test server with no titles): the app starts on Downloads/Server, Back there leaves the app; after the first title appears in the library (catalog refreshed) the app starts on Library again and Back from Downloads goes to Library (the owner, 2026-12-06)
+- [x] (2026-12-06, Pixel, v1.261206.2251, a throwaway agent on the laptop with a torrent client and no library folder: cold start on Server › Downloads, Back leaves the app, Remote → Back returns to Server; the switch back to Library after the first title not tried) a server with an empty library (a fresh install, or a test server with no titles): the app starts on Downloads/Server, Back there leaves the app; after the first title appears in the library (catalog refreshed) the app starts on Library again and Back from Downloads goes to Library (the owner, 2026-12-06)
 
 ## One title page (`plan-title-screen.md`, agent 1.34.0 + the next app)
 - [ ] a title opened from a tile, the search, a person, "What next", the wishlist, a notification and the Downloads
