@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -97,7 +98,7 @@ fun SuggestMissingRow(c: CatCtx, label: String, shown: List<Suggestion>) {
         Column(Modifier.width(112.dp).clickable { c.push(Nav.missing(s.imdb, s.why.ifEmpty { null })) },
             verticalArrangement = Arrangement.spacedBy(6.dp)) {
             SyntheticCover(s.title, s.year, s.genres, Modifier.width(112.dp).height(168.dp), missing = true)
-            Text(listOfNotNull(want.takeIf { c.listed(s.imdb) }, s.why.ifEmpty { null }).joinToString(" · "),
+            Text(listOfNotNull(want.takeIf { c.listed(s.imdb) }, whyLabel(LocalContext.current, s.why).ifEmpty { null }).joinToString(" · "),
                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1, overflow = TextOverflow.Ellipsis)
         }

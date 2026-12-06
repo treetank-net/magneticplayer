@@ -1194,7 +1194,8 @@ private fun EncodeJob(c: JobCtx) {
             val n = sel?.optInt("count") ?: 0
             if (load.info == null) Note(stringResource(R.string.media_loading))
             else if (n == 0) Text(stringResource(R.string.job_nothing_folders), style = MaterialTheme.typography.bodyMedium)
-            else Text(pluralStringResource(R.plurals.job_summary_files, n, n, humanBytes(sel?.optLong("saving") ?: 0L), eta(sel?.optLong("eta") ?: 0L)),
+            else Text(if ((sel?.optLong("eta") ?: 0L) > 0) pluralStringResource(R.plurals.job_summary_files, n, n, humanBytes(sel?.optLong("saving") ?: 0L), eta(sel?.optLong("eta") ?: 0L))
+                else pluralStringResource(R.plurals.job_summary_files_nt, n, n, humanBytes(sel?.optLong("saving") ?: 0L)),
                 style = MaterialTheme.typography.bodyMedium)
             // the counters are for balanced quality and the default filters
             if (quality != "balanced" || !high || !skipEff || !skipSeed) Note(stringResource(R.string.job_comp_filters_note))

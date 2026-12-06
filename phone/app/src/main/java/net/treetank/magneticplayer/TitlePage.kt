@@ -206,13 +206,13 @@ private fun MissingBody(c: CatCtx, imdb: String, why: String?, listState: LazyLi
         }
         // 10. similar in your collection, 11. not in your collection (the full list: "What next?")
         val sim = similar.orEmpty().distinctBy { it.imdb }
-        val mine = sim.filter { it.have }.mapNotNull { s -> s.id?.let { cat?.byId(it) }?.let { it to s.why } }
+        val mine = sim.filter { it.have }.mapNotNull { s -> s.id?.let { cat?.byId(it) }?.let { it to whyLabel(ctx, s.why) } }
         if (mine.isNotEmpty()) item(key = "similar") {
             CoverRow(stringResource(R.string.cat_similar), null, mine.take(12), null, { it.first.id }) { (y, w) ->
                 CoverCard(y, w, width = 100.dp) { c.open(y) }
             }
         }
-        val notMine = sim.filter { !it.have }.take(12).map { Suggestion(it.imdb, it.title, it.year, it.genres, it.why) }
+        val notMine = sim.filter { !it.have }.take(12).map { Suggestion(it.imdb, it.title, it.year, it.genres, whyLabel(ctx, it.why)) }
         if (notMine.isNotEmpty()) item(key = "similar-missing") {
             SuggestMissingRow(c, stringResource(R.string.cat_similar_missing), notMine)
         }

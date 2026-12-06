@@ -228,6 +228,8 @@ class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin
                              disk=os.path.basename(_mount(root["path"]).rstrip("/")) if root.get("path") else None)
                 out["error_groups"].append(g)
         # agent 1.17+ (F4): paused by a person, the place in the queue, a quick task, the time left / of work
+        if not isinstance(out.get("hours"), dict):  # agent 1.35 copied a plan's video hours here by mistake
+            out.pop("hours", None)
         out["held"] = bool(t.get("held"))
         out["paused"] = bool(t.get("paused") or t.get("held") or t.get("hold") == "hours")
         out["quick"] = bool(t.get("quick"))
@@ -459,7 +461,7 @@ class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin
             drop = ("state", "error", "job", "saved", "new_size", "new_path", "note", "result", "trash_on")
             items = [{k: v for k, v in i.items() if k not in drop} for i in t["items"] if i.get("state") == "error"]
             res = {"kind": t["kind"], "title": t["title"], "titles": t.get("titles"), "encoder_id": t.get("enc"),
-                   "scope_labels": t.get("scope_labels"), "hours": t.get("hours"), "codec": t.get("codec")}
+                   "scope_labels": t.get("scope_labels"), "run_hours": t.get("hours"), "codec": t.get("codec")}
         if not items:
             raise TaskError(T("nothing failed in this task", "w tym zadaniu żaden plik nie skończył się błędem"))
         return self.public(self._add_task(res, items))
@@ -514,7 +516,7 @@ class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin
              "total": sum(i["size"] for i in items), "done_bytes": 0, "current": None, "pct": 0,
              "saved": 0, "errors": 0, "lang": mp_i18n.lang(), **({"quick": True} if quick else {}),
              **({"enc": res["encoder_id"]} if res.get("encoder_id") else {}),
-             **({"hours": res["hours"]} if res.get("hours") else {}),
+             **({"hours": res["run_hours"]} if isinstance(res.get("run_hours"), dict) else {}),
              **({"codec": res["codec"]} if res.get("codec") else {}),
              **({"scope_labels": res["scope_labels"]} if res.get("scope_labels") else {})}
         with self.lock:

@@ -224,8 +224,9 @@ kinds `shrink`, `tidy`, `trash` and `move` take a `scope` too, which filters the
   `-preset 8`, or libaom `-cpu-used 6 -row-mt 1` where SVT-AV1 is missing; `av1_nvenc` CQ 28/33/38 on RTX 40xx).
   AV1 encoders are looked for on the first `encode` plan with `codec: "av1"` (a trial of up to a minute), not at
   start; a server whose ffmpeg has no encoder for the codec fails the plan. Items carry `to_codec`, `to_height`,
-  `q`; the result adds `codec` and `hours`, and `encoders` lists the codec's own encoders. `hours` is copied to the
-  task: outside them the next file waits (`note` "Waiting for its hours", `paused` true) and a running encode is
+  `q`; the result adds `codec` and `run_hours` (the window; `hours` stays the video's length, as in every encode
+  plan), and `encoders` lists the codec's own encoders. `run_hours` becomes the task's `hours` (agent 1.36.0: 1.35.0
+  copied the video length there too, which stopped other encode tasks; such a number now counts as no window): outside them the next file waits (`note` "Waiting for its hours", `paused` true) and a running encode is
   suspended (SIGSTOP, Linux/macOS); `"to"` before `"from"` runs over midnight (22-7 = 22:00-6:59).
 - `{"kind": "dupes", "what": "same_files"|"same_title", "keep": "folder"|"quality"|"space"|"manual"}`: `same_files` are
   identical files (sampled hashes, hard links not counted), `same_title` the files of one catalog title (one film,

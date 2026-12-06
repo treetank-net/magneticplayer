@@ -273,7 +273,7 @@ def parse_hours(v):
 
 def in_hours(h, now=None):
     """Whether the local time is inside `h` (parse_hours'; "to" before "from" runs over midnight: 22-7 = 22:00-6:59)."""
-    if not h:
+    if not isinstance(h, dict):  # none set (a stray number from agent 1.35's plans counts as none too)
         return True
     x = time.localtime(now).tm_hour
     a, b = h["from"], h["to"]

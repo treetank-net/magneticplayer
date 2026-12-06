@@ -1134,8 +1134,11 @@ Deluge, phone or browser:
 ## One title page (`plan-title-screen.md`, agent 1.34.0 + the next app)
 - [ ] a title opened from a tile, the search, a person, "What next", the wishlist, a notification and the Downloads
       tab is the same page (same header, same section order)
-- [ ] a missing title: wide grey header, SEARCH card, Want to watch + What next?, Watch on, description, cast,
-      both Similar rows
+- [x] a missing title: wide grey header, SEARCH card, Want to watch + What next?, Watch on, description, cast,
+      both Similar rows (2026-12-06, Pixel, v1.261206.2103)
+- [ ] the reasons under similar titles ("Action, Adventure": shared genres, sent in English by the agent) in the
+      phone's language, on the title page, "What next", the wishlist and the suggestion rows (found on the Pixel
+      2026-12-06, fixed in the app, compiled only)
 - [ ] a title on the disk: the same order; ▶ / Resume in the card; description (agent 1.34+)
 - [ ] paste a magnet on a missing title's page: back on the page it says "Waiting" / "Downloading" at once, then
       progress every few seconds
@@ -1202,7 +1205,15 @@ The owner's wish of 2026-12-06 (below, "Encoding options for everyone"), built i
 "Encode" replaces "Compression" and "Downscale" on the task list when the agent has `encode`. Checked so far: unit
 tests, and one throwaway local agent (laptop, SVT-AV1): plan "Encode to AV1, 720p" → a task outside its hours waits
 with "Waiting for its hours" → `POST …/hours null` → encode, check, swap (2026-12-06). Not yet on the Pixel or jmpc.
-- [ ] Task list: "Encode" instead of "Compression" and "Downscale"; its counter is HEVC at the file's own size.
+- [x] Task list: "Encode" instead of "Compression" and "Downscale"; its counter is HEVC at the file's own size
+  (2026-12-06, Pixel, v1.261206.2103: "Koduj · 4 pliki", the other two gone).
+- [x] Screen: codec chips with notes, sizes, quality, filters, encoder, "Kiedy" with own hours and steppers (22:00 →
+  23:00), Back from the preview returns to it (2026-12-06, Pixel, v1.261206.2103).
+- [ ] Found on the Pixel (2026-12-06), fixed for the next release: the preview said "0,0 h wideo" (the window `hours`
+  overwrote the video length in the plan, and agent 1.35.0 copied a plan's video length into **every** encode task
+  as its window, so a Compression/Modernise task would stop at its first file; agent 1.36.0: `run_hours`, checked on
+  a throwaway agent: Compression runs to the end, Encode with a window waits and runs after "Any time"); AV1's
+  summary said "about ?" before the first trial (now without a time).
 - [ ] Codec chips HEVC / AV1 / H.264 with their notes; picture size "As it is" / 1080p…360p ("never enlarged");
   quality; "Skip files already in <codec>…"; encoder; "When": any time / night / day / own hours with steppers.
 - [ ] The summary changes with codec and size (`by` counters); the "default filters" note appears when they differ.

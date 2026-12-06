@@ -95,6 +95,10 @@ class Hours(unittest.TestCase):
         self.assertFalse(in_hours(h, self.at(17)))
         self.assertTrue(in_hours(None))
 
+    def test_a_number_is_no_window(self):
+        # agent 1.35 copied a plan's video hours (a float) into the task's window: it must not stop the task
+        self.assertTrue(in_hours(3.4, self.at(12)))
+
 
 class Runner(mp_tasks_shrink.ShrinkMixin):
     cfg = {}

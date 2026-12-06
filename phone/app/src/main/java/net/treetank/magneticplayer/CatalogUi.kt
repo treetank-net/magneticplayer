@@ -282,6 +282,13 @@ fun genreLabel(g: String): String = GENRES[g]?.let { stringResource(it) } ?: g
 
 fun genreLabel(ctx: android.content.Context, g: String): String = GENRES[g]?.let { ctx.getString(it) } ?: g
 
+/** A suggestion's reason from the server: "Action, Adventure" (shared genres, in English) in the phone's language;
+ *  any other reason (a person, a topic) as it is. */
+fun whyLabel(ctx: android.content.Context, why: String): String {
+    val parts = why.split(", ")
+    return if (why.isNotEmpty() && parts.all { it in GENRES }) parts.joinToString(", ") { genreLabel(ctx, it) } else why
+}
+
 /** A two-letter language code in the phone's language ("pl" → "Polish"/"polski"); `?` = unknown. */
 @Composable
 fun langName(code: String): String = if (code == "?" || code.isBlank()) stringResource(R.string.cat_lang_unknown)

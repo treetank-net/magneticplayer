@@ -133,6 +133,12 @@
         <item quantity="many">%1$d plików · −%2$s · ok. %3$s</item>
         <item quantity="other">%1$d pliku · −%2$s · ok. %3$s</item>
     </plurals>
+    <plurals name="job_summary_files_nt">
+        <item quantity="one">%1$d plik · −%2$s</item>
+        <item quantity="few">%1$d pliki · −%2$s</item>
+        <item quantity="many">%1$d plików · −%2$s</item>
+        <item quantity="other">%1$d pliku · −%2$s</item>
+    </plurals>
     <plurals name="job_originals_trash">
         <item quantity="one">Oryginały: kosz na tym samym dysku, %1$d dzień.</item>
         <item quantity="few">Oryginały: kosz na tym samym dysku, %1$d dni.</item>

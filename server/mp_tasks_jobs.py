@@ -426,7 +426,7 @@ class JobsMixin:
                     "encoders": [dict(e, est=est_by[e["id"]], saved=total - est_by[e["id"]],
                                       work_hours=None if work_by[e["id"]] is None else round(work_by[e["id"]] / 3600, 1))
                                  for e in self.encoders(codec)],
-                    **({"codec": codec, "hours": hours} if kind == "encode" else {}),
+                    **({"codec": codec, "run_hours": hours} if kind == "encode" else {}),
                     "warnings": warnings, "skipped": skipped[:100], "audio_unchecked": unchecked, "seeding": seeding,
                     "trash_days": self.trash_days(), "options": {k: o.get(k) for k in o}}
         return self._plan(kind, run, m)

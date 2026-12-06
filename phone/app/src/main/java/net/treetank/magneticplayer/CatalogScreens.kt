@@ -276,8 +276,10 @@ private fun CatalogAreaBody(api: Api, snack: SnackbarHostState, onPlayingOnPc: (
     }
     // Back with nothing open on top: first clears the search, then returns from Browse / Folders to Discover (it used to
     // leave the app); composed after MainScreen's tab handler, so it acts first
+    // (clearing the search also leaves the field: its focus brought the keyboard back after another app, seen on the Pixel)
+    val focus = androidx.compose.ui.platform.LocalFocusManager.current
     BackHandler(enabled = searchQ.value.isNotEmpty() || mode != "discover") {
-        if (searchQ.value.isNotEmpty()) searchQ.value = "" else onMode("discover")
+        if (searchQ.value.isNotEmpty()) { searchQ.value = ""; focus.clearFocus() } else onMode("discover")
     }
     Column(Modifier.fillMaxSize()) {
         if (offline) {
@@ -1337,8 +1339,9 @@ private fun NextScreen(c: CatCtx, imdb: String, ended: Boolean) {
         LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(shown, key = { it.imdb }) { m ->
                 val item = m.id?.let { c.cat?.byId(it) }
-                val whyText = src?.let { s -> ctx.getString(R.string.cat_why_after, s.title, m.why) } ?: m.why
-                FilmRow(m.titlePl?.let { "${m.title} · $it" } ?: m.title, m.year, m.genres, !m.have, yearMinutes(m.year, m.minutes), m.why,
+                val why = whyLabel(ctx, m.why)
+                val whyText = src?.let { s -> ctx.getString(R.string.cat_why_after, s.title, why) } ?: why
+                FilmRow(m.titlePl?.let { "${m.title} · $it" } ?: m.title, m.year, m.genres, !m.have, yearMinutes(m.year, m.minutes), why,
                     onClick = { if (m.have && m.id != null) c.push(Nav.title(item?.id ?: m.id, m.imdb)) else c.push(Nav.missing(m.imdb, whyText)) }) {
                     if (m.have && item != null) FilledTonalButton({ playItem(ctx, item, c.srvOf(item)) }) {
                         Text(stringResource(R.string.cat_play))
@@ -1408,7 +1411,7 @@ private fun WishlistScreen(c: CatCtx) {
                 val state = if (w.have) stringResource(R.string.cat_want_have, w.where ?: "")
                     else if (d != null) dlWord(d)
                     else listOfNotNull(stringResource(R.string.cat_not_on_disks).lowercase(Locale.getDefault()),
-                        w.why.ifEmpty { null }, w.by?.let { stringResource(R.string.cat_want_by, it) }).joinToString(" · ")
+                        whyLabel(LocalContext.current, w.why).ifEmpty { null }, w.by?.let { stringResource(R.string.cat_want_by, it) }).joinToString(" · ")
                 FilmRow(w.title, w.year, w.genres, !w.have, w.year?.toString().orEmpty(), state,
                     lineColor = if (w.have) OK_GREEN else if (d != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     onClick = { if (w.have && w.id != null) c.push(Nav.title(w.id, w.imdb)) else c.push(Nav.missing(w.imdb, w.why.ifEmpty { null })) }) {

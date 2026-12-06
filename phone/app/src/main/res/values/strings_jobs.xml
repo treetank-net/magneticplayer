@@ -109,6 +109,11 @@
         <item quantity="one">%1$d file · −%2$s · about %3$s</item>
         <item quantity="other">%1$d files · −%2$s · about %3$s</item>
     </plurals>
+    <!-- the same without a time: the encoder's speed is not known yet (AV1 before its first trial) -->
+    <plurals name="job_summary_files_nt">
+        <item quantity="one">%1$d file · −%2$s</item>
+        <item quantity="other">%1$d files · −%2$s</item>
+    </plurals>
     <plurals name="job_originals_trash">
         <item quantity="one">Originals: trash on the same disk, %1$d day.</item>
         <item quantity="other">Originals: trash on the same disk, %1$d days.</item>
