@@ -6,6 +6,7 @@ package net.treetank.magneticplayer
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -434,6 +435,11 @@ internal fun BackgroundWork2(api: Api, snack: SnackbarHostState, onBack: (() -> 
         val recent = all.filter { state(it) != "queued" && state(it) != "running" }
             .sortedByDescending { it.optDouble("finished", 0.0) }.take(15)
         LazyColumn(contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // nothing running or waiting: say so first, the finished ones follow
+            if (running.isEmpty() && queued.isEmpty()) item(key = "idle") {
+                Text(stringResource(R.string.job_bg_empty), Modifier.padding(start = 4.dp, top = 4.dp),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
             if (running.isNotEmpty()) {
                 item(key = "h/run") { GroupHeading(stringResource(R.string.j2_bg_running)) }
                 items(running, key = { "run/" + it.optString("id") }) { t ->
@@ -452,10 +458,25 @@ internal fun BackgroundWork2(api: Api, snack: SnackbarHostState, onBack: (() -> 
                 }
             }
             if (recent.isNotEmpty()) {
-                item(key = "h/recent") { GroupHeading(stringResource(R.string.j2_bg_recent)) }
+                // one "Clear" for the whole history instead of a ✕ on every line
+                item(key = "h/recent") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.weight(1f)) { GroupHeading(stringResource(R.string.j2_bg_recent)) }
+                        if (api.srv.hasTaskRemove) TextButton({
+                            val ids = recent.map { it.optString("id") }
+                            cs.launch {
+                                try {
+                                    withContext(Dispatchers.IO) { ids.forEach { api.request("POST", "/api/tasks/$it/remove", JSONObject(), 20000) } }
+                                } catch (e: ApiException) {
+                                    snack.showSnackbar(e.message ?: ctx.getString(R.string.media_error))
+                                }
+                                refresh()
+                            }
+                        }, Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.j2_bg_clear)) }
+                    }
+                }
                 items(recent, key = { "done/" + it.optString("id") }) { t ->
-                    val id = t.optString("id")
-                    RecentLine(t, onFix = { g -> fix = t to g }, onRemove = if (api.srv.hasTaskRemove) ({ act("/api/tasks/$id/remove") }) else null)
+                    RecentLine(t, onFix = { g -> fix = t to g }, onRemove = null)
                 }
             }
         }

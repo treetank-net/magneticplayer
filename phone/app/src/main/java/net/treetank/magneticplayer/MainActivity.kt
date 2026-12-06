@@ -716,11 +716,13 @@ private fun TorrentsTab(api: Api, srv: Server, online: Boolean, snack: SnackbarH
             else -> LazyColumn(contentPadding = PaddingValues(12.dp, 4.dp, 12.dp, 88.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 uploadSections(api, uploads, snack, recent = false)
                 val hasUploads = uploads.data.value?.items.orEmpty().isNotEmpty()
-                if (srv.hasCatalog && srv.hasTorrent) item(key = "torrents/head") {
+                // a heading only to set torrents apart from the phone's uploads above
+                if (srv.hasCatalog && srv.hasTorrent && hasUploads) item(key = "torrents/head") {
                     Text(stringResource(R.string.up_torrents), style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.padding(top = 8.dp, start = 4.dp))
                 }
-                if (srv.hasTorrent) item {
+                // the filter only when there is something to filter
+                if (srv.hasTorrent && (torrents.isNotEmpty() || onlyMine)) item {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(!onlyMine, { onlyMine = false }, { Text(stringResource(R.string.main_filter_all, torrents.size)) })
                         FilterChip(onlyMine, { onlyMine = true }, { Text(stringResource(R.string.main_filter_mine)) },

@@ -234,7 +234,8 @@ fun JobsArea(api: Api, snack: SnackbarHostState, scopeStr: String?, onScope: (St
             val back: (() -> Unit)? = if (scope?.fromList == true || (scope != null && onBack == null)) ({ onScope(null) }) else onBack
             if (back != null) BackHandler(onBack = back)
             JobsListScreen(api, snack, scope, back, onScope = { onScope(it?.encode()) }, onOpen = { onJob(it) },
-                onBackground = { onBgWork(true) })
+                // on the Server tab (no Back) the "Background" segment and the header pill say it already
+                onBackground = if (onBack == null) null else ({ onBgWork(true) }))
         }
     }
 }
@@ -342,7 +343,7 @@ private fun toneColor(t: Tone): Color = when (t) {
 /** A1 (whole computer) and E2 ("Optimise", [scope] set): every task as a row that opens its own screen. */
 @Composable
 private fun JobsListScreen(api: Api, snack: SnackbarHostState, scope: JobScope?, onBack: (() -> Unit)?, onScope: (JobScope?) -> Unit,
-                           onOpen: (String) -> Unit, onBackground: () -> Unit) {
+                           onOpen: (String) -> Unit, onBackground: (() -> Unit)?) {
     var reload by remember { mutableIntStateOf(0) }
     val langs = remember { subLanguages(api).joinToString(",") }
     val load = loadJobs(api, scope?.toJson(), langs, reload)
@@ -387,7 +388,7 @@ private fun JobsListScreen(api: Api, snack: SnackbarHostState, scope: JobScope?,
                     info?.let { pluralStringResource(R.plurals.lib_files, it.files, it.files) + " · " + humanBytes(it.size) +
                         (missing?.takeIf { m -> m > 0 }?.let { m -> " · " + stringResource(R.string.s35_missing_n, m) } ?: "") }) { onScope(null) }
             }
-            item(key = "bg") { BackgroundRow(tasks, onBackground) }
+            if (onBackground != null) item(key = "bg") { BackgroundRow(tasks, onBackground) }
             if (scope == null) disks?.disks?.filter { it.roots.isNotEmpty() }?.let { list ->
                 items(list, key = { "disk/${it.id}/${it.mount}" }) { DiskBar(it) }
             }

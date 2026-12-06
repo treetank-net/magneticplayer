@@ -115,6 +115,7 @@
     <string name="j2_bg_running">Running</string>
     <string name="j2_bg_queued">Queued</string>
     <string name="j2_bg_recent">Recently</string>
+    <string name="j2_bg_clear">Clear</string>
     <string name="j2_state_running">running</string>
     <string name="j2_state_paused">paused</string>
     <string name="j2_files_of">%1$d of %2$d files</string>

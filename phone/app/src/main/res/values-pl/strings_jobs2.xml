@@ -131,6 +131,7 @@
     <string name="j2_bg_running">Trwa</string>
     <string name="j2_bg_queued">W kolejce</string>
     <string name="j2_bg_recent">Ostatnio</string>
+    <string name="j2_bg_clear">Wyczyść</string>
     <string name="j2_state_running">trwa</string>
     <string name="j2_state_paused">wstrzymane</string>
     <string name="j2_files_of">%1$d z %2$d plików</string>

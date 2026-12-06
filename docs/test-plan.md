@@ -1136,6 +1136,11 @@ Deluge, phone or browser:
       folders above it); the ↑ arrow still goes up a folder
 - [ ] Settings › Services and keys › Subtitle languages, Back: Services and keys; Back again: Settings
 - [ ] the folder picker (add a library folder, "Also copy to"): Back goes up a folder; at the top it closes
+- [ ] Server tab tidy-up (the owner asked "are you happy with the UI?", 2026-12-06): Disks without the "Background
+      work: nothing running" card (the segment says it); Downloads without the "Torrents" heading unless phone
+      uploads are listed above, and without the All/From this phone chips while there are no torrents; Background
+      starts with "Nothing running or waiting" when idle and has one "Clear" for the recent list instead of a ✕ on
+      every line
 - [ ] a server with an empty library (a fresh install, or a test server with no titles): the app starts on Downloads/Server, Back there leaves the app; after the first title appears in the library (catalog refreshed) the app starts on Library again and Back from Downloads goes to Library (the owner, 2026-12-06)
 
 ## One title page (`plan-title-screen.md`, agent 1.34.0 + the next app)
@@ -1254,9 +1259,9 @@ The owner's decision of 2026-12-06 ("maybe merge Downloads with the server"), va
 - [ ] A server with a library but no torrent client: no Downloads segment, the tab opens on Background.
 - [x] Same in Polish ("Serwer", "Pobieranie · W tle (N) · Dyski") (2026-12-06, Pixel, v1.261206.2151); Background lists recent tasks,
   Disks shows scope, disks and tidy-ups.
-- [ ] Found on the Pixel (2026-12-06): a task's per-file reason is stored in English ("the result doesn't decode
-  cleanly…") because tasks run without a request, so `T()` has no `Accept-Language`; to fix in the agent (store a
-  key, or both languages).
+- [ ] Seen on the Pixel (2026-12-06): an old task's per-file reason in English ("the result doesn't decode
+  cleanly…"). Not a bug: a task keeps the language of whoever started it (`lang`, here "en" from an English test);
+  the reason is not translated for a reader in another language (minor; would need message keys).
 
 ## Discover rows ordered by what the household opens (`plan-navigation.md` decision 4; agent 1.36.0 + the next app)
 
