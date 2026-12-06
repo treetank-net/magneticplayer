@@ -107,6 +107,13 @@ routes, from the simplest:
    home, WoL included, because the router is on the LAN.
 3. **A reverse proxy with TLS** (Caddy, Cloudflare Tunnel) in front of the agent. More configuration, and per-device
    tokens would make sense with it. Not worth it without a clear need.
+4. **WebRTC inside the app, no VPN** (noted 2026-12-06, the owner: "a few hours, not now"). A small signalling
+   service (e.g. on the owner's VPS) introduces a phone to its agent; STUN finds the public addresses, ICE punches
+   through NAT, TURN relays when that fails (its bandwidth is the cost). Files go over a data channel as byte-range
+   requests, behind a local proxy in the app, so the player, seeking and subtitles stay as they are. Nothing to
+   install besides the app; device tokens authenticate end to end, the signalling service never sees them. To check
+   first: aiortc's data-channel throughput and CPU on the server for a 1080p file. Waking still needs something at
+   home that is always on. Needs a security review before it ships.
 
 ### Waking remotely
 
