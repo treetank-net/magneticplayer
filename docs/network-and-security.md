@@ -114,6 +114,20 @@ routes, from the simplest:
    install besides the app; device tokens authenticate end to end, the signalling service never sees them. To check
    first: aiortc's data-channel throughput and CPU on the server for a 1080p file. Waking still needs something at
    home that is always on. Needs a security review before it ships.
+5. **A broker like Plex's** (checked 2026-12-07 against Plex's support pages, forum posts and a third-party write-up;
+   the certificate details are not in an official Plex article). The server signs in to plex.tv and reports the
+   addresses it can be reached at (LAN, and the public IP with port 32400, opened by UPnP / NAT-PMP or forwarded by
+   hand); clients ask plex.tv for their servers' addresses and try them, then talk to the server directly. Each
+   server gets a wildcard certificate for `*.<hash>.plex.direct`, and Plex's DNS turns names like
+   `192-168-1-10.<hash>.plex.direct` back into that IP, so even LAN connections have valid TLS. No NAT traversal:
+   behind CGNAT or without an open port only Plex Relay is left, a relay through Plex's servers capped at about
+   1 Mbit/s (free) or 2 Mbit/s (Plex Pass), so the stream is transcoded down. Since 2025 watching personal media
+   away from home needs a Plex Pass (the server owner's) or a Remote Watch Pass (enforced in the main apps from
+   November 2025, smart TVs and third-party clients in 2026). Worth taking from it: one service that knows where
+   each household's agent is reachable, and the `plex.direct` trick for TLS on LAN addresses; WebRTC (4) does better
+   at the NAT part. Sources: support.plex.tv articles 206225077 (secure connections), 216766168 (relay),
+   200931138 (troubleshooting remote access), "requirements for remote playback of personal media";
+   words.filippo.io/how-plex-is-doing-https-for-all-its-users.
 
 ### Waking remotely
 
