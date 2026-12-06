@@ -162,7 +162,9 @@ class CatCtx(
         }
     }
 
-    fun open(x: CatItem) = push(Nav.title(x.id, x.imdb))
+    fun open(x: CatItem) { push(Nav.title(x.id, x.imdb)); CatalogInterest.opened(scope, apiOf(x), x) }
+    /** A merged server's Api by its key (this one for its own). */
+    fun apiByKey(k: String): Api = if (k == srv) api else apiFor(k) ?: api
     /** The servers whose downloads this Library shows. */
     val servers get() = all ?: listOf(srv)
 }
@@ -393,12 +395,22 @@ private fun DiscoverScreen(c: CatCtx, cat: CatalogData) {
     val movies = cat.items.count { !it.series }
     val series = cat.items.size - movies
     val now = System.currentTimeMillis() / 1000.0
+    // the pool of rows below the fixed ones (plan-navigation.md, decision 4): genres with 3+ titles, people with 3+
+    // (actors, directors), ordered by what the household opens (agent 1.36+, CatalogInterest.kt) and rotating by day
     val genres = remember(cat) {
         cat.items.flatMap { it.genres }.groupingBy { it }.eachCount().filter { it.value >= 3 }.entries.sortedByDescending { it.value }
-            .take(3).map { it.key }
+            .map { it.key }
     }
-    val actor = remember(cat) {
-        cat.items.flatMap { it.cast.take(5) }.groupingBy { it }.eachCount().filter { it.value >= 2 }.maxByOrNull { it.value }?.key
+    val actors = remember(cat) {
+        cat.items.flatMap { it.cast.take(5) }.groupingBy { it }.eachCount().filter { it.value >= 3 }.entries
+            .sortedByDescending { it.value }.take(8).map { it.key }
+    }
+    val directorsPool = remember(cat) {
+        cat.items.flatMap { it.directors.take(2) }.groupingBy { it }.eachCount().filter { it.value >= 3 }.entries
+            .sortedByDescending { it.value }.take(5).map { it.key }
+    }
+    val interest by produceState<Map<String, Double>>(emptyMap(), c.servers) {
+        value = withContext(Dispatchers.IO) { CatalogInterest.load(c.servers.map { c.apiByKey(it) }) }
     }
     val kids = remember(cat) { cat.items.filter { it.fitsAge(7) } }
     // "Similar to": a title watched lately (also a film finished; at random among the last ten, CatalogSuggest.kt) and
@@ -482,40 +494,53 @@ private fun DiscoverScreen(c: CatCtx, cat: CatalogData) {
                 }
             }
         }
-        if (because != null) item {
+        // the pool: each row with its interest key; the household's opens put a row higher, a daily draw changes the
+        // rest, so the same rows don't stand in the same order every day; at most POOL_ROWS of them
+        val pool = mutableListOf<PoolRow>()
+        if (because != null) pool += PoolRow("because", null, 1.5) {
             val (x, list) = because
             CoverRow(stringResource(R.string.cat_row_because, x.title), null, list.distinctBy { it.first.imdb ?: it.first.id }, null,
                 { it.first.id }) { (y, why) ->
                 CoverCard(y, why) { c.open(y) }
             }
         }
-        seeds.seenMissing?.let { x -> if (suggestSeen != null) item(key = "suggest") {
+        seeds.seenMissing?.let { x -> if (suggestSeen != null) pool += PoolRow("suggest", null, 1.2) {
             SuggestMissingRow(c, stringResource(R.string.suggest_row, x.title), suggestSeen)
         } }
-        seeds.disk?.let { x -> if (suggestDisk != null) item(key = "suggest-disk") {
+        seeds.disk?.let { x -> if (suggestDisk != null) pool += PoolRow("suggest-disk", null, 0.8) {
             SuggestMissingRow(c, stringResource(R.string.suggest_row_disk, x.title), suggestDisk.filter { it.imdb !in seenImdb })
         } }
-        if (kids.isNotEmpty()) item {
+        if (kids.isNotEmpty()) pool += PoolRow("kids", "k:kids", 0.5) {
             CoverRow(stringResource(R.string.cat_row_kids), stringResource(R.string.cat_all_n, kids.size), kids.oneCopyEach().take(15),
                 { c.push(Nav.results(listOf("age:7"))) }, { it.id }) { x -> CoverCard(x, cardMeta(x)) { c.open(x) } }
         }
-        genres.forEach { g ->
-            item(key = "g/$g") {
+        genres.forEachIndexed { i, g ->
+            pool += PoolRow("g/$g", "g:$g", if (i < 3) 0.6 else 0.0) {
                 val list = cat.items.filter { g in it.genres }.sortedByDescending { it.rating ?: 0.0 }
                 CoverRow(genreLabel(g), stringResource(R.string.cat_all_n, list.size), list.oneCopyEach().take(15),
                     { c.push(Nav.results(listOf("genre:$g"))) }, { it.id }) { x -> CoverCard(x, cardMeta(x)) { c.open(x) } }
             }
         }
-        if (actor != null) item {
-            val list = cat.items.filter { actor in it.cast }
-            CoverRow(stringResource(R.string.cat_row_with, cat.person(actor)), stringResource(R.string.cat_person_more), list,
-                { c.push(Nav.person(actor)) }, { it.id }) { x -> CoverCard(x, cardMeta(x)) { c.open(x) } }
+        actors.forEachIndexed { i, a ->
+            pool += PoolRow("p/$a", "p:$a", if (i == 0) 0.5 else 0.0) {
+                val list = cat.items.filter { a in it.cast }
+                CoverRow(stringResource(R.string.cat_row_with, cat.person(a)), stringResource(R.string.cat_person_more), list,
+                    { c.push(Nav.person(a)) }, { it.id }) { x -> CoverCard(x, cardMeta(x)) { c.open(x) } }
+            }
+        }
+        directorsPool.forEach { d ->
+            pool += PoolRow("d/$d", "d:$d", 0.0) {
+                val list = cat.items.filter { d in it.directors }
+                CoverRow(stringResource(R.string.cat_row_directed, cat.person(d)), stringResource(R.string.cat_person_more), list,
+                    { c.push(Nav.person(d)) }, { it.id }) { x -> CoverCard(x, cardMeta(x)) { c.open(x) } }
+            }
         }
         val fromList = c.wish.orEmpty().filter { it.have }.mapNotNull { w -> w.id?.let { cat.byId(it) } }
-        if (fromList.isNotEmpty()) item {
+        if (fromList.isNotEmpty()) pool += PoolRow("from-list", null, 1.0) {
             CoverRow(stringResource(R.string.cat_row_from_list), stringResource(R.string.cat_want_title), fromList,
                 { c.push(Nav.wishlist()) }, { it.id }) { x -> CoverCard(x, cardMeta(x)) { c.open(x) } }
         }
+        CatalogInterest.order(pool, interest).forEach { r -> item(key = r.key) { r.content() } }
     }
 }
 

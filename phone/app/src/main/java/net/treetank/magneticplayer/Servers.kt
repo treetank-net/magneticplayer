@@ -111,6 +111,8 @@ data class Server(
     /** The built-in "Internet Archive" search site: `/api/archive/search`, `torrent_url` in POST /api/torrents (agent 1.19+). */
     val archiveSearch get() = features?.optBoolean("archive_search", false) ?: false
     /** Where to watch: GET/POST /api/catalog/where, /api/config/where (agent 1.26+). */
+    /** GET/POST /api/catalog/interest: what the household opens, the order of Discover's rows (agent 1.36+). */
+    val catalogInterest get() = features?.optBoolean("catalog_interest", false) ?: false
     val hasWhere get() = features?.optBoolean("where_to_watch", false) ?: false
     /** "Open on computer": POST /api/catalog/where/open, the server has a graphical session (agent 1.26+). */
     val whereOpen get() = features?.optBoolean("where_open", false) ?: false

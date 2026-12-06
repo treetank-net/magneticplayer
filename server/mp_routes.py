@@ -161,6 +161,8 @@ ROUTES = [
     ("GET", "/api/catalog/where", catalog.where, {}),
     ("POST", "/api/catalog/where", catalog.where_report, {}),
     ("POST", "/api/catalog/where/open", catalog.where_open, {}),
+    ("GET", "/api/catalog/interest", catalog.interest, {}),  # agent 1.36+
+    ("POST", "/api/catalog/interest", catalog.interest_add, {}),
     ("GET", "/api/wishlist", catalog.wishlist, {}),
     ("POST", "/api/wishlist", catalog.wishlist_add, {}),
     ("POST", "/api/wishlist/remove", catalog.wishlist_remove, {}),

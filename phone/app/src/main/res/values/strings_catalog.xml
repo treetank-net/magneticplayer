@@ -52,6 +52,7 @@
     <string name="cat_offline_from">Server unreachable · the catalog as synced %1$s; downloaded videos play</string>
     <string name="cat_on_phone">On the phone</string>
     <string name="cat_offline">Server unreachable · the catalog from the last sync; downloaded videos play</string>
+    <string name="cat_row_directed">Directed by %1$s</string>
     <string name="cat_row_with">With %1$s</string>
     <string name="cat_row_added">Recently added</string>
     <string name="cat_row_from_list">From your list</string>

@@ -1045,6 +1045,51 @@ class Catalog:
         return src, (first + rest)[:SUGGEST_POOL], ttl
 
 
+class Interest:
+    """What the household opens (agent 1.36+): counts per genre, person and kind of title, sent by the phones when a
+    title page opens; the Discover screen orders its rows by them (plan-navigation.md, decision 4). Older opens count
+    less (half-life HALF_LIFE). interest.json in the config directory; keys only, no titles or devices."""
+
+    HALF_LIFE = 30 * 86400
+    MAX_KEYS = 500
+    KEY = re.compile(r"(g|p|k|d):[^\x00-\x1f]{1,120}")
+
+    def __init__(self, path):
+        self.path = path
+        self.lock = threading.Lock()
+        try:
+            with open(path) as f:
+                self.keys = {k: v for k, v in json.load(f).items() if isinstance(v, list) and len(v) == 2}
+        except (OSError, ValueError, AttributeError):
+            self.keys = {}
+
+    def _value(self, v, now):
+        return v[0] * 0.5 ** ((now - v[1]) / self.HALF_LIFE)
+
+    def add(self, keys, now=None):
+        """One opened title: its keys ("g:<genre>", "p:<person>", "k:kids", "d:<director>"), at most 20."""
+        now = now or time.time()
+        keys = [str(k)[:124] for k in (keys or [])[:20] if self.KEY.fullmatch(str(k)[:124])]
+        if not keys:
+            return
+        with self.lock:
+            for k in dict.fromkeys(keys):
+                v = self.keys.get(k)
+                self.keys[k] = [(self._value(v, now) if v else 0.0) + 1.0, now]
+            if len(self.keys) > self.MAX_KEYS:  # the weakest go
+                keep = sorted(self.keys.items(), key=lambda kv: self._value(kv[1], now), reverse=True)[:self.MAX_KEYS]
+                self.keys = dict(keep)
+            tmp = self.path + ".tmp"
+            with open(tmp, "w") as f:
+                json.dump(self.keys, f, ensure_ascii=False)
+            os.replace(tmp, self.path)
+
+    def scores(self, now=None):
+        now = now or time.time()
+        with self.lock:
+            return {k: round(self._value(v, now), 3) for k, v in self.keys.items() if self._value(v, now) >= 0.05}
+
+
 class Wishlist:
     """Shared "want to watch" list (every phone sees the same one): wishlist.json in the config directory."""
 

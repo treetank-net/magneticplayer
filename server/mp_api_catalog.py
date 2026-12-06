@@ -98,6 +98,18 @@ def where_open(req, a, **_):
     return req.send_json({"ok": True})
 
 
+def interest(req, a, **_):
+    return req.send_json({"keys": a.interest.scores()})
+
+
+def interest_add(req, a, **_):
+    keys = req.body().get("keys")
+    if not isinstance(keys, list):
+        raise ApiError(T("keys must be a list", "keys to lista"), 400)
+    a.interest.add(keys)
+    return req.send_json({"ok": True})
+
+
 def wishlist(req, a, **_):
     return req.send_json({"items": a.wishlist.list(a.catalog, mp_i18n.lang())})
 

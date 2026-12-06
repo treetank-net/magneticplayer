@@ -176,6 +176,10 @@ download "Shrink" step uses the same quality names.
    on every icon-only button, and text only where an icon would be ambiguous (e.g. "Optimise" is fine as the wand;
    the download-to-phone icon vs download-on-server must not look alike).
 
+Built (agent 1.36.0 + the next app): (4) Discover's pool of rows under the fixed ones, ordered by the household's opens
+(`GET/POST /api/catalog/interest`, `CatalogInterest.kt`) and a daily draw, at most 7. The fixed rows stay in place for
+now; moving them by opens is the next step if the pool works.
+
 Built (next app): (5) the long-press name on every icon-only button (`Tips.kt`: `Tip`, `TipIconButton`); the Server
 tab's server icon keeps it apart from "download to the phone".
 

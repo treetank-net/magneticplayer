@@ -71,7 +71,7 @@ import mp_subfiles
 import mp_watch
 import mp_where
 
-VERSION = "1.35.0"
+VERSION = "1.36.0"
 API_LEVEL = 2  # /api/info: id, features, power; device tokens, tickets, player/open with a url
 
 
@@ -142,6 +142,7 @@ class App:
         self.episodes = mp_episodes.Episodes(os.path.join(os.path.dirname(mp_ident.cache_dir()), "episodes"), log)
         mp_library.ON_CHANGE.append(self.catalog.refresh)
         self.wishlist = mp_catalog.Wishlist(os.path.join(CONFIG_DIR, "wishlist.json"))
+        self.interest = mp_catalog.Interest(os.path.join(CONFIG_DIR, "interest.json"))  # agent 1.36+
         # where to watch: streaming services that have a title here (Wikidata ids + the services' pages, 1.26+)
         self.where = mp_where.Where(os.path.join(CONFIG_DIR, "where.json"), cfg, self.ident, log)
         self.watchstate = mp_watch.WatchState(os.path.join(CONFIG_DIR, "watch.json"), log)  # phones' positions (1.18+)
@@ -582,6 +583,8 @@ class App:
                 # takes "imdb" (+ "kind", "season", "episode"), POST /api/torrents/<id>/title changes it; a completed
                 # torrent appears in the catalog within seconds; /api/catalog/title has "about" for any title (1.34+)
                 "catalog_downloads": True,
+                # GET/POST /api/catalog/interest: what the household opens, for the order of Discover's rows (1.36+)
+                "catalog_interest": True,
                 "jobs": ["free", "dupes", "audio_fix", "modernize", "downscale", "compress", "subs_get", "subs", "tags", "trash",
                          "layout", "balance", "cast_ready",  # agent 1.17+: folder layout, balance, ready for Chromecast
                          "reencode",  # agent 1.18.1+: re-encode (advanced), steps and saved sets

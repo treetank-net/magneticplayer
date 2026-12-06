@@ -1233,6 +1233,21 @@ The owner's decision of 2026-12-06 ("maybe merge Downloads with the server"), va
 - [ ] A server with a library but no torrent client: no Downloads segment, the tab opens on Background.
 - [ ] Same in Polish ("Serwer", "Pobieranie · W tle (N) · Dyski").
 
+## Discover rows ordered by what the household opens (`plan-navigation.md` decision 4; agent 1.36.0 + the next app)
+
+Under the fixed rows (hero, Want to watch, moods, Continue watching, Recently added) a pool: Because you watched,
+the two "not on your disks" rows, Kids, every genre with 3+ titles, actors and directors with 3+ titles, From your
+list. Opening a title page sends its genres, first three actors, director and "kids" to its server
+(`POST /api/catalog/interest`); the pool is sorted by the household's counts (log-scaled), a base weight and a draw that
+changes once a day; at most 7 rows. Unit tests for the agent's counts; the app compiled only.
+- [ ] Discover shows at most 7 rows under "Recently added"; the next day the order of the rows nobody opened changes.
+- [ ] Open three titles of one genre (or with one actor) on the Pixel → back on Discover after a restart of the
+  screen, that genre's (actor's) row is among the first; the wife's phone sees the same (household, not per phone).
+- [ ] "Directed by …" / "Reżyseria: …" row opens the person's page.
+- [ ] `GET /api/catalog/interest` on jmpc shows only keys (genres, names), no titles or devices.
+- [ ] An older agent (no `catalog_interest`): Discover still works, rows in the day's order.
+- [ ] Same in Polish.
+
 ## Icon names on a long press (`plan-navigation.md` decision 5, the next app)
 
 Every icon-only button with a name (53 `IconButton`s, the title page's On computer / Cast / To phone, Optimise, the
