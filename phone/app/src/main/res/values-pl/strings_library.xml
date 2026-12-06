@@ -51,6 +51,10 @@
     <string name="lib_delete">Usuń</string>
     <string name="lib_delete_selected">Usuń zaznaczone</string>
     <string name="lib_skipped">Pominięte (%1$d)</string>
+    <string name="lib_seeding_title">Jeszcze się seeduje: %1$d (%2$s)</string>
+    <string name="lib_seeding_text">Te pliki są jeszcze udostępniane i zostały pominięte. Kompresja podmienia plik, więc udostępnianie trzeba zakończyć: torrent zniknie z klienta torrentów, pliki zostają.</string>
+    <string name="lib_seeding_end">Zakończ seedowanie i kompresuj</string>
+    <string name="lib_item_ends_seeding">Seedowanie skończy się przed kompresją</string>
     <string name="lib_via_torrent">przez klienta torrentów</string>
     <string name="lib_guess_line">%1$s · %2$s</string>
     <string name="lib_guess_movie">film</string>

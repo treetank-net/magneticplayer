@@ -39,7 +39,7 @@ def plan(req, a, **_):
         return req.send_json(a.tasks.plan_free(int(b["root"]), b.get("need")))
     if kind in ("audio_fix", "downscale", "compress") or (kind == "modernize" and "audio" in b):
         opts = {k: b[k] for k in ("encoder", "quality", "audio", "target", "remember", "only_high_bitrate",
-                                  "skip_hevc_av1", "skip_seeding") if k in b}
+                                  "skip_hevc_av1", "skip_seeding", "end_seeding") if k in b}
         return req.send_json(a.tasks.plan_job(kind, opts, scope))
     if kind == "shrink":
         if b.get("profile"):  # choosing a profile for this folder/file is remembered (new files follow it)

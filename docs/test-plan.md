@@ -1184,6 +1184,18 @@ Deluge, phone or browser:
     arrived within a minute. Not looked at: the snackbar and the scroll position. Last app change after this run, not
     seen yet: no "No sources" for an archive.org item at ≥ 99 % (the agent finishes it from archive.org).
 
+## Compression of a file that is still seeding (agent 1.34.2 + the next app)
+
+The owner's wish (2026-12-06): improving one film usually means its seeding can end; a warning, and after accepting
+it seeding ends and the compression runs. Before: a single title still seeding gave "0 items · 0 B, nothing to do"
+with no reason (left out by `skip_seeding`).
+- [ ] Compression, scope one title that still seeds: the preview shows "Still seeding: 1 (…)" with the explanation
+  and "End seeding and compress" (unit tests only so far).
+- [ ] After the button: the item is listed with "Seeding ends before compressing"; starting it removes the torrent
+  from Deluge (files stay, ratio in the agent log) and the encode runs.
+- [ ] An after-download run of that torrent copes with it gone ("Not in the torrent client any more").
+- [ ] Same in Polish.
+
 ## Noted wishes
 - [todo] A title added from the library shows up in the library at once (the owner, 2026-12-06). A magnet or an
   Internet Archive download started from a missing title's page (or a suggestion, the wishlist) should turn that page,

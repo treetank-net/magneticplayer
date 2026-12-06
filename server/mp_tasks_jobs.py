@@ -14,7 +14,7 @@ from mp_i18n import T
 from mp_library import VIDEO_EXT
 from mp_tasks_common import (
     AUDIO_CHECK_BUDGET, AUDIO_SUSPECT, ENCODERS, GPU_SIZE, MIN_SAVING, MIN_SIZE, MODERN, OLD_GROWTH, PROFILES,
-    SUBS_PER_DAY, TaskError, WATCHING_DAYS, _audio_kbps, _audio_keep, _dev, _in_torrent, _lang2, _seeding_text,
+    SUBS_PER_DAY, TaskError, WATCHING_DAYS, _audio_kbps, _audio_keep, _dev, _in_torrent, _lang2, _seeding_text, _torrent_of,
     _title, companions, is_old, tree_size
 )
 
@@ -200,8 +200,14 @@ class JobsMixin:
                 return None
             if o.get("only_high_bitrate", True) and size / dur * 3600 < HIGH_BITRATE:
                 return None
+            end = None
             if seeding:
-                return None if o.get("skip_seeding", True) else {"skip": _seeding_text()}
+                if o.get("end_seeding"):  # agent 1.34.2: the task ends seeding (torrent removed, files stay) first
+                    end = _torrent_of(f.get("real") or full, ctx["torrents"])
+                elif o.get("skip_seeding", True):
+                    return {"seeding": True}  # left out, but counted: the preview offers to end seeding
+                else:
+                    return {"skip": _seeding_text()}
             q = QUALITIES[o.get("quality") or "balanced"]
             pr = dict(PROFILES["same"], crf=q["crf"], cq=q["cq"])
             h = v.get("height") or 1080
@@ -209,7 +215,8 @@ class JobsMixin:
             cost = lambda e: self._cost(info, pr, h, e, q["k"])  # noqa: E731
             if cost(ctx["enc"])[0] > size * (1 - MIN_SAVING):
                 return {"skip": T("already small, little to gain", "już mały, niewiele do zyskania"), "est": cost(ctx["enc"])[0]}
-            return {"item": {"profile": "same", "q": {"crf": q["crf"], "cq": q["cq"]}, "to_height": h}, "cost": cost}
+            return {"item": {"profile": "same", "q": {"crf": q["crf"], "cq": q["cq"]}, "to_height": h,
+                             **({"end_seeding": end} if end else {})}, "cost": cost}
         raise TaskError(f"unknown kind {kind}")
 
     def _acheck_cached(self, f):
@@ -302,6 +309,7 @@ class JobsMixin:
             ctx = {"torrents": self._torrents(), "enc": enc,
                    "check": time.time() + AUDIO_CHECK_BUDGET if kind == "audio_fix" else None}
             items, skipped, unchecked = [], [], 0
+            seeding = {"count": 0, "bytes": 0}
             est_by, work_by = {e: 0 for e in choices}, {e: 0.0 for e in choices}
             for r, f, full in self._plan_facts(m, p):
                 c = self._pick(kind, f, full, o, ctx)
@@ -309,6 +317,10 @@ class JobsMixin:
                     continue
                 if c.get("pending"):
                     unchecked += 1
+                    continue
+                if c.get("seeding"):
+                    seeding["count"] += 1
+                    seeding["bytes"] += f["size"]
                     continue
                 info = f["info"]
                 v, dur = info["video"], info["duration"]
@@ -342,7 +354,7 @@ class JobsMixin:
                     "encoders": [dict(e, est=est_by[e["id"]], saved=total - est_by[e["id"]],
                                       work_hours=None if work_by[e["id"]] is None else round(work_by[e["id"]] / 3600, 1))
                                  for e in self.encoders()],
-                    "warnings": warnings, "skipped": skipped[:100], "audio_unchecked": unchecked,
+                    "warnings": warnings, "skipped": skipped[:100], "audio_unchecked": unchecked, "seeding": seeding,
                     "trash_days": self.trash_days(), "options": {k: o.get(k) for k in o}}
         return self._plan(kind, run, m)
 
@@ -680,7 +692,7 @@ class JobsMixin:
             for k, r, f in inscope:
                 full = os.path.join(r["path"], f["rel"])
                 c = self._pick(kind, f, full, o, ctx)
-                if not c or c.get("ok") or c.get("skip"):
+                if not c or c.get("ok") or c.get("skip") or c.get("seeding"):
                     continue
                 if c.get("pending"):
                     waiting += 1

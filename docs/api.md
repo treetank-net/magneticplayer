@@ -205,9 +205,13 @@ kinds `shrink`, `tidy`, `trash` and `move` take a `scope` too, which filters the
   never enlarging; files already at or under it are left out. `remember` saves the matching profile (`good`,
   `compact`, `tiny`, `mini`) for the folders in `scope.roots`.
 - `{"kind": "compress", "quality": "transparent"|"balanced"|"saving", "only_high_bitrate"?: true,
-  "skip_hevc_av1"?: true, "skip_seeding"?: true, "encoder"?}`: H.265 at the same resolution (profile `same`); "high
-  bitrate" is over 3 GB per hour. Files a torrent still seeds can't be re-encoded: with `skip_seeding: false` they are
-  listed in `skipped`. Old formats are left to `modernize`.
+  "skip_hevc_av1"?: true, "skip_seeding"?: true, "end_seeding"?: false, "encoder"?}`: H.265 at the same resolution
+  (profile `same`); "high bitrate" is over 3 GB per hour. Files a torrent still seeds can't be re-encoded: with
+  `skip_seeding: false` they are listed in `skipped`; with the default they are left out and counted in the result's
+  `seeding: {"count", "bytes"}` (agent 1.34.2+; before it they vanished without a word). With `end_seeding: true`
+  (1.34.2+) they become items with `end_seeding: <torrent id>`: the task removes that torrent from the client (the
+  files stay) right before the encode, and fails the item if the file now belongs to another torrent. Old formats are
+  left to `modernize`.
 - `{"kind": "dupes", "what": "same_files"|"same_title", "keep": "folder"|"quality"|"space"|"manual"}`: `same_files` are
   identical files (sampled hashes, hard links not counted), `same_title` the files of one catalog title (one film,
   one episode) in several copies. The result is kind `dupes` with `groups` (`files` carry `keep: true` on the copy that

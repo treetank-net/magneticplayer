@@ -14,7 +14,7 @@ import mp_media
 from mp_i18n import T
 from mp_tasks_common import (
     ENCODERS, MIN_SAVING, MODERN, OLD_GROWTH, PROFILES, RESERVE, TaskError, _Cancelled, _Held, _audio_codec,
-    _audio_errors, _audio_keep, _dev, _ffmpeg_reason, _nice, _readable_length, _rm, _signal
+    _audio_errors, _audio_keep, _dev, _ffmpeg_reason, _nice, _readable_length, _rm, _signal, _torrent_of
 )
 
 
@@ -136,6 +136,26 @@ class ShrinkMixin:
         sp[enc] = round(v if not sp.get(enc) else 0.7 * sp[enc] + 0.3 * v)
         self.save_cfg()
 
+    def _end_seeding(self, i, full):
+        """Compression of a file that was still seeding, accepted in the preview (agent 1.34.2): the torrent is removed
+        from the client (its files stay) right before the encode, as the "end seeding" step after a download does."""
+        tid = _torrent_of(os.path.realpath(full), self._torrents())
+        if tid is None:
+            return  # seeding already ended
+        if tid != i["end_seeding"]:
+            raise TaskError(T("the file now belongs to another torrent", "plik należy teraz do innego torrenta"))
+        be = self.backend()
+        ratio = next((t.get("ratio") for t in be.list() if t["id"] == tid), None)
+        be.action(tid, "remove")
+        for _ in range(30):
+            if all(t["id"] != tid for t in be.list()):
+                break
+            time.sleep(1)
+        else:
+            raise TaskError(T("the torrent client didn't remove the torrent", "klient torrentów nie usunął torrenta"))
+        i["seeding_ended"] = True
+        self.log(f"compression: seeding of {tid} ended before encoding (ratio {ratio}); the files stay")
+
     def _shrink(self, i, progress, t):
         root = self._root_path(i["root_id"])
         full = os.path.join(root, i["path"])
@@ -152,6 +172,8 @@ class ShrinkMixin:
                 i["subs_written"] = wrote
             progress(i["size"])
             return
+        if i.get("end_seeding"):
+            self._end_seeding(i, full)
         if self._inside(full, self._torrents()):
             raise TaskError(T("the file is back in the torrent client", "plik jest z powrotem w kliencie torrentów"))
         if not mp_detached.Detached.find(self.encodes, i.get("job")):

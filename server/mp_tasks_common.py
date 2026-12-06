@@ -257,6 +257,15 @@ def _seeding_text():
     return T("still seeding in the torrent client", "jeszcze seeduje w kliencie torrentów")
 
 
+def _torrent_of(real, torrents):
+    """The id of the torrent whose content a file (real path) is or is inside, None when there is none."""
+    if not torrents or not real:
+        return None
+    if real in torrents:
+        return torrents[real]
+    return next((tid for c, tid in torrents.items() if real.startswith(c + os.sep)), None)
+
+
 def _in_torrent(real, torrents):
     """Whether a file (real path) is a torrent's content or inside one."""
     if not torrents or not real:

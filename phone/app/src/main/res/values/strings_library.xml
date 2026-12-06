@@ -51,6 +51,10 @@
     <string name="lib_delete">Delete</string>
     <string name="lib_delete_selected">Delete selected</string>
     <string name="lib_skipped">Skipped (%1$d)</string>
+    <string name="lib_seeding_title">Still seeding: %1$d (%2$s)</string>
+    <string name="lib_seeding_text">These files are still being shared and were left out. Compression replaces the file, so seeding has to end: the torrent is removed from the torrent client, the files stay.</string>
+    <string name="lib_seeding_end">End seeding and compress</string>
+    <string name="lib_item_ends_seeding">Seeding ends before compressing</string>
     <string name="lib_via_torrent">via the torrent client</string>
     <string name="lib_guess_line">%1$s · %2$s</string>
     <string name="lib_guess_movie">movie</string>

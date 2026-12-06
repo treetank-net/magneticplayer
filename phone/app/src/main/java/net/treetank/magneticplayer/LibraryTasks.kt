@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -603,10 +604,13 @@ fun PlanScreen(api: Api, body: String, onBack: () -> Unit, onStarted: () -> Unit
     var attempt by remember(body) { mutableIntStateOf(0) }
     // shrink (agent 1.7+): another encoder picked in the preview = the same request again with "encoder"
     var encoder by remember(body) { mutableStateOf<String?>(null) }
-    LaunchedEffect(body, attempt, encoder) {
+    // compression (agent 1.34.2+): files still seeding are left out and counted; accepting the warning plans again
+    // with "end_seeding", and the task ends their seeding (torrent removed, files stay) right before the encode
+    var endSeeding by remember(body) { mutableStateOf(false) }
+    LaunchedEffect(body, attempt, encoder, endSeeding) {
         plan = null; error = null
         try {
-            val req = JSONObject(body).apply { encoder?.let { put("encoder", it) } }
+            val req = JSONObject(body).apply { encoder?.let { put("encoder", it) }; if (endSeeding) put("end_seeding", true) }
             var p = withContext(Dispatchers.IO) { api.planStart(req) }
             plan = p
             while (p.state == "running") {
@@ -640,7 +644,7 @@ fun PlanScreen(api: Api, body: String, onBack: () -> Unit, onStarted: () -> Unit
                     color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
             }
             result.optString("kind") == "dupes" -> DupesContent(result, onPlan)
-            else -> PlanContent(api, p!!.id, result, onStarted, onEncoder = { encoder = it }) { error = it }
+            else -> PlanContent(api, p!!.id, result, onStarted, onEncoder = { encoder = it }, onEndSeeding = { endSeeding = true }) { error = it }
         }
     }
 }
@@ -672,7 +676,7 @@ private fun JSONObject.objects(k: String): List<JSONObject> =
 
 @Composable
 private fun PlanContent(api: Api, planId: String, r: JSONObject, onStarted: () -> Unit, onEncoder: (String) -> Unit,
-                        onError: (String) -> Unit) {
+                        onEndSeeding: () -> Unit, onError: (String) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val kind = r.optString("kind")
@@ -687,6 +691,9 @@ private fun PlanContent(api: Api, planId: String, r: JSONObject, onStarted: () -
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp)) {
             item { PlanSummary(r, items.size) }
             if (encoders.size > 1) item { EncoderChoice(encoders, r.optString("encoder_id"), onEncoder) }
+            r.optJSONObject("seeding")?.takeIf { it.optInt("count") > 0 }?.let { s ->
+                item { SeedingWarning(s.optInt("count"), s.optLong("bytes"), onEndSeeding) }
+            }
             if (items.isEmpty()) item {
                 Text(stringResource(R.string.lib_plan_empty), Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -805,6 +812,19 @@ private fun PlanSummary(r: JSONObject, count: Int) {
     HorizontalDivider()
 }
 
+/** Compression preview (agent 1.34.2+): files left out because they are still seeding, and the way to include them. */
+@Composable
+private fun SeedingWarning(count: Int, bytes: Long, onEnd: () -> Unit) {
+    Card(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+        Column(Modifier.padding(16.dp)) {
+            Text(stringResource(R.string.lib_seeding_title, count, humanBytes(bytes)), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.lib_seeding_text), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp))
+            Button(onEnd, Modifier.padding(top = 8.dp)) { Text(stringResource(R.string.lib_seeding_end)) }
+        }
+    }
+}
+
 /** Shrink preview (agent 1.7+): the encoders to choose from, each with what it saves and how long the computer works. */
 @Composable
 private fun EncoderChoice(encoders: List<JSONObject>, selected: String, onPick: (String) -> Unit) {
@@ -879,6 +899,8 @@ private fun PlanItem(kind: String, it: JSONObject) {
             val toCodec = it.optString("to_codec").uppercase().ifEmpty { if (kind == "modernize") "H.264" else "HEVC" }
             Text("$from → $toCodec" + (if (to > 0) " ${to}p" else "") + " · ${humanBytes(it.optLong("size"))} → ${humanBytes(it.optLong("est"))}",
                 style = small, color = dim)
+            if (it.optString("end_seeding").isNotEmpty())
+                Text(stringResource(R.string.lib_item_ends_seeding), style = small, color = MaterialTheme.colorScheme.tertiary)
         }
         "subs" -> {
             val locked = stringResource(R.string.lib_subs_locked)
