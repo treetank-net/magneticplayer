@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="pl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wszystkie serwery: prototyp</title>
+<style>
+  :root {
+    --page: #f4f3f7; --ink: #1c1b1f; --muted: #5d5b66; --line: #d9d7e0;
+    --phone: #141317; --surf: #1d1b20; --surf2: #2b2930; --surf3: #36343b;
+    --on: #e6e1e5; --onv: #cac4d0; --pri: #d0bcff; --onpri: #381e72; --pric: #4f378b;
+    --ok: #3fa96b; --warn: #f2b84b; --err: #f2b8b5; --scrim: rgba(0,0,0,.55);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --page: #0f0e12; --ink: #e6e1e5; --muted: #a9a4b2; --line: #2e2c33; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink); font: 15px/1.5 system-ui, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 48px 0 6px; padding-top: 16px; border-top: 1px solid var(--line); }
+  p.lead { color: var(--muted); max-width: 760px; margin: 0 0 8px; }
+  .note { color: var(--muted); max-width: 760px; margin: 4px 0 18px; }
+  .note b { color: var(--ink); }
+  .row { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+  figure { margin: 0; width: 300px; max-width: 100%; }
+  figcaption { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  figcaption b { color: var(--ink); }
+
+  /* telefon */
+  .ph { position: relative; width: 300px; max-width: 100%; height: 600px; background: var(--surf); color: var(--on);
+        border: 8px solid var(--phone); border-radius: 30px; overflow: hidden; display: flex; flex-direction: column;
+        font-size: 13px; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+  .sb { height: 22px; flex: none; display: flex; justify-content: space-between; padding: 3px 14px 0; font-size: 11px; color: var(--onv); }
+  .top { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 10px 8px 14px; }
+  .top .t { flex: 1; min-width: 0; }
+  .top .t1 { font-size: 17px; display: flex; align-items: center; gap: 4px; }
+  .top .t2 { font-size: 11px; }
+  .chev { color: var(--onv); font-size: 12px; }
+  .tb { color: var(--pri); font-size: 12px; padding: 6px 6px; white-space: nowrap; }
+  .ok { color: var(--ok); } .bad { color: var(--err); } .warn { color: var(--warn); } .mut { color: var(--onv); }
+  .body { flex: 1; overflow: hidden; padding: 4px 12px; display: flex; flex-direction: column; gap: 8px; }
+  .nav { flex: none; height: 62px; background: var(--surf2); display: flex; justify-content: space-around; align-items: center; font-size: 10px; color: var(--onv); }
+  .nav span { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .nav i { font-style: normal; font-size: 16px; padding: 1px 14px; border-radius: 12px; }
+  .nav .on { color: var(--on); } .nav .on i { background: var(--pric); }
+  .card { background: var(--surf2); border-radius: 12px; padding: 10px 12px; }
+  .card .h { font-weight: 600; }
+  .sm { font-size: 11px; color: var(--onv); }
+  .chip { display: inline-block; font-size: 10.5px; padding: 1px 7px; border-radius: 8px; border: 1px solid var(--surf3); color: var(--onv); margin-right: 3px; }
+  .chip.p { border-color: var(--pric); color: var(--pri); }
+  .btn { display: inline-block; padding: 7px 14px; border-radius: 18px; background: var(--pri); color: var(--onpri); font-weight: 600; font-size: 12px; }
+  .btn.t { background: var(--surf3); color: var(--on); }
+  .btn.o { background: none; border: 1px solid var(--surf3); color: var(--pri); }
+  .bar { height: 4px; border-radius: 2px; background: var(--surf3); overflow: hidden; }
+  .bar b { display: block; height: 100%; background: var(--pri); }
+  .scrim { position: absolute; inset: 0; background: var(--scrim); }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surf2); border-radius: 22px 22px 0 0; padding: 8px 0 14px; }
+  .sheet .grab { width: 32px; height: 4px; border-radius: 2px; background: var(--surf3); margin: 0 auto 10px; }
+  .sheet .st { padding: 0 18px 6px; font-weight: 600; font-size: 14px; }
+  .sheet .ss { padding: 0 18px 8px; font-size: 11px; color: var(--onv); }
+  .li { display: flex; gap: 10px; align-items: center; padding: 9px 18px; }
+  .li.sel { background: var(--surf3); }
+  .li .ic { width: 30px; height: 30px; border-radius: 15px; background: var(--surf3); display: grid; place-items: center; flex: none; font-size: 14px; }
+  .li.sel .ic { background: var(--pric); }
+  .li .x { flex: 1; min-width: 0; }
+  .li .r { font-size: 11px; }
+  .li.dim { opacity: .45; }
+  .div { height: 1px; background: var(--surf3); margin: 6px 0; }
+  .dlg { position: absolute; left: 18px; right: 18px; top: 120px; background: var(--surf3); border-radius: 24px; padding: 20px; }
+  .dlg .dt { font-size: 17px; margin-bottom: 10px; }
+  .dlg .dx { color: var(--onv); font-size: 12.5px; }
+  .dlg .da { display: flex; justify-content: flex-end; gap: 16px; margin-top: 16px; color: var(--pri); font-weight: 600; font-size: 12.5px; }
+  .dlg .da .danger { color: var(--err); }
+  .warnbox { background: rgba(242,184,75,.12); border: 1px solid rgba(242,184,75,.45); border-radius: 10px; padding: 8px 10px; color: var(--on); margin-top: 10px; font-size: 12px; }
+  .center { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 10px; padding: 0 16px; }
+  .big { font-size: 42px; }
+  .field { border: 1px solid var(--surf3); border-radius: 6px; padding: 9px 10px; color: var(--onv); font-size: 12px; }
+  .field b { display: block; font-weight: 400; font-size: 10px; color: var(--pri); margin-bottom: 2px; }
+  .qr { width: 150px; height: 150px; margin: 6px auto; border: 6px solid #fff; background:
+        repeating-conic-gradient(#111 0 25%, #fff 0 50%) 0 0/18px 18px; border-radius: 6px; position: relative; }
+  .qr::after { content: ""; position: absolute; inset: 44px; background: #fff; }
+  .term { width: 300px; max-width: 100%; background: #101014; color: #c9f0c9; border-radius: 10px; padding: 12px; font: 11.5px/1.5 ui-monospace, Menlo, monospace; box-shadow: 0 10px 30px rgba(0,0,0,.18); }
+  .term .q { width: 110px; height: 110px; margin: 8px 0; background: repeating-conic-gradient(#ddd 0 25%, #101014 0 50%) 0 0/14px 14px; }
+  .player { background: #000; height: 150px; border-radius: 10px; display: grid; place-items: center; color: #777; }
+  .seek { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--onv); }
+  .seek .bar { flex: 1; }
+  .ctrls { display: flex; justify-content: center; gap: 14px; font-size: 22px; }
+  .snack { position: absolute; left: 10px; right: 10px; bottom: 72px; background: var(--on); color: var(--surf); border-radius: 6px; padding: 10px 12px; font-size: 12px; display: flex; justify-content: space-between; }
+  .snack b { color: var(--pric); }
+  table { border-collapse: collapse; margin: 8px 0 0; font-size: 14px; max-width: 760px; }
+  td, th { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-weight: 600; }
+  ol.dec li { margin-bottom: 6px; }
+</style>
+<style>
+.cv{width:78px;height:117px;border-radius:8px;background:linear-gradient(160deg,#6b4fa8,#20162e 70%,#050608);position:relative;flex:none;display:flex;align-items:flex-end;padding:5px;font-weight:800;font-size:10px;color:#fff}
+.cv.b{background:linear-gradient(160deg,#2f7a5a,#10241b 70%,#050608)} .cv.c{background:linear-gradient(160deg,#a8574f,#2e1816 70%,#050608)}
+.cv .s{position:absolute;top:4px;right:4px;font-size:8.5px;font-weight:700;background:rgba(0,0,0,.6);border-radius:4px;padding:1px 4px}
+.cv .d{position:absolute;top:4px;left:4px;font-size:9px;background:rgba(0,0,0,.6);border-radius:50%;width:15px;height:15px;text-align:center}
+.cvr{display:flex;gap:8px;overflow:hidden} .cm{font-size:10px;color:var(--onv);margin-top:3px;width:78px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:var(--surf2);border-radius:18px 18px 0 0;padding:10px 14px 18px}
+.scrim{position:absolute;inset:0;background:var(--scrim)}
+.li{display:flex;align-items:center;gap:10px;padding:9px 4px;border-radius:10px} .li.sel{background:var(--surf3)}
+.li .n{flex:1} .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);display:inline-block}
+.dot.off{background:#777} .ban{background:#3a2f12;color:#f2d38b;border-radius:10px;padding:7px 10px;font-size:11.5px}
+.tr{background:var(--surf2);border-radius:10px;padding:8px 10px} .bar{height:4px;background:var(--surf3);border-radius:2px;margin-top:5px}
+.bar i{display:block;height:4px;background:var(--pri);border-radius:2px}
+</style></head><body><main>
+<h1>„Wszystkie” w przełączniku serwerów</h1>
+<p class="lead">Punkt 5 planu (etap 2 z <code>docs/plan-multi-server.md</code>). Biblioteka i Pobieranie mogą pokazywać wszystkie serwery naraz. Wybór jednego serwera działa jak dziś. Serwery tylko z ekranem (bez plików) się tu nie liczą.</p>
+
+<h2>1. Przełącznik u góry</h2>
+<div class="row">
+<figure><div class="ph"><div class="sb"><span>12:00</span><span>▮▮ 100%</span></div>
+<div class="top"><div class="t"><div class="t1">Wszystkie <span class="chev">▾</span></div><div class="t2 ok">2 z 3 serwerów działa</div></div></div>
+<div class="body"></div><div class="scrim"></div>
+<div class="sheet"><div class="sm" style="margin-bottom:6px">Serwery</div>
+<div class="li sel"><span>⧉</span><div class="n"><div class="h">Wszystkie</div><div class="sm">Biblioteka i Pobieranie ze wszystkich naraz</div></div>✓</div>
+<div class="li"><span class="dot"></span><div class="n">jmpc<div class="sm">działa · pliki + ekran</div></div></div>
+<div class="li"><span class="dot"></span><div class="n">laptop<div class="sm">działa · pliki</div></div></div>
+<div class="li"><span class="dot off"></span><div class="n">pc-gabinet<div class="sm">uśpiony</div></div><span class="tb">Obudź</span></div>
+<div style="margin-top:8px"><span class="btn t">Obudź wszystkie</span> <span class="tb">Zarządzaj…</span></div>
+</div></div>
+<figcaption><b>„Wszystkie” jest pierwsze na liście</b>, tylko gdy masz co najmniej dwa serwery z plikami. Obok uśpionego serwera jest „Obudź”, a pod listą „Obudź wszystkie”. Wybór zostaje zapamiętany.</figcaption></figure>
+</div>
+
+<h2>2. Biblioteka: Odkrywaj</h2>
+<div class="row">
+<figure><div class="ph"><div class="sb"><span>12:00</span><span>▮▮ 100%</span></div>
+<div class="top"><div class="t"><div class="t1">Wszystkie <span class="chev">▾</span></div><div class="t2 ok">2 z 3 serwerów działa</div></div></div>
+<div class="body">
+<div class="ban">pc-gabinet śpi: jego tytuły są z ostatniej synchronizacji (wczoraj) · <b>Obudź</b></div>
+<div class="h">Kontynuuj oglądanie</div>
+<div class="cvr"><div><div class="cv">Sintel<span class="s">jmpc</span></div><div class="cm">S1 E4 · zostało 12 min</div></div>
+<div><div class="cv b">Big Buck Bunny<span class="s">laptop</span><span class="d">✓</span></div><div class="cm">8 min</div></div></div>
+<div class="h">Nowe na dyskach</div>
+<div class="cvr"><div><div class="cv c">Night of the Living Dead<span class="s">2×</span></div><div class="cm">1968 · jmpc, laptop</div></div>
+<div><div class="cv" style="filter:grayscale(.8)">Nosferatu<span class="s">pc-gabinet</span></div><div class="cm">1922 · uśpiony</div></div>
+<div><div class="cv b">Tears of Steel<span class="s">jmpc</span></div><div class="cm">2012</div></div></div>
+</div>
+<div class="nav"><span class="on"><i>▦</i>Biblioteka</span><span><i>↓</i>Pobieranie</span><span><i>▣</i>Na telefonie</span><span><i>◎</i>Pilot</span><span><i>⚙</i>Ustawienia</span></div></div>
+<figcaption><b>Jedna lista z rzędami jak dziś</b>, a na okładce w rogu nazwa serwera. Ten sam tytuł na dwóch serwerach (to samo IMDb) pokazuje się raz, z dopiskiem „2×”. Tytuły z uśpionego serwera są wyszarzone i pochodzą z ostatniej synchronizacji (katalog z pamięci telefonu); stuknięcie budzi serwer.</figcaption></figure>
+
+<figure><div class="ph"><div class="sb"><span>12:00</span><span>▮▮ 100%</span></div>
+<div class="top"><div class="t"><div class="t1">‹ Night of the Living Dead</div></div></div>
+<div class="body">
+<div class="cv c" style="width:100%;height:150px;font-size:16px">Night of the Living Dead</div>
+<div class="sm">1968 · 96 min · horror</div>
+<div class="card"><div class="h">Na serwerach</div>
+<div class="li sel"><span class="dot"></span><div class="n">jmpc<div class="sm">Filmy (My Passport) · 1080p · PL napisy</div></div>▶</div>
+<div class="li"><span class="dot"></span><div class="n">laptop<div class="sm">Filmy · 480p</div></div>▶</div></div>
+<div><span class="btn">▶ Odtwórz (jmpc)</span> <span class="btn t">Pobierz na telefon</span></div>
+</div><div class="nav"><span class="on"><i>▦</i>Biblioteka</span><span><i>↓</i>Pobieranie</span><span><i>▣</i>Na telefonie</span><span><i>◎</i>Pilot</span><span><i>⚙</i>Ustawienia</span></div></div>
+<figcaption><b>Ekran tytułu wymienia, gdzie leży kopia.</b> „Odtwórz” bierze lepszą kopię z działającego serwera: wyższą rozdzielczość, a przy remisie tę z polskimi napisami. Pozycja oglądania jest wspólna dla tytułu, niezależnie od serwera.</figcaption></figure>
+</div>
+
+<h2>3. Pobieranie</h2>
+<div class="row">
+<figure><div class="ph"><div class="sb"><span>12:00</span><span>▮▮ 100%</span></div>
+<div class="top"><div class="t"><div class="t1">Wszystkie <span class="chev">▾</span></div><div class="t2 ok">2 z 3 serwerów działa</div></div><span class="tb">+ Magnet</span></div>
+<div class="body">
+<div class="sm">jmpc · 2 torrenty</div>
+<div class="tr">Sintel (2010) 1080p<div class="sm">62% · 4,1 MB/s · 3 min</div><div class="bar"><i style="width:62%"></i></div></div>
+<div class="tr">Big Buck Bunny<div class="sm">udostępnia · 0,2 MB/s</div></div>
+<div class="sm">laptop · 1 torrent</div>
+<div class="tr">Tears of Steel<div class="sm">wstrzymany</div></div>
+<div class="sm">pc-gabinet · uśpiony <span class="tb">Obudź</span></div>
+</div><div class="nav"><span><i>▦</i>Biblioteka</span><span class="on"><i>↓</i>Pobieranie</span><span><i>▣</i>Na telefonie</span><span><i>◎</i>Pilot</span><span><i>⚙</i>Ustawienia</span></div></div>
+<figcaption><b>Torrenty pogrupowane po serwerach.</b> Nowy magnet trafia na serwer, który go rozpozna i ma najwięcej miejsca w folderze z pasującym tagiem. W okienku dodawania widać, gdzie trafi („Film → Filmy na jmpc”), i można to zmienić.</figcaption></figure>
+</div>
+
+<h2>Bez zmian</h2>
+<p class="note">Zakładka „Foldery” w Bibliotece oraz „Dyski i porządki” zawsze dotyczą jednego serwera. W trybie „Wszystkie” pokazują najpierw listę serwerów do wyboru. Pilot i Na telefonie działają tak jak dziś.</p>
+<p class="note"><b>Do decyzji:</b> (a) czy tytuł z dwóch serwerów łączyć w jedną okładkę („2×”), czy pokazywać obie; (b) czy „Wszystkie” ma być domyślne, gdy dochodzi drugi serwer z plikami.</p>
+</main></body></html>

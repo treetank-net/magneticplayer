@@ -262,7 +262,7 @@ private fun RootsScreen(api: Api, snack: SnackbarHostState, onPlayingOnPc: () ->
         val tf = tagFilter
         if (tf != null && srv.hasJobsV2 && !srv.isGuest) {
             val label = tagLabel(tf)
-            IconButton({ JobsNav.openOptimise(api.srv.key, JobScope(tag = tf, label = label)) }) {
+            TipIconButton(stringResource(R.string.job_optimise), { JobsNav.openOptimise(api.srv.key, JobScope(tag = tf, label = label)) }) {
                 Icon(Icons.Filled.AutoFixHigh, stringResource(R.string.job_optimise))
             }
         }
@@ -322,8 +322,8 @@ private fun RootsScreen(api: Api, snack: SnackbarHostState, onPlayingOnPc: () ->
                                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                         }
-                        if (manage) IconButton({ editing = r }) { Icon(Icons.Filled.Edit, stringResource(R.string.media_lib_edit)) }
-                        IconButton({ removing = r }) { Icon(Icons.Filled.Delete, stringResource(R.string.media_cd_remove_from_library)) }
+                        if (manage) TipIconButton(stringResource(R.string.media_lib_edit), { editing = r }) { Icon(Icons.Filled.Edit, stringResource(R.string.media_lib_edit)) }
+                        TipIconButton(stringResource(R.string.media_cd_remove_from_library), { removing = r }) { Icon(Icons.Filled.Delete, stringResource(R.string.media_cd_remove_from_library)) }
                     }
                 }
             }
@@ -744,7 +744,7 @@ private fun DirScreen(
     }
     Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
-            IconButton(onUp) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up)) }
+            TipIconButton(stringResource(R.string.media_cd_up), onUp) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up)) }
             Column(Modifier.weight(1f)) {
                 // "jmpc: Seriale (disk)": with several servers the path alone ("/") didn't say where this is
                 val where = listOfNotNull(srv.name.takeIf { Servers.all(ctx).size > 1 }, RootNames.get(srv.key, root)).joinToString(": ")
@@ -753,10 +753,10 @@ private fun DirScreen(
                 Text(if (path.isEmpty()) "/" else path, style = MaterialTheme.typography.titleSmall, maxLines = 2,
                     overflow = TextOverflow.StartEllipsis)
             }
-            if (srv.hasSubsGetTask && !srv.isGuest) IconButton({ subsGet = true }) {
+            if (srv.hasSubsGetTask && !srv.isGuest) TipIconButton(stringResource(R.string.subs_get_title), { subsGet = true }) {
                 Icon(Icons.Filled.Subtitles, stringResource(R.string.subs_get_title))
             }
-            if (srv.libraryTasks && !srv.isGuest) IconButton({ shrinking = true }) {
+            if (srv.libraryTasks && !srv.isGuest) TipIconButton(stringResource(R.string.lib_shrink_folder), { shrinking = true }) {
                 Icon(Icons.Filled.Compress, stringResource(R.string.lib_shrink_folder))
             }
             // jobs on this folder as a whole: Optimise (E2 with the folder as the scope, plan stage 3), move it to another
@@ -764,7 +764,7 @@ private fun DirScreen(
             val jobs = srv.hasJobsV2 && !srv.isGuest
             val wholeJobs = srv.libraryTasks && !srv.isGuest && path.isNotEmpty()
             if (jobs || wholeJobs) Box {
-                IconButton({ more = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.lib_folder_more)) }
+                TipIconButton(stringResource(R.string.lib_folder_more), { more = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.lib_folder_more)) }
                 DropdownMenu(more, { more = false }) {
                     if (jobs) DropdownMenuItem({ Text(stringResource(R.string.s35_optimise_folder)) }, {
                         more = false

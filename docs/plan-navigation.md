@@ -176,6 +176,9 @@ download "Shrink" step uses the same quality names.
    on every icon-only button, and text only where an icon would be ambiguous (e.g. "Optimise" is fine as the wand;
    the download-to-phone icon vs download-on-server must not look alike).
 
+Built (next app): (5) the long-press name on every icon-only button (`Tips.kt`: `Tip`, `TipIconButton`); the Server
+tab's server icon keeps it apart from "download to the phone".
+
 Follow-up (same day): (1) the Server tab is laid out **like the Library: segments**, or as collapsible sections;
 "there are probably many options" — both variants go on the prototype. (4) Yes, and the fixed rows may move too:
 **row order follows what the household opens** (often opens a franchise/genre/person → that row moves up). (5)

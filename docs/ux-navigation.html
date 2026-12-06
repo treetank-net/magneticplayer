@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="pl"><head><meta charset="utf-8"><title>MagneticPlayer — mapa widoków (propozycja)</title>
+<style>
+:root{--bg:#121417;--card:#1d2126;--card2:#262b31;--fg:#e8eaed;--dim:#9aa0a6;--acc:#8ab4f8;--ok:#81c995;--warn:#fdd663;--bad:#f28b82;--ter:#d7aefb}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,sans-serif;background:#0b0c0e;color:var(--fg)}
+h1{font-size:22px;margin:24px 24px 4px}h2{font-size:18px;margin:32px 24px 8px;border-top:1px solid #333;padding-top:20px}
+p.lead{margin:0 24px 8px;color:var(--dim);max-width:1100px}
+.row{display:flex;gap:24px;flex-wrap:wrap;padding:8px 24px;align-items:flex-start}
+.col{flex:1;min-width:420px}
+pre{background:var(--card);padding:14px;border-radius:10px;font-size:12.5px;line-height:1.5;overflow:auto;margin:0}
+.bad{color:var(--bad)}.ok{color:var(--ok)}.warn{color:var(--warn)}.dim{color:var(--dim)}.acc{color:var(--acc)}
+.phone{width:340px;height:720px;background:var(--bg);border:2px solid #333;border-radius:26px;overflow:hidden;display:flex;flex-direction:column;flex:none}
+.cap{font-size:12px;color:var(--dim);width:340px;margin-top:6px}
+.hdr{padding:10px 14px 8px;background:#181b1f;display:flex;align-items:center;gap:8px}
+.hdr .t{font-weight:600}.hdr .s{font-size:11px;color:var(--ok)}
+.pill{margin-left:auto;background:#2b3a52;color:var(--acc);border-radius:14px;padding:3px 10px;font-size:12px;white-space:nowrap}
+.body{flex:1;overflow:hidden;padding:10px 12px}
+.nav{display:flex;justify-content:space-around;padding:8px 0;background:#181b1f;font-size:11px;color:var(--dim)}
+.nav b{color:var(--acc);font-weight:500}
+.seg{display:flex;background:var(--card);border-radius:18px;padding:3px;margin-bottom:10px;font-size:12px}
+.seg span{flex:1;text-align:center;padding:5px 0;border-radius:15px}.seg .on{background:#394457;color:var(--fg)}
+.card{background:var(--card);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.card h4{margin:0 0 4px;font-size:13px}.card .l{font-size:12px;color:var(--dim)}
+.bar{height:5px;background:#333;border-radius:3px;margin:6px 0}.bar i{display:block;height:100%;background:var(--acc);border-radius:3px}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.b{background:#394457;border-radius:16px;padding:5px 11px;font-size:12px}.b.p{background:var(--acc);color:#111}.b.o{background:none;border:1px solid #555}
+.chips span{display:inline-block;background:var(--card2);border-radius:12px;padding:2px 8px;font-size:11px;margin:0 4px 4px 0}
+.li{display:flex;justify-content:space-between;padding:9px 2px;border-bottom:1px solid #2a2e33;font-size:13px}.li .l{color:var(--dim);font-size:11px}
+.sec{font-size:11px;letter-spacing:.06em;color:var(--dim);margin:10px 2px 4px}
+.cover{height:118px;background:linear-gradient(135deg,#3a3550,#20303a);border-radius:10px;display:flex;align-items:flex-end;padding:10px;font-weight:600;font-size:17px;margin-bottom:8px}
+.tag{font-size:10px;border-radius:8px;padding:1px 6px;background:#2d3a2d;color:var(--ok);margin-left:4px}
+.note{background:#24221a;border-left:3px solid var(--warn);padding:8px 10px;border-radius:6px;font-size:12px;margin:6px 24px;max-width:1100px}
+table{border-collapse:collapse;margin:0 24px;font-size:13px;max-width:1100px}td,th{border-bottom:1px solid #333;padding:6px 10px;text-align:left;vertical-align:top}th{color:var(--dim);font-weight:500}
+</style></head><body>
+<h1>Mapa widoków: dziś i propozycja</h1>
+<p class="lead">Zasada propozycji: <b>zakładki to czynności</b> (oglądam, zdobywam, noszę na telefonie, steruję), <b>serwer to miejsce</b> (dyski, praca w tle, porządki, automaty, foldery, urządzenia, aktualizacje), <b>Ustawienia to tylko preferencje</b>. Przykłady tytułów: filmy z domeny publicznej.</p>
+
+<h2>1. Mapa</h2>
+<div class="row">
+<div class="col"><div class="sec">DZIŚ</div><pre>
+Nagłówek: serwer ▾ · stan · Obudź/Uśpij · ⋮
+├─ <b>Biblioteka</b>
+│   ├─ Odkrywaj ── kafel „Chcę obejrzeć” · ~11 rzędów <span class="bad">(≈5 ekranów)</span>
+│   ├─ Przeglądaj → Wyniki <span class="dim">(sortowanie: ukryty cykl)</span>
+│   ├─ Foldery ─── karta „Dyski i porządki” <span class="bad">(znika przy filtrze)</span>
+│   │    ├─ Dyski i porządki <span class="bad">(15 pozycji, 2,5 ekranu)</span>
+│   │    │    └─ zadanie → podgląd → <b>Praca w tle</b> <span class="bad">← tylko tędy</span>
+│   │    └─ folder ✎ ustawienia · 🗑 · profil · „Zmniejsz ten folder”
+│   ├─ strona tytułu → Optymalizacja → zadanie → podgląd
+│   └─ Chcę obejrzeć <span class="bad">(tylko z kafla i ostatniego rzędu)</span>
+├─ <b>Pobieranie</b> ── odkładanie · torrenty · „Po pobraniu” <span class="bad">(pod zgięciem)</span> · odkładanie
+├─ <b>Na telefonie</b>
+├─ <b>Pilot</b> <span class="bad">(bez drogi do tytułu; Wstecz zamyka apkę)</span>
+└─ <b>Ustawienia</b> ── Serwery <span class="bad">(cały 1. ekran)</span> · Szukanie · Na telefonie · Inne
+     └─ szczegóły serwera: <span class="bad">okienko na 2–3 ekrany</span>
+</pre></div>
+<div class="col"><div class="sec">PROPOZYCJA</div><pre>
+Nagłówek: serwer ▾ · stan · <span class="acc">[⟳ Kompresja 51 %]</span> · ⋮
+│  nazwa serwera → <b>Strona serwera</b>; pigułka → <b>Praca w tle</b>
+├─ <b>Biblioteka</b>
+│   ├─ Odkrywaj ── <span class="ok">do 6 rzędów</span>, „Więcej” → Przeglądaj
+│   ├─ Przeglądaj → Wyniki <span class="ok">(filtry i sortowanie w arkuszu)</span>
+│   ├─ <span class="ok">Moja lista</span> ── Chcę obejrzeć
+│   ├─ Foldery ─── <span class="ok">tylko przeglądanie</span>
+│   └─ strona tytułu <span class="ok">(jeden układ, podpisane przyciski)</span>
+├─ <b>Pobieranie</b> ── <span class="ok">jedna lista</span>: karta torrenta + kroki po pobraniu
+│     FAB: Wklej magnet · Szukaj w Internet Archive
+├─ <b>Na telefonie</b>
+├─ <b>Pilot</b> ── <span class="ok">„Strona tytułu”; Wstecz wraca tam, skąd przyszedłeś</span>
+├─ <b>Ustawienia</b> ── <span class="ok">tylko preferencje</span>: Odtwarzanie · Napisy · Pobieranie
+│     · Na tym telefonie · Wyszukiwarki · O aplikacji i aktualizacje
+└─ <span class="acc"><b>Strona serwera</b></span> (nowa)
+      stan · Praca w tle · Dyski i porządki · Automaty na serwerze
+      · Foldery biblioteki (admin) · Urządzenia i parowanie · Aktualizacje
+</pre></div>
+</div>
+
+<h2>2. Najważniejsze ekrany w propozycji</h2>
+<div class="row">
+
+<div><div class="phone">
+ <div class="hdr"><div><div class="t">jmpc ▾</div><div class="s">● działa · pliki, ekran</div></div><span class="pill">⟳ Kompresja 51 %</span></div>
+ <div class="body">
+  <div class="seg"><span class="on">Odkrywaj</span><span>Przeglądaj</span><span>Moja lista</span><span>Foldery</span></div>
+  <div class="cover">Sintel <span class="tag">NOWE</span></div>
+  <div class="sec">OGLĄDAJ DALEJ</div><div class="chips"><span>Big Buck Bunny · 0:42</span><span>Night of the Living Dead · 1:02</span></div>
+  <div class="sec">CHCĘ OBEJRZEĆ · 7</div><div class="chips"><span>3 na dyskach</span><span>1 pobiera się</span><span>3 do zdobycia</span></div>
+  <div class="sec">OSTATNIO DODANE</div><div class="chips"><span>↓ Nosferatu 42 %</span><span>Sintel</span><span>Tears of Steel</span></div>
+  <div class="sec">PODOBNE DO „SINTEL”</div><div class="chips"><span>…</span><span>…</span></div>
+  <div class="sec">KOMEDIA</div><div class="chips"><span>…</span></div>
+  <div class="sec">NIE MASZ, A PASUJE</div><div class="chips"><span>…</span></div>
+  <div class="b o" style="display:inline-block;margin-top:6px">Więcej w Przeglądaj ›</div>
+ </div>
+ <div class="nav"><b>Biblioteka</b><span>Pobieranie</span><span>Na telefonie</span><span>Pilot</span><span>Ustawienia</span></div>
+</div><div class="cap"><b>Biblioteka.</b> „Moja lista” jako czwarty segment. Pigułka w nagłówku pokazuje, że serwer pracuje, i prowadzi wprost do „Praca w tle”. Odkrywaj ma najwyżej 6 rzędów.</div></div>
+
+<div><div class="phone">
+ <div class="hdr"><span>←</span><div><div class="t">jmpc</div><div class="s">● działa · Linux · 2 dyski</div></div><span class="b o" style="margin-left:auto">Uśpij</span></div>
+ <div class="body">
+  <div class="sec">PRACA W TLE</div>
+  <div class="card"><h4>Kompresja · Sintel (2010)</h4><div class="bar"><i style="width:99%"></i></div>
+   <div class="l"><span class="warn">Sprawdzam wynik…</span> (dekoduję całość, ok. 2 min) · karta graficzna</div>
+   <div class="btns"><span class="b">Wstrzymaj</span><span class="b o">Anuluj…</span></div></div>
+  <div class="li"><span>W kolejce: 1 · Ostatnio: 3, 1 z błędem</span><span>›</span></div>
+  <div class="sec">DYSKI</div>
+  <div class="card"><div class="l">TOSHIBA · 412 GB wolne z 2 TB</div><div class="bar"><i style="width:80%;background:var(--warn)"></i></div>
+  <div class="l">My Passport · 1,1 TB wolne z 4 TB</div><div class="bar"><i style="width:72%"></i></div></div>
+  <div class="li"><span>Dyski i porządki<br><span class="l">układ, rozkład, duplikaty, kosz, kodowanie</span></span><span>›</span></div>
+  <div class="li"><span>Automaty na serwerze<br><span class="l">po pobraniu, napisy dla nowych, naprawa dźwięku, kosz 14 dni</span></span><span>›</span></div>
+  <div class="li"><span>Foldery biblioteki<br><span class="l">dodaj, tagi, kto widzi, profil, kopie</span></span><span>›</span></div>
+  <div class="li"><span>Urządzenia i parowanie<br><span class="l">4 urządzenia · sparuj kolejne</span></span><span>›</span></div>
+  <div class="li"><span>Aktualizacje serwera<br><span class="l">agent 1.34.2 · automatycznie</span></span><span>›</span></div>
+ </div>
+ <div class="nav"><b>Biblioteka</b><span>Pobieranie</span><span>Na telefonie</span><span>Pilot</span><span>Ustawienia</span></div>
+</div><div class="cap"><b>Strona serwera</b> (nowa). Otwiera się z nazwy serwera w nagłówku i z powiadomień. Wszystko o maszynie w jednym miejscu: dziś to są karta w Folderach, okienko szczegółów serwera i kawałki Ustawień. Widać etap „Sprawdzam wynik”.</div></div>
+
+<div><div class="phone">
+ <div class="hdr"><span>←</span><div class="t">Biblioteka › Filmy</div></div>
+ <div class="body">
+  <div class="cover">Night of the Living Dead</div>
+  <div class="l dim" style="font-size:12px">1968 · 96 min · ★ 7,8 · <span class="chips"><span>Horror</span><span>#klasyka</span></span></div>
+  <div class="card" style="margin-top:8px"><div class="l"><span class="ok">● Na dysku</span> · TOSHIBA · 1,4 GB · napisy PL, EN</div></div>
+  <div class="btns"><span class="b p">▶ Wznów od 1:02:10</span><span class="b">Na ekranie…</span><span class="b">Na telefon</span><span class="b">♡ Chcę obejrzeć</span><span class="b o">⋮</span></div>
+  <div class="sec">OBEJRZYJ NA</div><div class="chips"><span>Internet Archive</span><span>Tubi</span></div>
+  <div class="sec">OPIS</div><div class="l" style="font-size:12px">Grupa ludzi chroni się w wiejskim domu…</div>
+  <div class="sec">OBSADA · PODOBNE</div><div class="chips"><span>…</span><span>…</span></div>
+  <div class="li"><span>Pliki i kopie<br><span class="l">serwer, dysk, kopie na telefonie, kroki po pobraniu</span></span><span>▾</span></div>
+  <div class="card" style="margin-top:8px"><div class="l">⋮ zawiera: Optymalizacja… · Napisy… · Otwórz w VLC · Otwórz folder · Co dalej?</div></div>
+ </div>
+ <div class="nav"><b>Biblioteka</b><span>Pobieranie</span><span>Na telefonie</span><span>Pilot</span><span>Ustawienia</span></div>
+</div><div class="cap"><b>Strona tytułu.</b> Najpierw stan, zaraz pod nim podpisane przyciski. „Chcę obejrzeć” jest w głównym rzędzie, a „Co dalej?” jako przycisk w ⋮. Kopie, serwery i kroki po pobraniu są zwinięte w „Pliki i kopie”: dziś to 4 osobne karty nad „Chcę obejrzeć”.</div></div>
+
+<div><div class="phone">
+ <div class="hdr"><div><div class="t">jmpc ▾</div><div class="s">● działa</div></div><span class="pill">↓ 2</span></div>
+ <div class="body">
+  <div class="card" style="background:#1f2a22"><div class="l">📥 3 filmy z telefonu czekają na odłożenie ›</div></div>
+  <div class="card"><h4>Nosferatu (1922)</h4><div class="bar"><i style="width:42%"></i></div>
+   <div class="l">Pobieranie 42 % · zostało 12 min</div>
+   <div class="chips" style="margin-top:4px"><span>potem: Przenieś</span><span>Napisy</span><span>Zmniejsz?</span></div></div>
+  <div class="card"><h4>Sintel (2010)</h4><div class="bar"><i style="width:100%;background:var(--ok)"></i></div>
+   <div class="l"><span class="ok">Pobrane</span> · udostępnia dalej</div>
+   <div class="chips" style="margin-top:4px"><span>✓ Przeniesione</span><span>✓ Napisy PL</span><span class="warn">Zmniejszyć? Tak / Nie</span></div></div>
+  <div class="card"><h4>Tears of Steel (2012)</h4><div class="bar"><i style="width:7%;background:var(--bad)"></i></div>
+   <div class="l"><span class="bad">Brak źródeł · 7 %</span> · od 2 dni nikt nie udostępnia</div></div>
+  <div class="btns" style="justify-content:flex-end;margin-top:30px"><span class="b">🔎 Internet Archive</span><span class="b p">🧲 Wklej magnet</span></div>
+ </div>
+ <div class="nav"><span>Biblioteka</span><b>Pobieranie</b><span>Na telefonie</span><span>Pilot</span><span>Ustawienia</span></div>
+</div><div class="cap"><b>Pobieranie.</b> Jedna lista, w której kroki po pobraniu siedzą na karcie swojego torrenta. Słowa stanu są takie same jak na stronie tytułu, a „Brak źródeł” widać także tutaj. Odkładanie plików z telefonu to jeden baner.</div></div>
+
+<div><div class="phone">
+ <div class="hdr"><div class="t">Ustawienia</div></div>
+ <div class="body">
+  <div class="li"><span>Serwery<br><span class="l">jmpc, laptop · dodaj, zmień</span></span><span>›</span></div>
+  <div class="sec">NA TYM TELEFONIE</div>
+  <div class="li"><span>Odtwarzanie<br><span class="l">bufor, ekran, aplikacje na Chromecaście</span></span><span>›</span></div>
+  <div class="li"><span>Napisy<br><span class="l">języki, OpenSubtitles (konto na serwerze jmpc)</span></span><span>›</span></div>
+  <div class="li"><span>Pobieranie<br><span class="l">oglądanie w trakcie, magnety idą na: pytaj, gdy torrent skończy</span></span><span>›</span></div>
+  <div class="li"><span>Miejsce na telefonie<br><span class="l">do 20 GB · okładki</span></span><span>›</span></div>
+  <div class="sec">WSPÓLNE DLA DOMU (NA SERWERZE JMPC)</div>
+  <div class="li"><span>Wyszukiwarki</span><span>›</span></div>
+  <div class="li"><span>Gdzie obejrzeć</span><span>›</span></div>
+  <div class="sec">INNE</div>
+  <div class="li"><span>O aplikacji i aktualizacje<br><span class="l">v1.261206.1732 · wyślij apkę</span></span><span>›</span></div>
+ </div>
+ <div class="nav"><span>Biblioteka</span><span>Pobieranie</span><span>Na telefonie</span><span>Pilot</span><b>Ustawienia</b></div>
+</div><div class="cap"><b>Ustawienia</b> mieszczą się na jednym ekranie. Widać, co jest na tym telefonie, a co wspólne dla domu i na którym serwerze. Serwery to jeden wiersz, ich szczegóły są na Stronie serwera. „Po pobraniu” na serwerze przechodzi do „Automatów”.</div></div>
+</div>
+
+<h2>2b. Zakładka „Serwer” (Pobieranie + serwer): trzy warianty</h2>
+<p class="lead">Nazwa serwera w nagłówku dalej przełącza serwery, a pigułka i powiadomienia serwera prowadzą do tej zakładki. Moja rekomendacja: <b>A</b>. Działa jak Biblioteka, więc niczego nowego nie trzeba się uczyć, a licznik w segmencie „W tle” mówi, że coś trwa.</p>
+<div class="row"><div><div class="phone"><div class="hdr"><div><div class="t">jmpc ▾</div><div class="s">● działa · 2 dyski</div></div><span class="pill">⟳ Kompresja 99 %</span></div><div class="body">
+<div class="seg"><span class="on">Pobieranie</span><span>W tle · 1</span><span>Dyski</span><span>Więcej</span></div>
+<div class="card"><h4>Nosferatu (1922)</h4><div class="bar"><i style="width:42%"></i></div><div class="l">Pobieranie 42 % · zostało 12 min</div><div class="chips" style="margin-top:4px"><span>potem: Przenieś</span><span>Napisy</span></div></div>
+<div class="card"><h4>Tears of Steel (2012)</h4><div class="bar"><i style="width:7%;background:var(--bad)"></i></div><div class="l"><span class="bad">Brak źródeł · 7 %</span></div></div>
+<div class="card" style="background:#1f2a22"><div class="l">📥 3 filmy z telefonu czekają na odłożenie ›</div></div>
+<div class="btns" style="justify-content:flex-end;margin-top:40px"><span class="b">🔎 Internet Archive</span><span class="b p">🧲 Wklej magnet</span></div>
+</div><div class="nav"><span>Biblioteka</span><b>Serwer</b><span>Na telefonie</span><span>Pilot</span><span>Ustawienia</span></div></div><div class="cap"><b>Wariant A: segmenty jak w Bibliotece.</b> Pobieranie · W tle (z licznikiem) · Dyski (dyski i porządki, kodowanie) · Więcej (automaty, foldery biblioteki, urządzenia, aktualizacje). Pigułka w nagłówku otwiera segment „W tle”. Jeden ekran na raz, mało przewijania. Minus: to, co dzieje się w tle, jest ukryte za segmentem, ale licznik w nazwie segmentu temu zaradza.</div></div><div><div class="phone"><div class="hdr"><div><div class="t">jmpc ▾</div><div class="s">● działa · 2 dyski</div></div><span class="pill">⟳ Kompresja 99 %</span></div><div class="body">
+<div class="li"><span><b>▾ Pobieranie · 2</b></span><span class="l">1 stoi</span></div>
+<div class="card"><h4>Nosferatu (1922)</h4><div class="bar"><i style="width:42%"></i></div><div class="l">Pobieranie 42 % · zostało 12 min</div><div class="chips" style="margin-top:4px"><span>potem: Przenieś</span><span>Napisy</span></div></div>
+<div class="card"><h4>Tears of Steel (2012)</h4><div class="bar"><i style="width:7%;background:var(--bad)"></i></div><div class="l"><span class="bad">Brak źródeł · 7 %</span></div></div>
+<div class="li"><span><b>▾ Praca w tle · 1</b></span><span class="l">1 w kolejce</span></div>
+<div class="card"><h4>Kompresja · Sintel (2010)</h4><div class="bar"><i style="width:99%"></i></div><div class="l"><span class="warn">Sprawdzam wynik…</span> · ok. 2 min</div></div>
+<div class="li"><span><b>▸ Dyski i porządki</b></span><span class="l">TOSHIBA 80 % zajęte</span></div>
+<div class="li"><span><b>▸ Automaty na serwerze</b></span><span class="l">po pobraniu: 2 zestawy</span></div>
+<div class="li"><span><b>▸ Foldery biblioteki</b></span><span class="l">6</span></div>
+<div class="li"><span><b>▸ Urządzenia i aktualizacje</b></span><span class="l">4 · agent 1.34.2</span></div>
+</div><div class="nav"><span>Biblioteka</span><b>Serwer</b><span>Na telefonie</span><span>Pilot</span><span>Ustawienia</span></div></div><div class="cap"><b>Wariant B: zwijane sekcje na jednej liście.</b> To, co trwa (pobieranie, praca w tle), jest rozwinięte samo, a reszta zwinięta z jednolinijkowym podsumowaniem. Widać wszystko naraz. Minus: przy wielu torrentach lista robi się długa, bo sekcje pod spodem uciekają w dół.</div></div><div><div class="phone"><div class="hdr"><div><div class="t">jmpc ▾</div><div class="s">● działa · 2 dyski</div></div><span class="pill">⟳ Kompresja 99 %</span></div><div class="body">
+<div class="card"><div class="l">Teraz</div><div style="font-size:13px;margin-top:4px">↓ 2 pobierania · <span class="bad">1 stoi</span><br>⟳ Kompresja 99 % · <span class="warn">sprawdzam wynik</span><br>💾 TOSHIBA 80 % zajęte</div></div>
+<div class="li"><span>Pobieranie<br><span class="l">2 trwają · 1 bez źródeł · 3 do odłożenia</span></span><span>›</span></div>
+<div class="li"><span>Praca w tle<br><span class="l">1 trwa · 1 w kolejce · ostatnio 1 błąd</span></span><span>›</span></div>
+<div class="li"><span>Dyski i porządki<br><span class="l">2 dyski · kodowanie, duplikaty, kosz</span></span><span>›</span></div>
+<div class="li"><span>Automaty na serwerze</span><span>›</span></div>
+<div class="li"><span>Foldery biblioteki</span><span>›</span></div>
+<div class="li"><span>Urządzenia i aktualizacje</span><span>›</span></div>
+</div><div class="nav"><span>Biblioteka</span><b>Serwer</b><span>Na telefonie</span><span>Pilot</span><span>Ustawienia</span></div></div><div class="cap"><b>Wariant C: pulpit z podsumowaniem.</b> Na górze karta „Teraz” z tym, co trwa, a niżej wejścia do podstron. Najkrótszy ekran. Minus: do listy torrentów trzeba dotknięcia więcej niż dziś.</div></div></div>
+<h2>3. Ścieżki: dziś i po zmianie</h2>
+<table>
+<tr><th>Chcę…</th><th>Dziś</th><th>Po zmianie</th></tr>
+<tr><td>zobaczyć, jak idzie kompresja na serwerze</td><td class="bad">Biblioteka → Foldery → przewiń do „Dyski i porządki” → „Praca w tle” (3 pojęcia, ukryte przy filtrze)</td><td class="ok">pigułka w nagłówku (1 dotknięcie), z każdej zakładki; powiadomienie prowadzi tam samo</td></tr>
+<tr><td>otworzyć „Chcę obejrzeć”</td><td class="bad">Odkrywaj → kafel (albo ostatni rząd, 5 ekranów niżej)</td><td class="ok">Biblioteka → Moja lista</td></tr>
+<tr><td>zmniejszyć jeden film</td><td>✨ (sama ikona) → Kompresja → Podgląd → Uruchom; albo 7 innych drzwi o innych słowach</td><td class="ok">⋮ → Optymalizacja… → Koduj (jedno zadanie, presety) → Podgląd → Uruchom</td></tr>
+<tr><td>po wysłaniu filmu na TV wrócić do niego</td><td class="bad">Pilot nie ma odnośnika; Wstecz zamyka aplikację</td><td class="ok">„Strona tytułu” na pilocie; Wstecz wraca do biblioteki</td></tr>
+<tr><td>dowiedzieć się, czemu pobieranie stoi</td><td class="bad">„Otwórz pobieranie, żeby zobaczyć dlaczego” → lista plików bez powodu</td><td class="ok">powód na karcie (Brak źródeł / błąd klienta) w obu miejscach</td></tr>
+<tr><td>poszukać filmu w Internet Archive</td><td>tylko ze strony brakującego tytułu albo Ustawienia › Wyszukiwarki</td><td class="ok">też przycisk na Pobieraniu</td></tr>
+<tr><td>zmienić „po pobraniu” na serwerze</td><td>Ustawienia → Inne → Po pobraniu (obok „Pobieranie” z innym „po pobraniu”)</td><td class="ok">Strona serwera → Automaty na serwerze</td></tr>
+</table>
+
+<h2>4. Do decyzji</h2>
+<div class="note">1. <b>Strona serwera</b> z nazwy w nagłówku (albo szósta zakładka „Serwer”)?<br>
+2. <b>Moja lista</b> jako czwarty segment Biblioteki?<br>
+3. <b>Kompresja + zmiana rozdzielczości jako jedno zadanie „Koduj”</b>. To odwraca decyzję 3 z planu zadań („Zmniejsz rozdzielczość to osobne zadanie”). Potwierdzasz?<br>
+4. <b>Odkrywaj: najwyżej 6 rzędów</b>. Które zostają?<br>
+5. <b>Podpisane przyciski na stronie tytułu</b>, a Optymalizacja w ⋮?</div>
+<div class="note" style="border-color:var(--ok);background:#1a241c">Bez decyzji, do zrobienia od razu: powiadomienie po kompresji mówi dziś „Przeniesiono N pozycji”; etap „Sprawdzam wynik” zamiast 99 % z „0 s”; procenty „100.0%” na Pobieraniu; teksty odsyłające do nieistniejących przycisków (np. „Biblioteka → Dyski → Zadania”); nieprzetłumaczone opisy przycisków pilota; Wstecz na głównym ekranie zakładki nie zamyka od razu aplikacji; powiadomienia otwierają swoje miejsce.</div>
+<p style="height:40px"></p>
+</body></html>

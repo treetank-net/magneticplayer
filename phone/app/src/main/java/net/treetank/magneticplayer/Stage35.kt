@@ -118,8 +118,8 @@ fun OptimiseButton(onClick: () -> Unit, withText: Boolean = false) {
     if (withText) FilledTonalButton(onClick, Modifier.height(48.dp)) {
         Icon(Icons.Filled.AutoFixHigh, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
         Text(stringResource(R.string.job_optimise), maxLines = 1)
-    } else FilledTonalIconButton(onClick, Modifier.size(48.dp)) {
-        Icon(Icons.Filled.AutoFixHigh, stringResource(R.string.job_optimise))
+    } else Tip(stringResource(R.string.job_optimise)) {
+        FilledTonalIconButton(onClick, Modifier.size(48.dp)) { Icon(Icons.Filled.AutoFixHigh, stringResource(R.string.job_optimise)) }
     }
 }
 
@@ -454,7 +454,7 @@ fun SeriesSeasonsList(c: CatCtx, x: CatItem, title: String, series: SeriesEpisod
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.cat_episodes_title)) }
-            if (local.isNotEmpty()) IconButton({ download = true }, Modifier.padding(end = 4.dp)) {
+            if (local.isNotEmpty()) TipIconButton(stringResource(R.string.ser_dl_title), { download = true }, Modifier.padding(end = 4.dp)) {
                 Icon(Icons.Filled.DownloadForOffline, stringResource(R.string.ser_dl_title))
             }
         }
@@ -491,7 +491,7 @@ fun SeriesSeasonsList(c: CatCtx, x: CatItem, title: String, series: SeriesEpisod
                 // ⋮ → "Optimise this season" (files of the season on the disk)
                 if (jobs && s.have > 0) Box {
                     var menu by remember { mutableStateOf(false) }
-                    IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.st4_more)) }
+                    TipIconButton(stringResource(R.string.st4_more), { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.st4_more)) }
                     DropdownMenu(menu, { menu = false }) {
                         DropdownMenuItem({ Text(stringResource(R.string.s35_optimise_season)) }, {
                             menu = false

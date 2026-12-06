@@ -508,7 +508,7 @@ private fun MainScreen(nav: TabNav, settingsVersion: MutableIntState) {
                         TextButton({ suspendSrv = srv }) { Icon(Icons.Filled.Bedtime, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.main_sleep)) }
                     }
                     if (servers.isNotEmpty()) Box {
-                        IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.main_cd_menu)) }
+                        TipIconButton(stringResource(R.string.main_cd_menu), { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.main_cd_menu)) }
                         DropdownMenu(menu, { menu = false }) {
                             if (srv.hasPlayer && srv.canUnlock) DropdownMenuItem({ Text(stringResource(R.string.main_screen_on_unlock)) }, {
                                 menu = false; scope.io(ctx, snack) { api.screenOn() }
@@ -816,7 +816,7 @@ private fun TorrentCard(t: Torrent, onClick: () -> Unit, onTitle: (() -> Unit)? 
                 Text(t.name, Modifier.weight(1f).padding(top = 4.dp), style = MaterialTheme.typography.titleSmall,
                     maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Box {
-                    IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.main_actions)) }
+                    TipIconButton(stringResource(R.string.main_actions), { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.main_actions)) }
                     DropdownMenu(menu, { menu = false }) {
                         // the title this download is for (agent 1.34+): its page, as from anywhere else
                         if (onTitle != null) DropdownMenuItem({ Text(stringResource(R.string.title_page)) }, { menu = false; onTitle() })
@@ -880,7 +880,7 @@ private fun FilesScreen(api: Api, torrentId: String, t: Torrent?, snack: Snackba
 
     Column(Modifier.fillMaxSize()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
-            IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.main_back)) }
+            TipIconButton(stringResource(R.string.main_back), onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.main_back)) }
             Text(t?.name ?: "", style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         }
         val list = files
@@ -1350,7 +1350,7 @@ private fun TrackRow(name: String, info: String?, selected: Boolean, onClick: ()
 
 @Composable
 private fun RemoteButton(icon: ImageVector, desc: String, onClick: () -> Unit) {
-    FilledTonalIconButton(onClick, Modifier.size(56.dp)) { Icon(icon, desc) }
+    Tip(desc) { FilledTonalIconButton(onClick, Modifier.size(56.dp)) { Icon(icon, desc) } }
 }
 
 // ---------------------------------------------------------------- Settings
@@ -1473,7 +1473,7 @@ private fun SettingsPage(title: Int, onBack: () -> Unit, content: @Composable Co
     androidx.activity.compose.BackHandler { onBack() }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up)) }
+            TipIconButton(stringResource(R.string.media_cd_up), onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up)) }
             Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
         }
         HorizontalDivider()

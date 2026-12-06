@@ -330,7 +330,7 @@ private fun AdlPage(title: String, onBack: () -> Unit, content: @Composable () -
     BackHandler { onBack() }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.main_back)) }
+            TipIconButton(stringResource(R.string.main_back), onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.main_back)) }
             Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         HorizontalDivider()
@@ -656,10 +656,10 @@ private fun AdlStepCard(i: Int, step: JSONObject, fx: AdlEffect?, last: Boolean,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(adlStepName(kind), style = MaterialTheme.typography.titleMedium)
                 }
-                IconButton(onUp, enabled = i > 0) { Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.adl_move_up)) }
-                IconButton(onDown, enabled = !last) { Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.adl_move_down)) }
+                TipIconButton(stringResource(R.string.adl_move_up), onUp, enabled = i > 0) { Icon(Icons.Filled.KeyboardArrowUp, stringResource(R.string.adl_move_up)) }
+                TipIconButton(stringResource(R.string.adl_move_down), onDown, enabled = !last) { Icon(Icons.Filled.KeyboardArrowDown, stringResource(R.string.adl_move_down)) }
                 Box {
-                    IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.adl_step_menu)) }
+                    TipIconButton(stringResource(R.string.adl_step_menu), { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.adl_step_menu)) }
                     DropdownMenu(menu, { menu = false }) {
                         DropdownMenuItem({ Text(stringResource(R.string.adl_step_options)) }, { menu = false; onOpen() },
                             leadingIcon = { Icon(Icons.Filled.Tune, null) })
@@ -1150,7 +1150,7 @@ fun AfterdlRunScreen(api: Api, id: String, snack: SnackbarHostState, onBack: () 
     }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.main_back)) }
+            TipIconButton(stringResource(R.string.main_back), onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.main_back)) }
             Text(run?.name ?: "", style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
         HorizontalDivider()

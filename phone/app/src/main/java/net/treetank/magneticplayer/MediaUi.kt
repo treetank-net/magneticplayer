@@ -124,7 +124,7 @@ fun MediaActions(api: Api, ref: MediaRef, snack: SnackbarHostState, onPlayingOnP
     }
     @Composable
     fun moreMenu(withDownload: Boolean) = Box {
-        IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.media_cd_more)) }
+        TipIconButton(stringResource(R.string.media_cd_more), { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.media_cd_more)) }
         DropdownMenu(menu, { menu = false }) {
             DropdownMenuItem({ Text(stringResource(R.string.media_open_vlc)) }, {
                 menu = false
@@ -163,14 +163,20 @@ fun MediaActions(api: Api, ref: MediaRef, snack: SnackbarHostState, onPlayingOnP
             }
             moreMenu(withDownload = true)
         } else {
-            if (screens.isNotEmpty()) androidx.compose.material3.FilledTonalIconButton(::onScreen, Modifier.size(48.dp)) {
-                Icon(Icons.Filled.Computer, stringResource(R.string.cat_cd_on_computer))
+            if (screens.isNotEmpty()) Tip(stringResource(R.string.cat_cd_on_computer)) {
+                androidx.compose.material3.FilledTonalIconButton(::onScreen, Modifier.size(48.dp)) {
+                    Icon(Icons.Filled.Computer, stringResource(R.string.cat_cd_on_computer))
+                }
             }
-            androidx.compose.material3.FilledTonalIconButton({ chooser = true }, Modifier.size(48.dp)) {
-                Icon(Icons.Filled.Cast, stringResource(R.string.media_cd_cast))
+            Tip(stringResource(R.string.media_cd_cast)) {
+                androidx.compose.material3.FilledTonalIconButton({ chooser = true }, Modifier.size(48.dp)) {
+                    Icon(Icons.Filled.Cast, stringResource(R.string.media_cd_cast))
+                }
             }
-            androidx.compose.material3.FilledTonalIconButton(::download, Modifier.size(48.dp)) {
-                Icon(Icons.Filled.DownloadForOffline, stringResource(R.string.media_download_to_phone))
+            Tip(stringResource(R.string.media_download_to_phone)) {
+                androidx.compose.material3.FilledTonalIconButton(::download, Modifier.size(48.dp)) {
+                    Icon(Icons.Filled.DownloadForOffline, stringResource(R.string.media_download_to_phone))
+                }
             }
             moreMenu(withDownload = false)
         }
@@ -183,7 +189,7 @@ fun MediaActions(api: Api, ref: MediaRef, snack: SnackbarHostState, onPlayingOnP
             Text(if (screens.size == 1) screens[0].name.take(14) else stringResource(R.string.media_on_screen_ellipsis))
         }
         // Chromecasts (and the other screens) in a single picker
-        IconButton({ chooser = true }) { Icon(Icons.Filled.Cast, stringResource(R.string.media_cd_cast)) }
+        TipIconButton(stringResource(R.string.media_cd_cast), { chooser = true }) { Icon(Icons.Filled.Cast, stringResource(R.string.media_cd_cast)) }
         moreMenu(withDownload = true)
     }
     if (subsDialog) SubtitlesSheet(api, ref, onDismiss = { subsDialog = false })

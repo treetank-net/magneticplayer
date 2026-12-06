@@ -455,7 +455,7 @@ fun SubtitlesSheet(
             Column(Modifier.padding(horizontal = 8.dp, vertical = 12.dp)) {
                 // header: title or "← language"
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp)) {
-                    if (page != null && autoLine == null) IconButton({ page = null; error = null }) {
+                    if (page != null && autoLine == null) TipIconButton(stringResource(R.string.media_psubs_back), { page = null; error = null }) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_psubs_back))
                     }
                     Text(when (page) {
@@ -586,7 +586,7 @@ private fun Languages(
             onClick = { onLang(lang) }, enabled = lang != busyLang,
             leading = { if (embedded != null) RadioButton(on, { onLang(lang) }) else Icon(Icons.Filled.Language, null, Modifier.size(20.dp)) },
             trailing = {
-                IconButton({ onVersions(lang) }) {
+                TipIconButton(stringResource(R.string.media_psubs_versions_cd), { onVersions(lang) }) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.media_psubs_versions_cd))
                 }
             }, subtitleColor = if (def?.fit == "bad") MaterialTheme.colorScheme.error else null)
@@ -596,7 +596,7 @@ private fun Languages(
         SheetRow(stringResource(R.string.media_psubs_download, langName(lang, ui)), onClick = { onDownload(lang) },
             leading = { Icon(Icons.Filled.Download, null, Modifier.size(20.dp)) },
             trailing = {
-                IconButton({ onVersions(lang) }) {
+                TipIconButton(stringResource(R.string.media_psubs_versions_cd), { onVersions(lang) }) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(R.string.media_psubs_versions_cd))
                 }
             })

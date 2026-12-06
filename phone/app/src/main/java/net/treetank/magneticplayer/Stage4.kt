@@ -158,7 +158,7 @@ fun SearchEnginesScreen(api: Api, onBack: () -> Unit) {
     }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up)) }
+            TipIconButton(stringResource(R.string.media_cd_up), onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up)) }
             Text(stringResource(R.string.st4_engines), style = MaterialTheme.typography.titleMedium)
         }
         HorizontalDivider()
@@ -195,7 +195,7 @@ fun SearchEnginesScreen(api: Api, onBack: () -> Unit) {
                             Text(e.url, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
                         }
-                        IconButton({ save(l.filterIndexed { j, _ -> j != i }) { if (editing == i) clearForm() } }, enabled = !busy) {
+                        TipIconButton(stringResource(R.string.media_remove), { save(l.filterIndexed { j, _ -> j != i }) { if (editing == i) clearForm() } }, enabled = !busy) {
                             Icon(Icons.Filled.Delete, stringResource(R.string.media_remove))
                         }
                     }
@@ -283,7 +283,7 @@ fun InAppBrowserHost() {
         androidx.compose.material3.Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton({ InAppBrowser.url.value = null }) { Icon(Icons.Filled.Close, stringResource(R.string.media_close)) }
+                    TipIconButton(stringResource(R.string.media_close), { InAppBrowser.url.value = null }) { Icon(Icons.Filled.Close, stringResource(R.string.media_close)) }
                     Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                 }
                 AndroidView({ c ->
@@ -495,7 +495,7 @@ fun CopyMenuButton(ref: MediaRef, title: String, onPlay: () -> Unit, onScreen: (
         engines = withContext(Dispatchers.IO) { runCatching { api.searchEngines() }.getOrDefault(emptyList()) }.filter { it.kind == "subtitles" }
     }
     Box {
-        IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.st4_more)) }
+        TipIconButton(stringResource(R.string.st4_more), { menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.st4_more)) }
         DropdownMenu(menu, { menu = false }) {
             val item = remember(menu) { OfflineStore.get(ctx, ref.key()) }
             DropdownMenuItem({ Text(stringResource(R.string.st4_play_from)) }, { menu = false; playFrom = true })

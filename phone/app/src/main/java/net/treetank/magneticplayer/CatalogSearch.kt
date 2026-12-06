@@ -92,7 +92,7 @@ fun LibrarySearchField(query: String, onQuery: (String) -> Unit, placeholder: St
     Column(modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
         OutlinedTextField(query, onQuery, Modifier.fillMaxWidth(), placeholder = { Text(placeholder) }, singleLine = true,
             leadingIcon = { Icon(Icons.Filled.Search, null) },
-            trailingIcon = { if (query.isNotEmpty()) IconButton({ onQuery("") }) { Icon(Icons.Filled.Close, stringResource(R.string.media_cancel)) } })
+            trailingIcon = { if (query.isNotEmpty()) TipIconButton(stringResource(R.string.media_cancel), { onQuery("") }) { Icon(Icons.Filled.Close, stringResource(R.string.media_cancel)) } })
         if (hint && query.isNotEmpty()) Text(stringResource(R.string.srch_hint), Modifier.padding(start = 4.dp, top = 4.dp),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

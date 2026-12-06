@@ -147,7 +147,7 @@ fun ArchiveSearchHost() {
         Surface(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize()) {
                 Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(close) { Icon(Icons.Filled.Close, stringResource(R.string.media_close)) }
+                    TipIconButton(stringResource(R.string.media_close), close) { Icon(Icons.Filled.Close, stringResource(R.string.media_close)) }
                     Text(stringResource(R.string.ia_title), style = MaterialTheme.typography.titleMedium)
                 }
                 HorizontalDivider()
@@ -158,7 +158,7 @@ fun ArchiveSearchHost() {
                         label = { Text(stringResource(R.string.ia_query)) },
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = { run++ }),
-                        trailingIcon = { IconButton({ run++ }) { Icon(Icons.Filled.Search, stringResource(R.string.ia_search)) } })
+                        trailingIcon = { TipIconButton(stringResource(R.string.ia_search), { run++ }) { Icon(Icons.Filled.Search, stringResource(R.string.ia_search)) } })
                     FilterChip(any, { any = !any; if (run == 0) run++ }, { Text(stringResource(R.string.ia_any)) })
                 }
                 when {

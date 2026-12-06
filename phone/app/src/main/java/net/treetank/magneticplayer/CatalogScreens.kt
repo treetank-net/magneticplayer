@@ -740,7 +740,7 @@ private fun ResultsScreen(c: CatCtx, conds: List<String>, sort0: String) {
     }
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(c.pop) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up)) }
+            TipIconButton(stringResource(R.string.media_cd_up), c.pop) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up)) }
             Column(Modifier.weight(1f)) {
                 val labels = chips.filter { it in active }.map { condLabel(it, cat) }
                 Text(labels.joinToString(" · ").ifEmpty { stringResource(R.string.cat_all_titles) }, style = MaterialTheme.typography.titleMedium,
@@ -753,7 +753,7 @@ private fun ResultsScreen(c: CatCtx, conds: List<String>, sort0: String) {
             val fs = remember(active) { filterScope(active) }
             if (fs != null && canOptimise(ctx, c.srv)) {
                 val label = chips.filter { it in active }.map { condLabel(it, cat) }.joinToString(" · ")
-                IconButton({ JobsNav.openOptimise(c.srv, fs.copy(label = label)) }) {
+                TipIconButton(stringResource(R.string.job_optimise), { JobsNav.openOptimise(c.srv, fs.copy(label = label)) }) {
                     Icon(Icons.Filled.AutoFixHigh, stringResource(R.string.job_optimise))
                 }
             }
@@ -1067,7 +1067,7 @@ internal fun ratingLine(year: Int?, minutes: Int?, rating: Double?, votes: Int?)
 
 @Composable
 internal fun BackOnCover(onBack: () -> Unit) {
-    IconButton(onBack, Modifier.padding(8.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.35f))) {
+    TipIconButton(stringResource(R.string.media_cd_up), onBack, Modifier.padding(8.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.35f))) {
         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up), tint = Color.White)
     }
 }
@@ -1102,11 +1102,11 @@ private fun EpisodeList(c: CatCtx, x: CatItem, list: List<Episode>, extras: List
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { SectionTitle(stringResource(R.string.cat_episodes_title)) }
             // "Optimise this season" (plan stage 3): the files of the season shown
-            if (jobs) IconButton({
+            if (jobs) TipIconButton(stringResource(R.string.s35_optimise_season), {
                 JobsNav.openOptimise(c.srvOf(x), Scopes.files(list.filter { it.season == shown }.map { x.root to it.path },
                     listOfNotNull(title, shown?.let { String.format(Locale.ROOT, "S%02d", it) }).joinToString(" ")))
             }) { Icon(Icons.Filled.AutoFixHigh, stringResource(R.string.s35_optimise_season)) }
-            IconButton({ download = true }, Modifier.padding(end = 4.dp)) {
+            TipIconButton(stringResource(R.string.ser_dl_title), { download = true }, Modifier.padding(end = 4.dp)) {
                 Icon(Icons.Filled.DownloadForOffline, stringResource(R.string.ser_dl_title))
             }
         }
@@ -1202,7 +1202,7 @@ private fun PersonScreen(c: CatCtx, q: String) {
     val films = info?.films ?: local
     val name = info?.name ?: cat?.people?.get(q) ?: q
     LazyColumn(contentPadding = PaddingValues(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        item { Row(Modifier.padding(4.dp)) { IconButton(c.pop) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up)) } } }
+        item { Row(Modifier.padding(4.dp)) { TipIconButton(stringResource(R.string.media_cd_up), c.pop) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up)) } } }
         item {
             Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 Avatar(name, 72.dp)
@@ -1287,7 +1287,7 @@ private fun NextScreen(c: CatCtx, imdb: String, ended: Boolean) {
     val src = c.cat?.byImdb(imdb)
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(c.pop) { Icon(if (ended) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up)) }
+            TipIconButton(stringResource(R.string.media_cd_up), c.pop) { Icon(if (ended) Icons.Filled.Close else Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up)) }
             Column(Modifier.weight(1f)) {
                 Text(stringResource(if (ended) R.string.cat_next_ended else R.string.cat_what_next), style = MaterialTheme.typography.titleMedium)
                 if (src != null) Text(src.title + (src.year?.let { " ($it)" } ?: ""), style = MaterialTheme.typography.bodyMedium,
@@ -1339,7 +1339,7 @@ private fun WishlistScreen(c: CatCtx) {
     val all = c.wish
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(c.pop) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up)) }
+            TipIconButton(stringResource(R.string.media_cd_up), c.pop) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up)) }
             Column {
                 Text(stringResource(R.string.cat_want_title), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.cat_want_shared), style = MaterialTheme.typography.labelMedium,
@@ -1388,7 +1388,7 @@ private fun WishlistScreen(c: CatCtx) {
                     lineColor = if (w.have) OK_GREEN else if (d != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     onClick = { if (w.have && w.id != null) c.push(Nav.title(w.id, w.imdb)) else c.push(Nav.missing(w.imdb, w.why.ifEmpty { null })) }) {
                     WhereBadges(where[w.imdb])
-                    IconButton({ c.toggleWish(ctx, w.imdb, w.title, w.year, w.genres, null) }) {
+                    TipIconButton(stringResource(R.string.cat_want_remove), { c.toggleWish(ctx, w.imdb, w.title, w.year, w.genres, null) }) {
                         Icon(Icons.Filled.Delete, stringResource(R.string.cat_want_remove))
                     }
                 }

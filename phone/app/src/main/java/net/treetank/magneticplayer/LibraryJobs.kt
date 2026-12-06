@@ -442,11 +442,11 @@ private fun JobsListScreen(api: Api, snack: SnackbarHostState, scope: JobScope?,
 @Composable
 private fun OptimiseHeader(onBack: () -> Unit, onRefresh: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
-        IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up)) }
+        TipIconButton(stringResource(R.string.media_cd_up), onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up)) }
         Icon(Icons.Filled.AutoFixHigh, null, tint = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.width(8.dp))
         Text(stringResource(R.string.job_optimise), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-        IconButton(onRefresh) { Icon(Icons.Filled.Refresh, stringResource(R.string.lib_refresh)) }
+        TipIconButton(stringResource(R.string.lib_refresh), onRefresh) { Icon(Icons.Filled.Refresh, stringResource(R.string.lib_refresh)) }
     }
     HorizontalDivider()
 }
@@ -617,7 +617,7 @@ internal fun JobFrame(c: JobCtx, title: String, description: String, scopeLabel:
                     Spacer(Modifier.width(8.dp))
                     Text(stringResource(R.string.job_scope, scopeLabel ?: c.scope.label ?: "…"), Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    IconButton(c.onClearScope) { Icon(Icons.Filled.Close, stringResource(R.string.job_scope_clear_cd)) }
+                    TipIconButton(stringResource(R.string.job_scope_clear_cd), c.onClearScope) { Icon(Icons.Filled.Close, stringResource(R.string.job_scope_clear_cd)) }
                 }
             }
             content()
@@ -1206,9 +1206,9 @@ private fun EncodeJob(c: JobCtx) {
 @Composable
 private fun HourStepper(label: String, value: Int, onChange: (Int) -> Unit) {
     Text(label, style = MaterialTheme.typography.bodyMedium)
-    IconButton({ onChange((value + 23) % 24) }) { Icon(Icons.Filled.Remove, stringResource(R.string.job_encode_earlier)) }
+    TipIconButton(stringResource(R.string.job_encode_earlier), { onChange((value + 23) % 24) }) { Icon(Icons.Filled.Remove, stringResource(R.string.job_encode_earlier)) }
     Text("%d:00".format(value), style = MaterialTheme.typography.titleSmall)
-    IconButton({ onChange((value + 1) % 24) }) { Icon(Icons.Filled.Add, stringResource(R.string.job_encode_later)) }
+    TipIconButton(stringResource(R.string.job_encode_later), { onChange((value + 1) % 24) }) { Icon(Icons.Filled.Add, stringResource(R.string.job_encode_later)) }
 }
 
 // ---------------------------------------------------------------- C1 Download missing subtitles

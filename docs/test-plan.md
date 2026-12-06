@@ -1233,6 +1233,16 @@ The owner's decision of 2026-12-06 ("maybe merge Downloads with the server"), va
 - [ ] A server with a library but no torrent client: no Downloads segment, the tab opens on Background.
 - [ ] Same in Polish ("Serwer", "Pobieranie · W tle (N) · Dyski").
 
+## Icon names on a long press (`plan-navigation.md` decision 5, the next app)
+
+Every icon-only button with a name (53 `IconButton`s, the title page's On computer / Cast / To phone, Optimise, the
+Remote's buttons, Play on "On the phone") shows its name in a tooltip when held (`Tips.kt`). Compiled only.
+- [ ] Long press on the title page's Cast and To phone icons, the Remote's −60 s / +60 s, the header's ⋮: the name
+  appears above the button and a tap still does what it did.
+- [ ] The Server tab's icon (server) and "To phone" (download to the phone) no longer look alike.
+- [ ] TalkBack reads each button once (the tooltip doesn't add a second name).
+- [ ] Same in Polish.
+
 ## Noted wishes
 - [todo] A title added from the library shows up in the library at once (the owner, 2026-12-06). A magnet or an
   Internet Archive download started from a missing title's page (or a suggestion, the wishlist) should turn that page,

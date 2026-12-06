@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400,0..1,0">
+<title>Prototyp v2: po pobraniu</title>
+<style>
+  :root { --bg:#0f1115; --card:#1b1f27; --card2:#232937; --fg:#e6e8ee; --dim:#9aa3b2; --acc:#a8c7fa; --ok:#7fd49b; --warn:#f2c46d; --bad:#f28b82; --line:#2c3342; }
+  body { margin:0; background:#07080b; color:var(--fg); font:15px/1.4 system-ui, sans-serif; }
+  header { padding:20px 24px 4px; max-width:1560px; margin:auto; }
+  header h1 { font-size:20px; margin:0 0 6px; }
+  header p { color:var(--dim); margin:4px 0; max-width:1000px; }
+  .row { display:flex; flex-wrap:wrap; gap:28px; padding:16px 24px 40px; max-width:1560px; margin:auto; }
+  .col { width:360px; }
+  .col h2 { font-size:15px; margin:0 0 4px; }
+  .col .why { color:var(--dim); font-size:13px; margin:0 0 10px; min-height:72px; }
+  .phone { width:360px; height:760px; border-radius:28px; background:var(--bg); border:1px solid var(--line); overflow:hidden; position:relative; }
+  .scr { padding:14px 14px 70px; height:100%; box-sizing:border-box; overflow:auto; }
+  .top { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .top .back { font-size:20px; color:var(--dim); }
+  .top b { font-size:17px; }
+  .hint { color:var(--dim); font-size:12.5px; margin:6px 0 12px; }
+  .sec { color:var(--acc); font-size:13px; font-weight:600; margin:14px 0 6px; }
+  .card { background:var(--card); border-radius:14px; padding:12px 14px; margin-bottom:10px; }
+  .card h3 { margin:0; font-size:15px; display:flex; align-items:center; gap:8px; }
+  .card .d { color:var(--dim); font-size:12.5px; margin-top:3px; }
+  .chev { margin-left:auto; color:var(--dim); }
+  .sw { margin-left:auto; width:36px; height:20px; border-radius:10px; background:var(--acc); position:relative; flex:none; }
+  .sw::after { content:""; position:absolute; right:2px; top:2px; width:16px; height:16px; border-radius:50%; background:#0b1a33; }
+  .sw.off { background:#444b5a; } .sw.off::after { left:2px; right:auto; background:#9aa3b2; }
+  .step { background:var(--card); border-radius:14px; padding:10px 12px; margin-bottom:8px; }
+  .step .h { display:flex; align-items:center; gap:8px; }
+  .step .n { width:22px; height:22px; border-radius:50%; background:var(--card2); display:grid; place-items:center; font-size:12px; color:var(--dim); flex:none; }
+  .step .t { font-weight:600; font-size:14.5px; }
+  .step .grip { margin-left:auto; color:#5b6578; font-size:16px; letter-spacing:-2px; }
+  .seg { display:flex; margin:8px 0 2px 30px; border:1px solid #5b6578; border-radius:16px; overflow:hidden; width:max-content; }
+  .seg span { padding:3px 11px; font-size:12.5px; color:var(--dim); }
+  .seg span.on { background:#2d3a55; color:var(--acc); font-weight:600; }
+  .p { margin:6px 0 0 30px; font-size:12.5px; color:var(--dim); }
+  .p b { color:var(--fg); font-weight:500; }
+  .chip { display:inline-block; border:1px solid #5b6578; border-radius:12px; padding:1px 9px; margin:2px 3px 0 0; font-size:12px; color:var(--fg); }
+  .add { color:var(--acc); font-size:14px; padding:8px 4px; }
+  .btn { display:inline-block; background:var(--acc); color:#0b1a33; border-radius:18px; padding:7px 16px; font-weight:600; font-size:13.5px; }
+  .tb { display:inline-block; color:var(--acc); padding:7px 10px; font-size:13.5px; font-weight:600; }
+  .tl { position:relative; margin-left:10px; padding-left:18px; border-left:2px solid var(--line); }
+  .tl .e { position:relative; margin-bottom:12px; }
+  .tl .e::before { content:""; position:absolute; left:-25px; top:4px; width:12px; height:12px; border-radius:50%; background:var(--line); }
+  .tl .e.ok::before { background:var(--ok); } .tl .e.run::before { background:var(--acc); } .tl .e.ask::before { background:var(--warn); }
+  .tl .e .t { font-size:14px; font-weight:600; }
+  .tl .e .d { font-size:12.5px; color:var(--dim); }
+  .ask { background:#2e2a1c; border:1px solid #5c5232; border-radius:14px; padding:12px; margin:6px 0 12px; }
+  .ask .q { font-weight:600; font-size:14px; margin-bottom:6px; }
+  .opt { display:flex; gap:8px; align-items:center; padding:5px 0; font-size:13.5px; }
+  .rb { width:16px; height:16px; border-radius:50%; border:2px solid var(--dim); box-sizing:border-box; flex:none; }
+  .rb.on { border-color:var(--acc); background:radial-gradient(var(--acc) 40%, transparent 45%); }
+  .notif { background:#252a35; border-radius:16px; padding:12px; margin-bottom:10px; font-size:13px; }
+  .notif .a { color:var(--dim); font-size:11.5px; margin-bottom:3px; }
+  .notif .acts { margin-top:6px; color:var(--acc); font-weight:600; display:flex; gap:18px; }
+  .src { font-size:11.5px; color:var(--dim); border:1px solid var(--line); border-radius:8px; padding:1px 6px; margin-left:6px; font-weight:400; }
+  .warn { color:var(--warn); }
+  .q-list { max-width:1000px; margin:0 auto 40px; padding:0 24px; color:var(--dim); font-size:14px; }
+  .q-list h2 { color:var(--fg); font-size:16px; }
+  .q-list li { margin:6px 0; }
+  .row2 { display:flex; justify-content:space-between; align-items:center; padding:7px 0; border-bottom:1px solid var(--line); font-size:13.5px; gap:10px; }
+  .row2 .v { color:var(--acc); text-align:right; }
+  .row2 .k small { display:block; color:var(--dim); font-size:11.5px; }
+  .tag { font-size:11px; border-radius:8px; padding:1px 7px; margin-left:6px; }
+  .tag.ok { background:#1d3326; color:var(--ok); } .tag.run { background:#1f2b44; color:var(--acc); } .tag.ask { background:#3a321b; color:var(--warn); } .tag.auto { background:#2b2b33; color:#c9c3ff; }
+  .dl { background:var(--card); border-radius:14px; padding:12px; margin-bottom:10px; }
+  .dl .nm { font-weight:600; font-size:14px; }
+  .dl .mt { color:var(--dim); font-size:12px; margin:2px 0 6px; }
+  .pills { display:flex; gap:4px; flex-wrap:wrap; }
+  .pill { font-size:11.5px; border-radius:10px; padding:1px 8px; background:var(--card2); color:var(--dim); }
+  .pill.ok { color:var(--ok); } .pill.run { color:var(--acc); background:#1f2b44; } .pill.ask { color:var(--warn); background:#3a321b; } .pill.auto { color:#c9c3ff; }
+  .tl .e.auto::before { background:#c9c3ff; } .tl .e.sys::before { background:#5b6578; }
+  .seedline { font-size:12px; color:var(--warn); margin-top:2px; }
+  .new { outline:2px dashed #6d7ea8; outline-offset:3px; border-radius:12px; }
+  .ms { font-family:"Material Symbols Rounded"; font-size:18px; line-height:1; vertical-align:-4px; font-weight:normal; font-style:normal; }
+  .tags { display:flex; flex-wrap:wrap; gap:5px; margin:7px 0 0 0; }
+  .tag { white-space:nowrap; margin:0; display:inline-flex; align-items:center; gap:3px; font-size:11.5px; padding:2px 8px; }
+  .tag .ms { font-size:14px; vertical-align:0; }
+  .s4 { background:var(--card); border-radius:14px; padding:10px 12px; margin-bottom:8px; }
+  .s4 .h { display:flex; align-items:center; gap:10px; }
+  .s4 .ic { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; flex:none; }
+  .s4 .ic .ms { font-size:20px; vertical-align:0; }
+  .s4 .t { font-weight:600; font-size:14.5px; }
+  .s4 .no { font-size:11px; color:var(--dim); }
+  .s4 .grip { margin-left:auto; color:#5b6578; }
+  .s4 .body { margin-left:44px; }
+  .s4 .seg { margin:8px 0 0 0; }
+  .s4 .p { margin:6px 0 0 0; }
+  .ic.sub { background:#1f2b44; color:var(--acc); } .ic.phone { background:#1d3326; color:var(--ok); } .ic.move { background:#2b2b40; color:#c9c3ff; }
+  .ic.shrink { background:#3a321b; color:var(--warn); } .ic.seed { background:#33212a; color:#f6a6c1; } .ic.copy { background:#23303a; color:#8fd3e8; }
+  .warnbox { background:#2e2a1c; border:1px solid #5c5232; border-radius:12px; padding:9px 10px; margin-top:8px; }
+  .warnbox .m { font-size:12.5px; display:flex; gap:6px; }
+  .warnbox .m .ms { color:var(--warn); }
+  .warnbox .acts { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .ob2 { border:1px solid #6b6040; border-radius:14px; padding:4px 10px; font-size:12.5px; color:var(--warn); white-space:nowrap; }
+  .ob2.pri { background:var(--warn); color:#2b2200; border-color:var(--warn); font-weight:600; }
+  .tpl { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 12px; }
+  .tpl .chip { display:inline-flex; align-items:center; gap:4px; padding:3px 10px; margin:0; }
+  .tpl .chip.on { background:#2d3a55; color:var(--acc); border-color:#2d3a55; }
+  .tpl .chip .ms { font-size:15px; vertical-align:0; }
+  .new { outline:none !important; }
+  .row2 { display:flex; align-items:center; gap:10px; }
+  .row2 .ri { color:var(--dim); flex:none; font-size:19px; vertical-align:0; }
+  .row2 .k { flex:1; min-width:0; }
+  .row2 .v { white-space:nowrap; flex:none; }
+  .sec { display:flex; align-items:center; gap:6px; }
+  .sec .ms { font-size:16px; vertical-align:0; }
+  .card h3 .ms.hi { width:30px; height:30px; border-radius:9px; display:grid; place-items:center; background:var(--card2); color:var(--acc); font-size:18px; flex:none; }
+  .pill { white-space:nowrap; display:inline-flex; align-items:center; gap:3px; }
+  .pill .ms { font-size:13px; vertical-align:0; }
+  .tl .e::before { display:none; }
+  .tl .e .tli { position:absolute; left:-29px; top:-1px; font-size:20px; background:var(--bg); border-radius:50%; color:#5b6578; }
+  .tl .e.ok .tli { color:var(--ok); } .tl .e.auto .tli { color:#c9c3ff; } .tl .e.run .tli { color:var(--acc); } .tl .e.ask .tli { color:var(--warn); } .tl .e.sys .tli { color:var(--dim); }
+  .notif .a { display:flex; align-items:center; gap:6px; }
+  .notif .a .ms { font-size:15px; color:var(--acc); vertical-align:0; }
+  .notif .acts span { display:inline-flex; align-items:center; gap:4px; }
+  .notif .acts .ms { font-size:16px; vertical-align:0; }
+  .opt .lbl { flex:1; }
+  .dl .nm { display:flex; align-items:center; gap:6px; }
+  .dl .nm .ms { font-size:18px; color:var(--dim); vertical-align:0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Prototyp v4: „Po pobraniu” — kroki dla każdego nowego pliku wideo</h1>
+  <p>Zmiany po uwagach: przebiegi są w zakładce <b>Pobieranie</b> (nie w „Ostatnio”); każdy krok ma własny ekran ustawień; decyzje bez odpowiedzi rozstrzyga serwer sam (też po restarcie); powiadomienie dostaje tylko osoba, która pobierała; każdy plik wideo (też odcinek) ma własną historię, a przerwy w seedowaniu są w niej zapisane. Klient torrentów jest dowolny (Deluge, Transmission, …) — w UI „klient na komputerze”.</p>
+  <p>Ramka przerywana = nowe względem v1. Przykłady z domeny publicznej.</p>
+</header>
+
+<div class="row">
+
+<!-- 1 -->
+<div class="col">
+  <h2>1. Ustawienia → Po pobraniu</h2>
+  <p class="why">Skąd pobrania, zestawy kroków i jedna zasada na brak odpowiedzi. Stara biblioteka nie jest ruszana (tylko pobrania od włączenia).</p>
+  <div class="phone"><div class="scr">
+    <div class="top"><span class="back">←</span><b>Po pobraniu</b></div>
+    <div class="hint">Serwer jmpc robi to sam z każdym nowym plikiem wideo, gdy pobieranie się skończy. Pliki, które już są na dyskach, zostają, jak są.</div>
+    <div class="sec"><span class="ms">download</span>Dotyczy pobrań</div>
+    <div class="card"><h3><span class="ms hi">smartphone</span>Z aplikacji <span class="sw"></span></h3></div>
+    <div class="card"><h3><span class="ms hi">computer</span>Dodanych w kliencie na komputerze <span class="sw"></span></h3>
+      <div class="d">Deluge, Transmission… — nikt o nie nie pyta, serwer decyduje sam</div></div>
+    <div class="card"><h3><span class="ms hi">account_balance</span>Z archive.org <span class="sw"></span></h3></div>
+    <div class="sec"><span class="ms">format_list_numbered</span>Zestawy kroków</div>
+    <div class="card"><h3><span class="ms hi">movie</span>Filmy <span class="chev">›</span></h3><div class="d">Przenieś · napisy · Chromecast · zmniejsz · kopia</div></div>
+    <div class="card"><h3><span class="ms hi">live_tv</span>Odcinki seriali <span class="chev">›</span></h3><div class="d">Każdy odcinek osobno, te same kroki co film</div></div>
+    <div class="sec new"><span class="ms">timer</span>Gdy nikt nie odpowie</div>
+    <div class="card new">
+      <div class="opt"><span class="rb on"></span><span class="lbl">Po <b>6 godz.</b> wybierz zaznaczoną odpowiedź</span></div>
+      <div class="opt"><span class="rb"></span>Czekaj, aż ktoś odpowie</div>
+      <div class="d">Pobrane w kliencie na komputerze: decyzja od razu, bez pytania. Pytania przetrwają restart serwera (zapisane na dysku), czas liczy się dalej.</div></div>
+  </div></div>
+</div>
+
+<!-- 2 -->
+<div class="col">
+  <h2>2. Zestaw „Filmy” (v4: dowolna kolejność + etykiety)</h2>
+  <p class="why">Kolejność dowolna (przeciąganie za uchwyt). Każdy krok ma ikonę i etykiety skutków; pod krokiem w ryzykownym miejscu ostrzeżenie z poprawką jednym stuknięciem. Nic nie jest zabronione, tylko opisane.</p>
+  <div class="phone"><div class="scr">
+    <div class="top"><span class="back">←</span><b>Filmy</b></div>
+    <div class="tpl">
+      <span class="chip on"><span class="ms">smartphone</span>Od razu na telefon</span>
+      <span class="chip"><span class="ms">memory</span>Wolna karta</span>
+      <span class="chip"><span class="ms">inventory_2</span>Archiwum</span>
+      <span class="chip"><span class="ms">tune</span>Własny</span>
+    </div>
+
+    <div class="s4"><div class="h"><span class="ic sub"><span class="ms">subtitles</span></span><div><div class="no">Krok 1</div><div class="t">Napisy</div></div><span class="grip ms">drag_indicator</span></div>
+      <div class="body"><div class="tags"><span class="tag ok"><span class="ms">check_circle</span>plik nietknięty</span><span class="tag run"><span class="ms">memory</span>karta: Whisper</span></div></div></div>
+
+    <div class="s4"><div class="h"><span class="ic phone"><span class="ms">smartphone</span></span><div><div class="no">Krok 2</div><div class="t">Przygotuj na telefon</div></div><span class="grip ms">drag_indicator</span></div>
+      <div class="body"><div class="seg"><span>W miejscu</span><span class="on">Obok, jako wersja</span></div>
+      <div class="tags"><span class="tag ok"><span class="ms">cloud_upload</span>seed dalej</span><span class="tag ask"><span class="ms">hard_drive</span>+1,1 GB</span><span class="tag run"><span class="ms">memory</span>karta</span></div></div></div>
+
+    <div class="s4"><div class="h"><span class="ic move"><span class="ms">drive_file_move</span></span><div><div class="no">Krok 3</div><div class="t">Przenieś</div></div><span class="grip ms">drag_indicator</span></div>
+      <div class="body"><div class="tags"><span class="tag ok"><span class="ms">cloud_upload</span>przez klienta, seed dalej</span><span class="tag ask"><span class="ms">schedule</span>inny dysk: przerwa ~4 min</span></div>
+      <div class="p">Napisy i wersja z kroków 1–2 przeniosą się razem z filmem.</div></div></div>
+
+    <div class="s4"><div class="h"><span class="ic shrink"><span class="ms">compress</span></span><div><div class="no">Krok 4</div><div class="t">Zmniejsz</div></div><span class="grip ms">drag_indicator</span></div>
+      <div class="body"><div class="seg"><span class="on">W miejscu</span><span>Obok, jako wersja</span></div>
+      <div class="tags"><span class="tag ask"><span class="ms">content_cut</span>przerywa seedowanie</span><span class="tag run"><span class="ms">memory</span>karta</span><span class="tag auto"><span class="ms">sync</span>napisy dopasują się ponownie</span></div>
+      <div class="warnbox"><div class="m"><span class="ms">warning</span><span>Stoi przed „Zakończ seedowanie”: torrent zostanie zatrzymany przy ratio 0,3.</span></div>
+        <div class="acts"><span class="ob2 pri">Przesuń pod seedowanie</span><span class="ob2">Zrób obok</span><span class="ob2">Zostaw</span></div></div></div></div>
+
+    <div class="s4"><div class="h"><span class="ic seed"><span class="ms">cloud_off</span></span><div><div class="no">Krok 5</div><div class="t">Zakończ seedowanie</div></div><span class="grip ms">drag_indicator</span></div>
+      <div class="body"><div class="tags"><span class="tag ok"><span class="ms">percent</span>ratio ≥ 2,0</span><span class="tag ok"><span class="ms">event</span>albo 7 dni</span></div></div></div>
+
+    <div class="s4"><div class="h"><span class="ic copy"><span class="ms">backup</span></span><div><div class="no">Krok 6</div><div class="t">Kopia zapasowa</div></div><span class="grip ms">drag_indicator</span></div>
+      <div class="body"><div class="tags"><span class="tag ok"><span class="ms">check_circle</span>z ostatecznego pliku</span><span class="tag run"><span class="ms">bedtime</span>karta, w nocy</span></div></div></div>
+
+    <div class="add"><span class="ms">add</span> Dodaj krok</div>
+  </div></div>
+</div>
+
+<!-- 2c -->
+<div class="col">
+  <h2>2c. Szablony (start, potem dowolnie)</h2>
+  <p class="why">Przykładowe ułożenia z prawdziwych potrzeb. Każdy da się zmienić; ostrzeżenia pokazują, co które ułożenie kosztuje.</p>
+  <div class="phone new"><div class="scr">
+    <div class="top"><span class="back">←</span><b>Szablony</b></div>
+    <div class="card"><h3><span class="ms hi">smartphone</span>Od razu na telefon</h3><div class="d">Napisy → wersja na telefon obok (seed dalej, +miejsce) → przenieś → seed → zmniejsz → usuń wersję, gdy zbędna</div></div>
+    <div class="card"><h3><span class="ms hi">cast</span>Od razu na Chromecast</h3><div class="d">Napisy → wersja dla Chromecasta obok → przenieś → seed → zmniejsz (w miejscu) → wersja zbędna</div></div>
+    <div class="card"><h3><span class="ms hi">memory</span>Wolna karta graficzna</h3><div class="d">Przenieś → seed → zmniejsz → napisy (Whisper dopiero po kodowaniu, karta nie jest dzielona)</div></div>
+    <div class="card"><h3><span class="ms hi">inventory_2</span>Archiwum / szybko zwolnić miejsce</h3><div class="d">Zmniejsz w miejscu od razu <span class="warn">(✂ kończy seed)</span> → napisy → przenieś → kopia</div></div>
+    <div class="card"><h3><span class="ms hi">cloud_upload</span>Seeder</h3><div class="d">Przenieś → napisy → seed do ratio 3,0 → reszta</div></div>
+  </div></div>
+</div>
+
+<!-- 2b -->
+<div class="col">
+  <h2>2b. Krok „Zakończ seedowanie”</h2>
+  <p class="why">Granica w sekwencji: po spełnieniu warunku serwer zatrzymuje torrent w kliencie (albo usuwa go z listy, pliki zostają) i puszcza dalsze kroki: zmniejszanie, zmianę nazwy pliku, kopię.</p>
+  <div class="phone new"><div class="scr">
+    <div class="top"><span class="back">←</span><b>Zakończ seedowanie</b></div>
+    <div class="sec"><span class="ms">schedule</span>Kiedy</div>
+    <div class="row2"><span class="ms ri">percent</span><span class="k">Ratio co najmniej</span><span class="v">2,0</span></div>
+    <div class="row2"><span class="ms ri">event</span><span class="k">albo po czasie seedowania</span><span class="v">7 dni</span></div>
+    <div class="row2"><span class="ms ri">rule</span><span class="k">Warunek</span><span class="v">którykolwiek ›</span></div>
+    <div class="row2"><span class="ms ri">hourglass_top</span><span class="k">Nie przed<small>minimum, nawet przy wysokim ratio</small></span><span class="v">1 dzień</span></div>
+    <div class="row2"><span class="ms ri">hard_drive</span><span class="k">Gdy brakuje miejsca na dysku<small>żeby zmniejszanie mogło ruszyć</small></span><span class="v">od razu ›</span></div>
+    <div class="sec"><span class="ms">cloud_off</span>Potem w kliencie</div>
+    <div class="opt"><span class="rb"></span>Wstrzymaj torrent</div>
+    <div class="opt"><span class="rb on"></span>Usuń z listy klienta (pliki zostają)</div>
+    <div class="sec"><span class="ms">lock</span>Prywatne trackery</div>
+    <div class="row2"><span class="ms ri">lock</span><span class="k">Torrenty z prywatnych trackerów<small>ich zasady mają pierwszeństwo</small></span><span class="v">ratio 1,0 / 3 dni ›</span></div>
+    <div class="hint">Ustawienia klienta (Deluge, Transmission) dotyczące ratio zostają; serwer tylko patrzy na postęp i zatrzymuje torrent sam.</div>
+  </div></div>
+</div>
+
+<!-- 3 -->
+<div class="col">
+  <h2>3. Krok „Przenieś”</h2>
+  <p class="why">Dokąd (tagi folderów jak dziś przy magnecie), rozkładanie po dyskach (load balancing), nazwa i układ katalogów, seedowanie.</p>
+  <div class="phone new"><div class="scr">
+    <div class="top"><span class="back">←</span><b>Przenieś</b></div>
+    <div class="sec"><span class="ms">folder_open</span>Dokąd</div>
+    <div class="row2"><span class="ms ri">folder</span><span class="k">Folder biblioteki<small>z tagiem „filmy”, rozpoznany z tytułu</small></span><span class="v">rozpoznany ›</span></div>
+    <div class="row2"><span class="ms ri">balance</span><span class="k">Gdy kilka dysków ma taki folder<small>load balancing</small></span><span class="v">najwięcej miejsca ›</span></div>
+    <div class="row2"><span class="ms ri">hard_drive</span><span class="k">Zapas miejsca na dysku</span><span class="v">50 GB</span></div>
+    <div class="sec"><span class="ms">edit_note</span>Jak nazwać</div>
+    <div class="row2"><span class="ms ri">drive_file_rename_outline</span><span class="k">Katalog filmu</span><span class="v">Tytuł (rok)</span></div>
+    <div class="row2"><span class="ms ri">live_tv</span><span class="k">Odcinki<small>Serial / Sezon N / plik</small></span><span class="v">Serial/Sezon N ›</span></div>
+    <div class="row2"><span class="ms ri">delete_sweep</span><span class="k">Śmieci z torrenta<small>sample, .nfo, .txt, .url</small></span><span class="v">zostaw ›</span></div>
+    <div class="sec"><span class="ms">cloud_upload</span>Seedowanie</div>
+    <div class="opt"><span class="rb on"></span>Przenieś w kliencie (seed dalej; chwila przerwy)</div>
+    <div class="opt"><span class="rb"></span>Przenieś dopiero po kroku „Zakończ seedowanie”</div>
+  </div></div>
+</div>
+
+<!-- 4 -->
+<div class="col">
+  <h2>4. Krok „Napisy”</h2>
+  <p class="why">Języki: pobierającego + stałe. Skąd i jak dopasować — to, co dziś w „ustawieniach napisów” serwera, tylko w kroku.</p>
+  <div class="phone new"><div class="scr">
+    <div class="top"><span class="back">←</span><b>Napisy</b></div>
+    <div class="sec"><span class="ms">translate</span>Języki</div>
+    <div class="row2"><span class="ms ri">person</span><span class="k">Osoby, która pobierała<small>ostatnio wybrany w jej odtwarzaczu</small></span><span class="sw"></span></div>
+    <div class="row2"><span class="ms ri">translate</span><span class="k">Zawsze</span><span class="v"><span class="chip">pl</span><span class="chip">en</span> +</span></div>
+    <div class="row2"><span class="ms ri">record_voice_over</span><span class="k">Język filmu (baza do dopasowania)</span><span class="v">rozpoznany</span></div>
+    <div class="sec"><span class="ms">travel_explore</span>Skąd</div>
+    <div class="row2"><span class="ms ri">travel_explore</span><span class="k">Najpierw<small>bez dziennego limitu</small></span><span class="v">3 serwisy ›</span></div>
+    <div class="row2"><span class="ms ri">priority_high</span><span class="k">W ostateczności<small>OpenSubtitles, 1 na język</small></span><span class="sw"></span></div>
+    <div class="sec"><span class="ms">graphic_eq</span>Dopasowanie</div>
+    <div class="row2"><span class="ms ri">graphic_eq</span><span class="k">Whisper</span><span class="v">gdy niepewne ›</span></div>
+    <div class="row2"><span class="ms ri">hearing_disabled</span><span class="k">Ukryj opisy dźwięków<small>[trzask drzwi], (śmiech)</small></span><span class="sw off"></span></div>
+  </div></div>
+</div>
+
+<!-- 5 -->
+<div class="col">
+  <h2>5. Krok „Zmniejsz” (i „Chromecast”)</h2>
+  <p class="why">Kiedy, czym i co z oryginałem. „Chromecast” ma tylko trzy przełączniki (dźwięk AAC, SRT, AVI→MKV), bez osobnego ekranu.</p>
+  <div class="phone new"><div class="scr">
+    <div class="top"><span class="back">←</span><b>Zmniejsz</b></div>
+    <div class="sec"><span class="ms">schedule</span>Kiedy</div>
+    <div class="row2"><span class="ms ri">straighten</span><span class="k">Plik większy niż</span><span class="v">8 GB</span></div>
+    <div class="row2"><span class="ms ri">speed</span><span class="k">albo bitrate obrazu ponad</span><span class="v">6 Mb/s</span></div>
+    <div class="row2"><span class="ms ri">schedule</span><span class="k">Tylko w godzinach</span><span class="v">8:00–23:00</span></div>
+    <div class="row2"><span class="ms ri">visibility</span><span class="k">Gdy ktoś ogląda</span><span class="v">wstrzymaj ›</span></div>
+    <div class="sec"><span class="ms">memory</span>Czym</div>
+    <div class="row2"><span class="ms ri">movie_edit</span><span class="k">Kodek</span><span class="v">HEVC ›</span></div>
+    <div class="row2"><span class="ms ri">memory</span><span class="k">Koder<small>karta: szybko, procesor wolny</small></span><span class="v">karta graficzna ›</span></div>
+    <div class="row2"><span class="ms ri">high_quality</span><span class="k">Jakość</span><span class="v">jak oryginał ›</span></div>
+    <div class="row2"><span class="ms ri">aspect_ratio</span><span class="k">Rozdzielczość maks.</span><span class="v">bez zmian ›</span></div>
+    <div class="sec"><span class="ms">description</span>Oryginał</div>
+    <div class="opt"><span class="rb on"></span>Do kosza na 14 dni</div>
+    <div class="opt"><span class="rb"></span>Zostaw obok</div>
+    <div class="sec"><span class="ms">help</span>Pytanie (v2, do akceptacji)</div>
+    <div class="row2"><span class="ms ri">smartphone</span><span class="k">Pytaj pobierającego<small>tylko telefon, z którego dodano pobranie; z klienta na komputerze — od razu auto</small></span><span class="sw"></span></div>
+    <div class="row2"><span class="ms ri">timer</span><span class="k">Bez odpowiedzi po<small>wtedy „tak”, w historii „auto”</small></span><span class="v">6 godz. ›</span></div>
+    <div class="pills" style="padding:4px 12px 10px"><span class="chip">1 godz.</span> <span class="chip">3 godz.</span> <span class="chip" style="outline:2px solid var(--acc)">6 godz.</span> <span class="chip">12 godz.</span> <span class="chip">24 godz.</span></div>
+  </div></div>
+</div>
+
+<!-- 6 -->
+<div class="col">
+  <h2>6. Krok „Kopia zapasowa”</h2>
+  <p class="why">Kopia może być mniejsza (własne przekodowanie) i ma własne kroki — np. napisy jadą razem, kopia AV1 robiona w nocy.</p>
+  <div class="phone new"><div class="scr">
+    <div class="top"><span class="back">←</span><b>Kopia zapasowa</b></div>
+    <div class="row2"><span class="ms ri">save</span><span class="k">Dokąd</span><span class="v">Kopia (USB) ›</span></div>
+    <div class="row2"><span class="ms ri">usb_off</span><span class="k">Gdy dysk odłączony<small>czeka w kolejce do podłączenia</small></span><span class="v">czekaj ›</span></div>
+    <div class="sec"><span class="ms">tune</span>Jaka</div>
+    <div class="opt"><span class="rb"></span>Ta sama (1:1)</div>
+    <div class="opt"><span class="rb on"></span>Mniejsza</div>
+    <div class="row2" style="margin-left:24px"><span class="ms ri">movie_edit</span><span class="k">Kodek / rozdzielczość</span><span class="v">AV1 · 720p ›</span></div>
+    <div class="row2" style="margin-left:24px"><span class="ms ri">volume_up</span><span class="k">Dźwięk</span><span class="v">Opus stereo ›</span></div>
+    <div class="row2" style="margin-left:24px"><span class="ms ri">bedtime</span><span class="k">Kiedy</span><span class="v">w nocy ›</span></div>
+    <div class="sec"><span class="ms">format_list_numbered</span>Kroki dla kopii</div>
+    <div class="row2"><span class="ms ri">subtitles</span><span class="k">Napisy</span><span class="v">te same pliki</span></div>
+    <div class="row2"><span class="ms ri">delete</span><span class="k">Usuń kopię, gdy oryginał usunięty</span><span class="sw off"></span></div>
+  </div></div>
+</div>
+
+<!-- 7 -->
+<div class="col">
+  <h2>7. Zakładka Pobieranie</h2>
+  <p class="why">Skończone pobrania zostają na liście, dopóki kroki trwają; kropki = kroki. „Pytanie” tylko u pobierającego; z klienta na komputerze — od razu decyzja automatyczna (fiolet).</p>
+  <div class="phone new"><div class="scr">
+    <div class="top"><b>Pobieranie</b></div>
+    <div class="dl"><div class="nm"><span class="ms">downloading</span>Big Buck Bunny</div><div class="mt">pobierane · 64% · z aplikacji (Pixel 8a)</div>
+      <div class="pills"><span class="pill">Przenieś</span><span class="pill">Napisy</span><span class="pill">Chromecast</span><span class="pill">Zmniejsz</span></div></div>
+    <div class="sec"><span class="ms">done_all</span>Po pobraniu</div>
+    <div class="dl"><div class="nm"><span class="ms">computer</span>Night of the Living Dead</div><div class="mt">klient na komputerze · 21:04</div>
+      <div class="pills"><span class="pill auto"><span class="ms">smart_toy</span>Przenieś (auto)</span><span class="pill run"><span class="ms">progress_activity</span>Napisy</span><span class="pill">Chromecast</span><span class="pill">Seed 0,4/2,0</span><span class="pill">Zmniejsz</span></div></div>
+    <div class="dl"><div class="nm"><span class="ms">smartphone</span>Detour</div><div class="mt">z aplikacji (Pixel 8a) · 20:40</div>
+      <div class="pills"><span class="pill ok"><span class="ms">check</span>Przenieś</span><span class="pill ok"><span class="ms">check</span>Napisy</span><span class="pill ok"><span class="ms">check</span>Chromecast</span><span class="pill ok"><span class="ms">check</span>Seed (ratio 2,0)</span><span class="pill ask"><span class="ms">help</span>Zmniejsz</span></div></div>
+    <div class="dl"><div class="nm"><span class="ms">live_tv</span>Popeye · Sezon 1 · 12 odcinków</div><div class="mt">z aplikacji · 19:10 · każdy odcinek osobno</div>
+      <div class="pills"><span class="pill ok"><span class="ms">check</span>9</span><span class="pill run"><span class="ms">progress_activity</span>2 w toku</span><span class="pill">1 czeka</span></div></div>
+    <div class="dl"><div class="nm"><span class="ms">account_balance</span>Sintel</div><div class="mt">archive.org · wczoraj</div>
+      <div class="pills"><span class="pill ok"><span class="ms">check</span>wszystko · 12 min</span></div></div>
+  </div></div>
+</div>
+
+<!-- 8 -->
+<div class="col">
+  <h2>8. Historia pliku</h2>
+  <p class="why">Z zakładki Pobieranie i z karty filmu w bibliotece. Każdy plik wideo (też odcinek) ma swoją. Zapisane: decyzje automatyczne, restart, przerwy w seedowaniu. Decyzję można zmienić.</p>
+  <div class="phone new"><div class="scr">
+    <div class="top"><span class="back">←</span><b>Night of the Living Dead</b></div>
+    <div class="hint">Klient na komputerze · 1,9 GB · plik: Night.of.the.Living.Dead.1968.mkv</div>
+    <div class="tl">
+      <div class="e ok"><span class="ms tli">check_circle</span><div class="t">Pobrane</div><div class="d">21:04 · seeduje</div></div>
+      <div class="e auto"><span class="ms tli">smart_toy</span><div class="t">Przenieś <span class="tag auto">auto</span></div>
+        <div class="d">Dwa filmy o tej nazwie; wybrany 1968 (zgadza się rok w nazwie). Nikt nie pobierał z aplikacji → bez pytania.</div>
+        <div class="d">→ Filmy (Seagate)/Night of the Living Dead (1968) · 21:05</div>
+        <div class="seedline">Seed przerwany na 40 s (przeniesienie w kliencie), potem dalej</div>
+        <div><span class="tb" style="padding-left:0">Zmień…</span></div></div>
+      <div class="e sys"><span class="ms tli">restart_alt</span><div class="t">Serwer uruchomiony ponownie</div><div class="d">21:20 · kroki wznowione</div></div>
+      <div class="e run"><span class="ms tli">progress_activity</span><div class="t">Napisy <span class="tag run">w toku</span></div><div class="d">baza en (rytm mowy) · pl dopasowywane do bazy</div></div>
+      <div class="e"><span class="ms tli">radio_button_unchecked</span><div class="t">Chromecast</div><div class="d">czeka</div></div>
+      <div class="e"><span class="ms tli">radio_button_unchecked</span><div class="t">Zakończ seedowanie</div><div class="d">ratio 0,4 / 2,0 · 1 dzień z 7 — kroki niżej czekają</div></div>
+      <div class="e"><span class="ms tli">radio_button_unchecked</span><div class="t">Zmniejsz</div><div class="d">1,9 GB, 3 Mb/s — pominie</div></div>
+      <div class="e"><span class="ms tli">radio_button_unchecked</span><div class="t">Kopia zapasowa</div><div class="d">w nocy · AV1 720p</div></div>
+    </div>
+  </div></div>
+</div>
+
+<!-- 9 -->
+<div class="col">
+  <h2>9. Powiadomienie (tylko pobierający)</h2>
+  <p class="why">Pytanie i podsumowanie idą tylko na telefon, z którego dodano pobranie. Brak odpowiedzi w 6 godz. → wybrana zaznaczona opcja, w historii z dopiskiem „auto”.</p>
+  <div class="phone"><div class="scr" style="background:#11141a">
+    <div class="notif"><div class="a"><span class="ms">play_circle</span>MagneticPlayer · jmpc · teraz</div>
+      <b>Zmniejszyć „Detour”?</b><br>9,4 GB → ok. 2,5 GB na karcie graficznej, ~25 min. Bez odpowiedzi: <b>tak</b> o 03:00, start o 8:00 (godziny kroku).
+      <div class="acts"><span><span class="ms">compress</span>Zmniejsz</span><span><span class="ms">close</span>Nie</span></div></div>
+    <div class="notif"><div class="a"><span class="ms">play_circle</span>MagneticPlayer · jmpc · 1 godz.</div>
+      <b>Sintel gotowy</b><br>Filmy (Seagate) · napisy pl, en dopasowane · gotowy dla Chromecasta</div>
+  </div></div>
+</div>
+
+</div>
+
+<div class="q-list">
+  <h2>Ustalone (z uwag)</h2>
+  <ul>
+    <li>Stara biblioteka: nie ruszamy; tylko pobrania od włączenia.</li>
+    <li>Odpowiada pobierający; pobrania z klienta na komputerze — od razu decyzja automatyczna; brak odpowiedzi → odpowiedź automatyczna po czasie; pytania i liczniki przetrwają restart.</li>
+    <li>Seriale: każdy odcinek osobno, własna historia.</li>
+    <li>Przerwy w seedowaniu zapisane w historii.</li>
+    <li>Krok „Zakończ seedowanie” (ratio / czas) jako granica: kroki pod nim ruszają po końcu seedowania.</li>
+  </ul>
+  <h2>Do decyzji</h2>
+  <ul>
+    <li>Czas do odpowiedzi automatycznej: 6 godz. dobre? Jedna wartość dla wszystkich kroków czy osobno?</li>
+    <li>Oryginał po zmniejszeniu: kosz 14 dni czy coś innego?</li>
+  </ul>
+</div>
+</body>
+</html>

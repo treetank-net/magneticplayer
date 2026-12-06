@@ -175,7 +175,7 @@ fun OfflineTab(onPlaying: () -> Unit = {}, snack: SnackbarHostState? = null,
         TextButton({ if (selecting) endSelect() else selectMode = true }) {
             Text(stringResource(if (selecting) R.string.st4_done else R.string.st4_select))
         }
-        if (!selecting) IconButton({ compact = !compact; ui.edit().putBoolean("offline_compact", compact).apply() }) {
+        if (!selecting) TipIconButton(stringResource(if (compact) R.string.media_view_cards else R.string.media_view_list), { compact = !compact; ui.edit().putBoolean("offline_compact", compact).apply() }) {
             Icon(if (compact) Icons.Filled.ViewAgenda else Icons.AutoMirrored.Filled.ViewList,
                 stringResource(if (compact) R.string.media_view_cards else R.string.media_view_list))
         }
@@ -350,7 +350,7 @@ private fun GroupHeader(name: String, n: Int, selecting: Boolean, checked: Boole
             Text(humanBytes(bytes) + if (watched > 0) " · " + stringResource(R.string.media_group_watched, watched) else "",
                 style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        if (!selecting) IconButton(onFold) {
+        if (!selecting) TipIconButton(stringResource(if (folded) R.string.media_group_unfold else R.string.media_group_fold), onFold) {
             Icon(if (folded) Icons.Filled.ExpandMore else Icons.Filled.ExpandLess,
                 stringResource(if (folded) R.string.media_group_unfold else R.string.media_group_fold))
         }
@@ -374,7 +374,7 @@ private fun OfflineLine(r: OfflineRow, dlStatus: String?, selecting: Boolean, ch
         .combinedClickable(onClick = { if (selecting) onToggle() else onOpen() }, onLongClick = onToggle)
         .padding(horizontal = 4.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
         if (selecting) androidx.compose.material3.Checkbox(checked, { onToggle() })
-        else IconButton(onPlay, Modifier.size(36.dp)) {
+        else TipIconButton(stringResource(R.string.st4_play_now), onPlay, Modifier.size(36.dp)) {
             Icon(Icons.Filled.PlayArrow, stringResource(R.string.st4_play_now), Modifier.size(22.dp), tint = MaterialTheme.colorScheme.primary)
         }
         Text(i.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -411,7 +411,9 @@ private fun OfflineCard(
                 if (selecting) androidx.compose.material3.Checkbox(checked, { onToggle() })
                 Text(i.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (!selecting) {
-                    androidx.compose.material3.FilledTonalIconButton(onPlay) { Icon(Icons.Filled.PlayArrow, stringResource(R.string.st4_play_now)) }
+                    Tip(stringResource(R.string.st4_play_now)) {
+                        androidx.compose.material3.FilledTonalIconButton(onPlay) { Icon(Icons.Filled.PlayArrow, stringResource(R.string.st4_play_now)) }
+                    }
                     menu()
                 }
             }

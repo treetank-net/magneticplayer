@@ -572,7 +572,7 @@ private fun WatchToggle(srvKey: String, id: String) {
     val ctx = LocalContext.current
     val wv by TaskWatch.version.collectAsState()
     val watched = remember(wv, id) { TaskWatch.isWatched(ctx, srvKey, id) }
-    IconButton({ if (watched) TaskWatch.unwatch(ctx, srvKey, id) else TaskWatch.watch(ctx, srvKey, id) }) {
+    TipIconButton(stringResource(if (watched) R.string.lib_task_unwatch else R.string.lib_task_watch), { if (watched) TaskWatch.unwatch(ctx, srvKey, id) else TaskWatch.watch(ctx, srvKey, id) }) {
         Icon(if (watched) Icons.Filled.NotificationsOff else Icons.Filled.NotificationsActive,
             stringResource(if (watched) R.string.lib_task_unwatch else R.string.lib_task_watch))
     }
@@ -589,8 +589,8 @@ private fun QueuedCard(t: JSONObject, canUp: Boolean, onUp: () -> Unit, onRemove
                 val est = t.optStr("estimate") ?: t.optLong("eta").takeIf { it > 0 }?.let { stringResource(R.string.j2_about, humanTime(it)) }
                 est?.let { Note(it) }
             }
-            IconButton(onUp, enabled = canUp) { Icon(Icons.Filled.ArrowUpward, stringResource(R.string.j2_up)) }
-            IconButton(onRemove) { Icon(Icons.Filled.Close, stringResource(R.string.j2_remove_q)) }
+            TipIconButton(stringResource(R.string.j2_up), onUp, enabled = canUp) { Icon(Icons.Filled.ArrowUpward, stringResource(R.string.j2_up)) }
+            TipIconButton(stringResource(R.string.j2_remove_q), onRemove) { Icon(Icons.Filled.Close, stringResource(R.string.j2_remove_q)) }
         }
     }
 }
@@ -618,7 +618,7 @@ private fun RecentLine(t: JSONObject, onFix: (JSONObject) -> Unit, onRemove: (()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(listOfNotNull(day, taskTitle(t)).joinToString(" · ") + ": " + what, Modifier.weight(1f),
                 style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            onRemove?.let { IconButton(it) { Icon(Icons.Filled.Close, stringResource(R.string.lib_task_remove)) } }
+            onRemove?.let { TipIconButton(stringResource(R.string.lib_task_remove), it) { Icon(Icons.Filled.Close, stringResource(R.string.lib_task_remove)) } }
         }
         t.objs2("error_groups").forEach { g ->
             val c = g.optInt("count")

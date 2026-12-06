@@ -259,10 +259,10 @@ object PlanBody {
 internal fun ScreenHeader(title: String, onBack: (() -> Unit)?, onRefresh: (() -> Unit)? = null) {
     if (onBack == null) return  // a segment of the Server tab: the segment names it, Back belongs to the tabs
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(4.dp)) {
-        IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up)) }
+        TipIconButton(stringResource(R.string.media_cd_up), onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up)) }
         Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f))
-        if (onRefresh != null) IconButton(onRefresh) {
+        if (onRefresh != null) TipIconButton(stringResource(R.string.lib_refresh), onRefresh) {
             Icon(Icons.Filled.Refresh, stringResource(R.string.lib_refresh))
         }
     }

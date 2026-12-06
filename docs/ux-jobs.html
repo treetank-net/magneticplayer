@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototyp: porządki i grupy</title>
+<style>
+  :root { --bg:#0f1115; --card:#1b1f27; --card2:#232937; --fg:#e6e8ee; --dim:#9aa3b2; --acc:#a8c7fa; --ok:#7fd49b; --warn:#f2c46d; --line:#2c3342; }
+  body { margin:0; background:#07080b; color:var(--fg); font:15px/1.4 system-ui, sans-serif; }
+  header { padding:20px 24px 4px; max-width:1300px; margin:auto; }
+  header h1 { font-size:20px; margin:0 0 6px; }
+  header p { color:var(--dim); margin:4px 0; max-width:900px; }
+  .row { display:flex; flex-wrap:wrap; gap:28px; padding:16px 24px 40px; max-width:1300px; margin:auto; }
+  .col { width:360px; }
+  .col h2 { font-size:15px; margin:0 0 4px; }
+  .col .why { color:var(--dim); font-size:13px; margin:0 0 10px; min-height:54px; }
+  .phone { width:360px; height:740px; border-radius:28px; background:var(--bg); border:1px solid var(--line); overflow:hidden; position:relative; }
+  .scr { padding:14px 14px 70px; height:100%; box-sizing:border-box; overflow:auto; }
+  .top { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .top .back { font-size:20px; color:var(--dim); }
+  .top b { font-size:17px; }
+  .old .btns { display:flex; flex-wrap:wrap; gap:8px; }
+  .ob { border:1px solid #5b6578; border-radius:20px; padding:6px 14px; color:var(--acc); font-size:14px; }
+  .hint { color:var(--dim); font-size:12px; margin:8px 0 14px; }
+  .disk { background:var(--card); border-radius:14px; padding:12px; margin-bottom:10px; }
+  .bar { height:6px; background:#333a49; border-radius:3px; margin:8px 0 4px; }
+  .bar i { display:block; height:100%; border-radius:3px; background:var(--acc); }
+  .small { font-size:12px; color:var(--dim); }
+  .grp { background:var(--card); border-radius:16px; padding:12px 14px; margin-bottom:10px; }
+  .grp h3 { margin:0; font-size:15px; display:flex; align-items:center; gap:8px; }
+  .grp h3 .ic { width:28px; height:28px; border-radius:50%; display:grid; place-items:center; background:var(--card2); font-size:15px; }
+  .grp .d { color:var(--dim); font-size:12.5px; margin:4px 0 8px 36px; }
+  .grp .found { margin-left:36px; font-size:13px; }
+  .grp .found .n { color:var(--warn); font-weight:600; }
+  .grp .acts { margin:8px 0 0 36px; display:flex; gap:8px; flex-wrap:wrap; }
+  .btn { background:var(--acc); color:#0b1a33; border-radius:18px; padding:6px 14px; font-weight:600; font-size:13.5px; }
+  .tb { color:var(--acc); padding:6px 4px; font-size:13.5px; }
+  .ok { color:var(--ok); }
+  .work { background:linear-gradient(135deg,#1d2a40,#1b1f27); border-radius:16px; padding:12px 14px; margin-bottom:12px; }
+  .work .t { display:flex; justify-content:space-between; font-weight:600; }
+  .step { display:flex; gap:10px; margin:8px 0 0; font-size:13px; }
+  .step .s { width:18px; text-align:center; }
+  .step.done { color:var(--dim); }
+  .step.now { color:var(--fg); }
+  .step.wait { color:var(--dim); }
+  .nav { position:absolute; bottom:0; left:0; right:0; height:56px; border-top:1px solid var(--line); display:flex; justify-content:space-around; align-items:center; color:var(--dim); font-size:11px; background:var(--bg); }
+  .nav .on { color:var(--acc); }
+  .seg { display:flex; border:1px solid #5b6578; border-radius:20px; overflow:hidden; margin-bottom:10px; }
+  .seg div { flex:1; text-align:center; padding:6px 0; font-size:13px; }
+  .seg .on { background:#2d3a52; }
+  .hero { height:150px; border-radius:16px; background:linear-gradient(160deg,#4a3b6b,#141019); padding:12px; box-sizing:border-box; display:flex; flex-direction:column; justify-content:flex-end; margin-bottom:10px; }
+  .hero b { font-size:20px; }
+  .chips { display:flex; gap:8px; overflow:hidden; margin-bottom:12px; }
+  .chip { border:1px solid #5b6578; border-radius:10px; padding:5px 10px; font-size:13px; white-space:nowrap; }
+  .chip.new { border-color:var(--warn); color:var(--warn); }
+  .rowt { font-weight:600; margin:6px 0 8px; display:flex; justify-content:space-between; }
+  .rowt span { color:var(--acc); font-weight:400; font-size:13px; }
+  .covers { display:flex; gap:8px; overflow:hidden; margin-bottom:12px; }
+  .cov { flex:0 0 96px; height:140px; border-radius:10px; padding:6px; box-sizing:border-box; display:flex; align-items:flex-end; font-weight:800; font-size:12.5px; line-height:1.1; }
+  .c1{background:linear-gradient(160deg,#6b4040,#120808)} .c2{background:linear-gradient(160deg,#405f6b,#081012)} .c3{background:linear-gradient(160deg,#5f6b40,#0f1208)} .c4{background:linear-gradient(160deg,#5a406b,#0e0812)} .c5{background:linear-gradient(160deg,#6b5a40,#120e08)}
+  .tag { display:inline-block; border:1px solid #5b6578; border-radius:8px; padding:2px 8px; font-size:12px; margin:2px 4px 2px 0; }
+  .note { color:var(--warn); font-size:12px; margin-top:6px; }
+  .lbl { font-size:11px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:2px 0 6px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Prototyp: zadania w grupach i „Anime” jako kategoria</h1>
+  <p><b>Zadania.</b> Dziś „Dyski i porządki” ma pięć osobnych przycisków (Porządki, Duplikaty, Stare formaty, Napisy,
+  Pobierz napisy), a każde uruchomione zadanie to osobna pozycja na liście. Propozycja: <b>cztery grupy według celu</b>, a nie według
+  narzędzia. Każda mówi zwykłymi słowami, co robi, i od razu pokazuje, co serwer znalazł w tle. Uruchomione zadania łączą się w jedną kartę „Praca w tle” z krokami.</p>
+  <p><b>Anime.</b> Folder w rodzaju „ANIME/” z kilkoma serialami serwer rozbija teraz na osobne tytuły (agent 1.15.0)
+  i każdemu daje grupę z nazwą folderu. Propozycja: grupa staje się <b>kategorią</b> obok „Dla dzieci” i „Krótki wieczór”,
+  ma własny rząd na „Odkrywaj” i znacznik na karcie tytułu. Nie jest kolekcją, bo nie ma kolejności oglądania.</p>
+</header>
+
+<div class="row">
+  <!-- 1. today -->
+  <div class="col">
+    <h2>1. Dziś</h2>
+    <p class="why">Pięć przycisków o nazwach narzędzi. Nie widać, co który zrobi ani czy jest w ogóle potrzebny, dopóki nie zrobisz podglądu.</p>
+    <div class="phone old"><div class="scr">
+      <div class="top"><span class="back">←</span><b>Dyski i porządki</b></div>
+      <div class="btns">
+        <span class="ob">Porządki</span><span class="ob">Duplikaty</span><span class="ob">Stare formaty</span>
+        <span class="ob">Napisy</span><span class="ob">Pobierz napisy</span>
+      </div>
+      <div class="hint">Każde narzędzie najpierw pokazuje podgląd; nic się nie zmienia, dopóki go nie potwierdzisz.</div>
+      <div class="disk"><b>My Passport</b> <span class="small">· 4 TB</span><div class="bar"><i style="width:91%"></i></div>
+        <div class="small">wolne 370 GB · Filmy, Seriale</div><div class="tb">Zwolnij miejsce</div></div>
+      <div class="disk"><b>TOSHIBA EXT</b> <span class="small">· 2 TB</span><div class="bar"><i style="width:64%"></i></div>
+        <div class="small">wolne 720 GB · Filmy, Seriale – archiwum</div><div class="tb">Zwolnij miejsce</div></div>
+      <div class="lbl" style="margin-top:14px">Zadania</div>
+      <div class="disk"><b>Unowocześnij stare formaty</b><div class="small">gotowe · 2 pliki</div></div>
+      <div class="disk"><b>Unowocześnij stare formaty</b><div class="small">gotowe · 14 plików</div></div>
+      <div class="disk"><b>Dopasuj napisy</b><div class="small">gotowe · 31 plików</div></div>
+      <div class="disk"><b>Zmniejsz Filmy (My Passport)/…</b><div class="small">gotowe · 6 plików</div></div>
+    </div><div class="nav"><span class="on">Biblioteka</span><span>Pobieranie</span><span>Na telefonie</span><span>Pilot</span><span>Ustawienia</span></div></div>
+  </div>
+
+  <!-- 2. grouped -->
+  <div class="col">
+    <h2>2. Propozycja: cztery grupy według celu</h2>
+    <p class="why">Każda grupa łączy kilka narzędzi i pokazuje wynik sprawdzania w tle. Jeden przycisk otwiera wspólny podgląd, w którym da się odznaczyć pozycje.</p>
+    <div class="phone"><div class="scr">
+      <div class="top"><span class="back">←</span><b>Dyski i porządki</b></div>
+
+      <div class="grp">
+        <h3><span class="ic">▶</span>Żeby wszystko się odtwarzało</h3>
+        <div class="d">Stare formaty obrazu, których telefony i telewizory już nie czytają, i uszkodzony dźwięk, na którym telefon staje.</div>
+        <div class="found"><span class="n">17 plików</span>: 3 stary obraz, 14 uszkodzony dźwięk</div>
+        <div class="small" style="margin-left:36px">sprawdzono 290 z 310 plików · reszta w tle</div>
+        <div class="acts"><span class="btn">Napraw…</span></div>
+      </div>
+
+      <div class="grp">
+        <h3><span class="ic">◔</span>Miejsce na dyskach</h3>
+        <div class="d">Zmniejszanie według profili folderów, duplikaty, przenoszenie na inny dysk, kosz.</div>
+        <div class="found">Do odzyskania ok. <span class="n">180 GB</span> · 6 duplikatów · kosz 0 B</div>
+        <div class="acts"><span class="btn">Zobacz…</span></div>
+      </div>
+
+      <div class="grp">
+        <h3><span class="ic">≡</span>Porządek w bibliotece</h3>
+        <div class="d">Filmy w folderze seriali i odwrotnie, bajki wśród filmów dla dorosłych.</div>
+        <div class="found"><span class="n">4 pozycje</span> nie pasują do swojego folderu</div>
+        <div class="acts"><span class="btn">Uporządkuj…</span></div>
+      </div>
+
+      <div class="grp">
+        <h3><span class="ic">CC</span>Napisy</h3>
+        <div class="d">Dopasowanie istniejących napisów do filmu i pobieranie brakujących (polskie, angielskie).</div>
+        <div class="found"><span class="ok">✓ wszystkie dopasowane</span> · brakuje PL w <span class="n">23</span> tytułach</div>
+        <div class="acts"><span class="btn">Pobierz brakujące…</span></div>
+      </div>
+
+      <div class="hint">Każda grupa najpierw pokazuje podgląd; nic się nie zmienia, dopóki go nie potwierdzisz.</div>
+    </div><div class="nav"><span class="on">Biblioteka</span><span>Pobieranie</span><span>Na telefonie</span><span>Pilot</span><span>Ustawienia</span></div></div>
+  </div>
+
+  <!-- 3. work -->
+  <div class="col">
+    <h2>3. Propozycja: „Praca w tle” zamiast listy zadań</h2>
+    <p class="why">Uruchomione zadania łączą się w jedną kartę z krokami. Skończone zwijają się do jednego wiersza historii z sumą efektów.</p>
+    <div class="phone"><div class="scr">
+      <div class="top"><span class="back">←</span><b>Dyski i porządki</b></div>
+      <div class="work">
+        <div class="t"><span>Praca w tle</span><span class="small">ok. 25 min</span></div>
+        <div class="bar"><i style="width:38%"></i></div>
+        <div class="step done"><span class="s">✓</span>Naprawa dźwięku · 14 plików</div>
+        <div class="step now"><span class="s">▸</span>Nowy obraz dla 3 starych plików · 1 z 3 · karta graficzna</div>
+        <div class="step wait"><span class="s">·</span>Pobieranie napisów · 23 tytuły · czeka</div>
+        <div class="note">Wolniej: ktoś ogląda z tego samego dysku</div>
+        <div class="acts" style="margin:8px 0 0"><span class="tb">Wstrzymaj</span><span class="tb">Szczegóły</span></div>
+      </div>
+      <div class="grp" style="opacity:.55">
+        <h3><span class="ic">▶</span>Żeby wszystko się odtwarzało</h3>
+        <div class="found" style="margin-left:36px">w trakcie, patrz wyżej</div>
+      </div>
+      <div class="grp">
+        <h3><span class="ic">◔</span>Miejsce na dyskach</h3>
+        <div class="found">Do odzyskania ok. <span class="n">180 GB</span></div>
+        <div class="acts"><span class="btn">Zobacz…</span></div>
+      </div>
+      <div class="lbl" style="margin-top:14px">Ostatnio</div>
+      <div class="small" style="margin-bottom:6px">Dziś: 16 plików naprawionych, odzyskano 96 GB (kosz opróżniony)</div>
+      <div class="small">Wczoraj: dopasowano napisy do 31 plików</div>
+    </div><div class="nav"><span class="on">Biblioteka</span><span>Pobieranie</span><span>Na telefonie</span><span>Pilot</span><span>Ustawienia</span></div></div>
+  </div>
+
+  <!-- 4. anime -->
+  <div class="col">
+    <h2>4. Propozycja: „Anime” jako kategoria z folderu</h2>
+    <p class="why">Nazwa folderu-grupy staje się kategorią: chip na górze (żółty = z twoich folderów), rząd na „Odkrywaj” i znacznik na karcie tytułu. Kategorii nie trzeba nigdzie ustawiać.</p>
+    <div class="phone"><div class="scr">
+      <div class="seg"><div class="on">✓ Odkrywaj</div><div>Przeglądaj</div><div>Foldery</div></div>
+      <div class="hero"><span class="small">NOWE NA TWOICH DYSKACH</span><b>Death Note</b><span class="small">2006 · 36 odcinków · animacja</span></div>
+      <div class="chips"><span class="chip">Dla dzieci</span><span class="chip new">Anime</span><span class="chip">Krótki wieczór</span><span class="chip">Z lektorem</span></div>
+      <div class="rowt">Oglądaj dalej</div>
+      <div class="covers"><div class="cov c1">Loki</div><div class="cov c2">Breaking Bad</div><div class="cov c3">The Punisher</div></div>
+      <div class="rowt">Anime <span>Wszystkie 8 ›</span></div>
+      <div class="covers"><div class="cov c4">Death Note</div><div class="cov c5">One Punch Man</div><div class="cov c2">Hellsing</div><div class="cov c1">Slayers</div></div>
+      <div class="lbl">Karta tytułu</div>
+      <div><b>One Punch Man</b> <span class="small">2015 · 12 odcinków</span></div>
+      <div><span class="tag">Akcja</span><span class="tag">Komedia</span><span class="tag" style="border-color:var(--warn);color:var(--warn)">Anime</span><span class="tag">#seriale</span></div>
+    </div><div class="nav"><span class="on">Biblioteka</span><span>Pobieranie</span><span>Na telefonie</span><span>Pilot</span><span>Ustawienia</span></div></div>
+  </div>
+</div>
+
+<header style="padding-bottom:30px">
+  <p><b>Do decyzji:</b> (a) czy cztery grupy, czy mniej: „Napisy” mogą wejść do „Żeby wszystko się odtwarzało”;
+  (b) czy „Praca w tle” ma też zastąpić osobne wiersze zadań w „Pobieranie”; (c) czy kategoria z folderu ma działać
+  dla każdej grupy (np. „Bajki Disney/” z kilkoma serialami), czy tylko po potwierdzeniu w ustawieniach folderu.</p>
+  <p class="small">Liczby na ekranach są przykładowe, poza 14 plikami z uszkodzonym dźwiękiem i 8 seriami w ANIME.</p>
+</header>
+</body>
+</html>

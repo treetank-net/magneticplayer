@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400,0..1,0">
+<title>Prototyp v2: jeden ekran tytułu</title>
+<style>
+  :root { --bg:#0f1115; --card:#1b1f27; --card2:#232937; --fg:#e6e8ee; --dim:#9aa3b2; --acc:#a8c7fa; --ok:#7fd49b; --warn:#f2c46d; --bad:#f28b82; --line:#2c3342; }
+  body { margin:0; background:#07080b; color:var(--fg); font:15px/1.4 system-ui, sans-serif; }
+  header, .block { max-width:1600px; margin:auto; padding:20px 24px 4px; }
+  header h1 { font-size:21px; margin:0 0 6px; }
+  header p, .block > p { color:var(--dim); margin:4px 0; max-width:1100px; }
+  .block h2 { font-size:18px; margin:26px 0 6px; border-top:1px solid var(--line); padding-top:18px; }
+  .lang { display:inline-flex; border:1px solid #5b6578; border-radius:16px; overflow:hidden; margin:8px 0; }
+  .lang span { padding:4px 14px; cursor:pointer; color:var(--dim); font-size:13px; }
+  .lang span.on { background:#2d3a55; color:var(--acc); font-weight:600; }
+  .row { display:flex; flex-wrap:wrap; gap:26px; padding:12px 24px 30px; max-width:1600px; margin:auto; }
+  .col { width:360px; }
+  .col h3 { font-size:15px; margin:0 0 4px; }
+  .col .why { color:var(--dim); font-size:12.5px; margin:0 0 10px; min-height:70px; }
+  .api { font:11.5px/1.35 ui-monospace, monospace; color:#8fd3e8; background:#11161f; border:1px solid var(--line); border-radius:10px; padding:6px 8px; margin:0 0 10px; white-space:pre-wrap; }
+  .phone { width:360px; height:780px; border-radius:28px; background:var(--bg); border:1px solid var(--line); overflow:hidden; position:relative; }
+  .phone.tall { height:1500px; }
+  .scr { padding:0 0 70px; height:100%; box-sizing:border-box; overflow:auto; }
+  .pad { padding:0 14px; }
+  .ms { font-family:"Material Symbols Rounded"; font-size:18px; line-height:1; vertical-align:-4px; font-weight:normal; font-style:normal; }
+  /* header (always) */
+  .wide { height:190px; position:relative; display:flex; align-items:flex-end; padding:14px; box-sizing:border-box; font-weight:800; font-size:26px; line-height:1.05; }
+  .wide.have { background:linear-gradient(160deg,#5a406b,#0e0812); }
+  .wide.miss { background:linear-gradient(160deg,#3b4252,#1d2230); color:#c3c8d2; }
+  .wide.series { background:linear-gradient(160deg,#5f6b40,#0f1208); }
+  .wide .crumb { position:absolute; top:10px; left:10px; right:10px; display:flex; gap:8px; align-items:center; font-size:13px; font-weight:600; }
+  .wide .crumb .b { background:#00000059; border-radius:20px; padding:4px 10px; color:#fff; }
+  .wide .crumb .bk { background:#00000059; border-radius:50%; width:30px; height:30px; display:grid; place-items:center; color:#fff; }
+  .wide .crumb .sel { margin-left:auto; }
+  .wide .bar { position:absolute; left:0; right:0; bottom:0; height:5px; background:#00000088; }
+  .wide .bar i { display:block; height:100%; background:var(--acc); }
+  .h1 { font-size:21px; font-weight:700; margin:10px 0 2px; }
+  .sub { color:var(--dim); font-size:13.5px; margin:2px 0; }
+  .badges { display:flex; gap:5px; flex-wrap:wrap; margin:6px 0; }
+  .bd { border:1px solid #5b6578; border-radius:6px; padding:0 6px; font-size:11.5px; color:var(--dim); }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 2px; }
+  .chip { border:1px solid #5b6578; border-radius:10px; padding:4px 9px; font-size:12.5px; white-space:nowrap; }
+  .chip.on { background:#2d3a55; color:var(--acc); border-color:#2d3a55; }
+  /* the state card */
+  .state { border:2px solid #3e5a8c; border-radius:16px; padding:12px; margin:10px 0; position:relative; background:#141a26; }
+  .state .tag { position:absolute; top:-10px; right:12px; background:#3e5a8c; color:#dfe8ff; font-size:10.5px; border-radius:8px; padding:1px 7px; font-weight:600; }
+  .lbl { color:var(--dim); font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; margin:0 0 6px; }
+  .btn { display:flex; align-items:center; justify-content:center; gap:6px; background:var(--acc); color:#0b1a33; border-radius:24px; height:42px; font-weight:600; font-size:14px; }
+  .btn.ton { background:#2d3a55; color:var(--acc); }
+  .btn.out { background:none; border:1px solid #5b6578; color:var(--acc); }
+  .btn.dis { background:#2a2f3a; color:#6b7385; }
+  .btn.slot { background:none; border:1px dashed #5b6578; color:#7d8596; font-weight:500; }
+  .btns { display:flex; gap:8px; margin:8px 0 0; } .btns > * { flex:1; }
+  .icons { display:flex; gap:6px; margin-top:8px; }
+  .icons span { flex:1; display:flex; flex-direction:column; align-items:center; font-size:11px; color:var(--acc); border:1px solid #39445a; border-radius:12px; padding:5px 0; }
+  .eng { display:flex; flex-wrap:wrap; gap:6px; }
+  .eng span { border:1px solid #5b6578; border-radius:12px; padding:6px 10px; font-size:13px; color:var(--acc); display:inline-flex; align-items:center; gap:4px; }
+  .eng span.tb { border:none; }
+  .hint { color:var(--dim); font-size:12px; margin:6px 0 0; }
+  .pbar { height:6px; background:#333a49; border-radius:3px; margin:8px 0 6px; overflow:hidden; }
+  .pbar i { display:block; height:100%; border-radius:3px; background:var(--acc); }
+  .pbar.ok i { background:var(--ok); } .pbar.warn i { background:var(--warn); } .pbar.grey i { background:#6b7385; }
+  .hrow { display:flex; align-items:center; gap:8px; font-weight:700; font-size:15px; }
+  .hrow .r { margin-left:auto; color:var(--acc); }
+  .d { color:var(--dim); font-size:12.5px; }
+  .acts { display:flex; gap:16px; margin-top:8px; font-size:13.5px; font-weight:600; color:var(--acc); flex-wrap:wrap; }
+  .acts span { display:inline-flex; align-items:center; gap:4px; }
+  .acts .bad { color:var(--bad); }
+  .spin { display:inline-block; width:12px; height:12px; border:2px solid #7fd49b55; border-top-color:var(--ok); border-radius:50%; animation:sp 1s linear infinite; vertical-align:-2px; margin-right:4px; }
+  @keyframes sp { to { transform:rotate(360deg); } }
+  .mini { background:var(--card); border-radius:12px; padding:8px 10px; margin-top:8px; font-size:12.5px; }
+  .mini b { display:flex; align-items:center; gap:6px; font-size:13px; }
+  /* always-present sections */
+  .sec { color:var(--dim); font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; margin:16px 0 6px; display:flex; align-items:center; gap:6px; }
+  .sec .n { margin-left:auto; color:#5b6578; font-weight:500; text-transform:none; letter-spacing:0; }
+  .always { display:flex; gap:8px; flex-wrap:wrap; }
+  .offers { display:flex; gap:6px; flex-wrap:wrap; }
+  .offer { background:var(--card); border-radius:10px; padding:6px 9px; font-size:12.5px; }
+  .offer small { display:block; color:var(--dim); font-size:11px; }
+  .about { font-size:13.5px; margin:0; }
+  .src { color:var(--dim); font-size:11.5px; }
+  .meta { display:grid; grid-template-columns:96px 1fr; gap:3px 8px; font-size:13px; }
+  .meta .k { color:var(--dim); }
+  .meta a { color:var(--acc); }
+  .people { display:flex; gap:10px; overflow:hidden; }
+  .person { flex:0 0 70px; text-align:center; font-size:11.5px; }
+  .person .av { width:56px; height:56px; border-radius:50%; background:#2b3242; margin:0 auto 4px; display:grid; place-items:center; color:var(--dim); }
+  .person small { display:block; color:var(--dim); }
+  .coll { border:1px dashed #5b6578; border-radius:12px; padding:10px; color:#7d8596; font-size:12.5px; }
+  .covers { display:flex; gap:8px; overflow:hidden; }
+  .tile { flex:0 0 92px; }
+  .cov { width:92px; height:134px; border-radius:10px; position:relative; overflow:hidden; display:flex; align-items:flex-end; padding:6px; box-sizing:border-box; font-weight:800; font-size:11.5px; line-height:1.1; }
+  .cov.miss { background:linear-gradient(160deg,#3b4252,#1d2230); color:#c3c8d2; border:1px dashed #5b6578; }
+  .cov.dl { background:linear-gradient(160deg,#3b4252,#1d2230); color:#d6dbe5; border:1px solid #3e4b66; }
+  .cov .bar { position:absolute; left:0; right:0; bottom:0; height:5px; background:#00000088; }
+  .cov .bar i { display:block; height:100%; background:var(--acc); }
+  .cov .bm { position:absolute; top:5px; right:5px; color:var(--warn); font-size:16px; }
+  .cap { font-size:11.5px; margin-top:4px; line-height:1.25; }
+  .cap small { display:block; color:var(--dim); font-size:10.5px; }
+  .cap small.acc { color:var(--acc); } .cap small.ok { color:var(--ok); }
+  .c1{background:linear-gradient(160deg,#6b4040,#120808)} .c2{background:linear-gradient(160deg,#405f6b,#081012)} .c3{background:linear-gradient(160deg,#5f6b40,#0f1208)} .c4{background:linear-gradient(160deg,#5a406b,#0e0812)} .c5{background:linear-gradient(160deg,#6b5a40,#120e08)}
+  .order { position:absolute; left:-1px; width:4px; border-radius:2px; }
+  .num { display:inline-grid; place-items:center; width:16px; height:16px; border-radius:50%; background:#2b3242; color:var(--dim); font-size:10px; font-weight:700; margin-right:2px; }
+  /* episodes */
+  .season { background:var(--card); border-radius:12px; padding:9px 11px; margin:8px 0 4px; display:flex; align-items:center; gap:8px; }
+  .season b { font-size:13.5px; } .season .d .acc { color:var(--acc); }
+  .season .ms { margin-left:auto; color:var(--dim); }
+  .ep { display:flex; align-items:center; gap:10px; padding:7px 2px 7px 6px; border-bottom:1px solid var(--line); font-size:13px; position:relative; }
+  .ep .play { color:var(--acc); font-size:22px; }
+  .ep .t { flex:1; min-width:0; } .ep .t small { display:block; color:var(--dim); font-size:11px; } .ep .t small.acc { color:var(--acc); } .ep .t small.ok { color:var(--ok); }
+  .ep .more { color:var(--dim); }
+  .ep.miss { color:#7d8596; border-bottom:1px dashed #3b4354; padding-left:38px; } .ep.miss .tb { color:var(--acc); font-weight:600; font-size:13px; }
+  .ep .ring { width:22px; height:22px; border-radius:50%; flex:none; }
+  .ep .line { position:absolute; left:38px; right:2px; bottom:-1px; height:3px; background:#333a49; border-radius:2px; overflow:hidden; } .ep .line i { display:block; height:100%; background:var(--acc); }
+  /* library */
+  .tabs { display:flex; gap:6px; margin:10px 0 12px; }
+  .rowt { font-weight:600; margin:4px 0 8px; display:flex; justify-content:space-between; align-items:center; font-size:14px; }
+  .rowt span { color:var(--acc); font-weight:400; font-size:12px; }
+  .hero { height:150px; border-radius:16px; background:linear-gradient(160deg,#4a3b6b,#141019); padding:12px; box-sizing:border-box; display:flex; flex-direction:column; justify-content:flex-end; margin-bottom:12px; }
+  .hero small { color:var(--dim); } .hero b { font-size:19px; }
+  .moods { display:flex; gap:6px; overflow:hidden; margin-bottom:14px; }
+  .moods .chip.hi { border-color:var(--warn); color:var(--warn); }
+  .wishtile { display:flex; align-items:center; gap:10px; background:linear-gradient(135deg,#3a321b,#1b1f27); border:1px solid #5c5232; border-radius:14px; padding:10px 12px; margin-bottom:14px; }
+  .wishtile .ms { color:var(--warn); font-size:24px; }
+  .wishtile b { font-size:14.5px; } .wishtile .d { font-size:12px; }
+  .wishtile .r { margin-left:auto; color:var(--warn); }
+  .new { outline:2px dashed var(--warn); outline-offset:3px; border-radius:12px; }
+  .nav { position:absolute; bottom:0; left:0; right:0; height:56px; border-top:1px solid var(--line); display:flex; justify-content:space-around; align-items:center; color:var(--dim); font-size:11px; background:var(--bg); }
+  .nav div { display:flex; flex-direction:column; align-items:center; gap:2px; } .nav .on { color:var(--acc); }
+  .frow { display:flex; gap:10px; padding:8px 0; border-bottom:1px solid var(--line); align-items:center; }
+  .frow .cov { width:46px; height:66px; font-size:9px; padding:4px; flex:none; }
+  .frow .t { flex:1; font-size:13.5px; } .frow .t small { display:block; font-size:11.5px; color:var(--dim); } .frow .t small.ok { color:var(--ok); } .frow .t small.acc { color:var(--acc); }
+  .frow .ms { color:var(--dim); }
+  /* magnet dialog */
+  .dim { position:absolute; inset:0; background:#000000a8; display:flex; align-items:center; justify-content:center; }
+  .dlg { width:316px; background:#1e2330; border-radius:24px; padding:18px; box-sizing:border-box; }
+  .dlg h4 { margin:0 0 4px; font-size:17px; }
+  .dlg .nm { font-size:12.5px; color:var(--dim); word-break:break-all; margin-bottom:10px; }
+  .dlg .ok { color:var(--ok); font-size:13.5px; margin-bottom:10px; display:flex; gap:6px; align-items:center; }
+  .kv { display:flex; align-items:center; gap:8px; padding:8px 0; border-top:1px solid var(--line); font-size:13.5px; }
+  .kv .k { color:var(--dim); width:52px; flex:none; } .kv .v { flex:1; } .kv .v small { display:block; color:var(--dim); font-size:11.5px; }
+  .kv .c { color:var(--acc); font-weight:600; font-size:13px; }
+  .sugg { background:#2e2a1c; border:1px solid #5c5232; border-radius:12px; padding:8px 10px; font-size:12.5px; margin:4px 0 6px; }
+  .sugg .acts { color:var(--warn); }
+  .dlg .foot { display:flex; justify-content:flex-end; gap:16px; color:var(--acc); font-weight:600; font-size:14px; margin-top:12px; }
+  .sheet { position:absolute; left:0; right:0; bottom:0; background:#1e2330; border-radius:22px 22px 0 0; padding:16px; }
+  .sheet .opt { display:flex; gap:10px; align-items:center; padding:9px 0; border-bottom:1px solid var(--line); font-size:13.5px; }
+  .sheet .opt small { display:block; color:var(--dim); font-size:11.5px; }
+  .rb { width:16px; height:16px; border-radius:50%; border:2px solid var(--dim); box-sizing:border-box; flex:none; }
+  .rb.on { border-color:var(--acc); background:radial-gradient(var(--acc) 40%, transparent 45%); }
+  .search { border:1px solid #5b6578; border-radius:12px; padding:8px 10px; color:var(--dim); font-size:13px; margin:8px 0; }
+  table.t { border-collapse:collapse; width:100%; font-size:13px; margin:8px 0 20px; }
+  table.t td, table.t th { border-bottom:1px solid var(--line); padding:5px 8px; text-align:left; vertical-align:top; }
+  table.t th { color:var(--dim); font-weight:600; position:sticky; top:0; background:#07080b; }
+  table.t td.code { font-family:ui-monospace, monospace; color:#8fd3e8; font-size:11.5px; }
+  table.t tr.gone td { color:#f2c46d; }
+  table.t td:first-child { width:28px; color:var(--dim); }
+  ol li, ul li { margin:5px 0; }
+  .block ol, .block ul { color:#cfd4de; font-size:14px; max-width:1150px; }
+  .ord { display:flex; flex-wrap:wrap; gap:6px; margin:10px 0; }
+  .ord span { background:var(--card); border-radius:10px; padding:5px 10px; font-size:13px; }
+  .ord span.st { background:#14203a; border:2px solid #3e5a8c; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Prototyp v2: jeden ekran „tytuł w bibliotece”</h1>
+  <p>Zamiast dwóch ekranów (tytuł na dysku <code>TitleScreen</code> i brakujący <code>MissingScreen</code>) jeden. Sekcje zawsze w tej samej kolejności; od stanu tytułu zależy tylko <b>karta stanu</b> (niebieska ramka) i to, czego bez pliku nie ma (dźwięk, napisy, odcinki na dysku). Plansze niżej są rysowane jedną funkcją z jednej listy sekcji, więc kolejność na każdej jest naprawdę ta sama.</p>
+  <p>Decyzje właściciela z 2026-12-06 są w <code>docs/test-plan.md</code> pod życzeniem „A title added from the library…”. Przykłady z domeny publicznej; „Przykładowy serial” jest zmyślony.</p>
+  <div class="lang" id="lang"><span data-l="pl" class="on">Polski</span><span data-l="en">English</span></div>
+  <div class="ord" id="order"></div>
+</header>
+
+<div class="block"><h2>A. Stany tytułu (ten sam ekran)</h2>
+<p>Karta stanu: <b>nie na dysku</b> → szukaj + wklej magnet · <b>pobiera się</b> → postęp + otwórz pobieranie + anuluj (+ miejsce na „oglądaj w trakcie”) · <b>na dysku</b> → odtwórz/wznów + gdzie na dysku + kopie. „Chcę obejrzeć” i „Co dalej?” są zawsze pod kartą; „Gdzie obejrzeć” zawsze zaraz pod nimi (dziś na stronie z dysku jest pod metadanymi i właściciel go nie widział).</p></div>
+<div class="row" id="states"></div>
+
+<div class="block"><h2>B. Inne stany karty pobierania</h2></div>
+<div class="row" id="dlstates"></div>
+
+<div class="block"><h2>C. Magnet z przeglądarki: „Dla: tytuł”</h2>
+<p>Magnet przychodzi z Firefoksa (udostępnij / otwórz) bez numeru IMDb. Aplikacja pamięta <b>ostatnie 5 stron tytułów</b>, z których otwarto wyszukiwanie (strona wyszukiwarki, Internet Archive, „Wklej magnet”, „Szukaj” przy odcinku), każdą przez 2 godziny. Dialog magnetu porównuje nazwę magnetu i rozpoznanie serwera z tymi stronami i pokazuje wiersz „Dla:”. Zmiana po dodaniu idzie do <code>POST /api/torrents/&lt;id&gt;/title</code>.</p></div>
+<div class="row" id="magnet"></div>
+
+<div class="block"><h2>D. Biblioteka: kafel, „Ostatnio dodane” z pobraniami, „Chcę obejrzeć”</h2></div>
+<div class="row" id="library"></div>
+
+<div class="block">
+<h2>E. Każdy element obu dzisiejszych ekranów → miejsce na wspólnym ekranie</h2>
+<p>Z kodu (<code>CatalogScreens.kt</code>: <code>TitleScreen</code> ~796, <code>MissingScreen</code> ~1109). T = dziś na stronie z dysku, M = na stronie brakującego. Żółty wiersz = element, który znika; powód obok.</p>
+<table class="t" id="elements"><tr><th>#</th><th>element (kod)</th><th>dziś</th><th>na wspólnym ekranie</th></tr></table>
+
+<h2>F. Pytania do właściciela</h2>
+<ol>
+  <li><b>„Chcę obejrzeć” na stronie głównej biblioteki:</b> wariant 1 (kafel pod banerem) czy 2 (czwarty przełącznik obok Odkrywaj / Przeglądaj / Foldery)? Polecam 1: widać od razu liczbę i co z listy się pobiera, nie zabiera miejsca na wąskim pasku przełącznika, a lista jest wspólna dla domu, więc pasuje do „Odkrywaj”. Przełącznik zostaje dla widoków całej biblioteki.</li>
+  <li><b>„Ostatnio dodane” jest dziś prawie na końcu Odkrywaj</b> (po gatunkach i aktorze). Skoro pobrania idą na jego początek, przenieść ten rząd wyżej: zaraz pod „Oglądaj dalej”? Bez tego pasek postępu będzie daleko w dół.</li>
+  <li><b>Magnet bez nazwy</b> (bez <code>dn=</code>): nazwy nie znamy, więc nie ma z czym porównać. Proponuję nie przypisywać sam, tylko pokazać ostatnią stronę jako propozycję „Dla: Nosferatu?” z „Tak” (jeden dotyk). Tak może być?</li>
+  <li><b>Pamięć stron: 5 ostatnich, 2 godziny.</b> Wystarczy? (Dziś folder serialu z E1 pamięta tylko jedną stronę przez 2 godziny; to samo pole by zastąpiło.)</li>
+  <li><b>„Podobne”:</b> dziś strona brakującego tytułu ma jeden rząd z <code>/api/catalog/next</code> („masz / nie masz” wymieszane), a strona z dysku dwa (w kolekcji + spoza kolekcji). Na wspólnym ekranie zawsze dwa rzędy, a pełne „Co dalej?” pod przyciskiem. Zgoda?</li>
+  <li><b>„Na innym serwerze”:</b> karta mówi, gdzie jest, i odtwarza stamtąd. Kopiowania między serwerami dziś nie ma; przycisk „Skopiuj tutaj” to osobny temat (tylko zapisany).</li>
+</ol>
+<h2>G. Teksty (EN domyślnie, PL dla <code>pl*</code>)</h2>
+<p>Klucze robocze; istniejące teksty aplikacji (np. <code>cat_want_add</code>, <code>wh_watch_on</code>) używane jak są i oznaczone „(jest)”.</p>
+<table class="t" id="str"><tr><th></th><th>klucz</th><th>EN</th><th>PL</th></tr></table>
+</div>
+
+<script>
+const S = {
+  // existing app strings (kept)
+  cat_want_add: ["Want to watch", "Chcę obejrzeć", 1], cat_want_on: ["On your list", "Na twojej liście", 1],
+  cat_what_next: ["What next?", "Co dalej?", 1], cat_open_folder: ["Open folder", "Otwórz folder", 1],
+  cat_row_added: ["Recently added", "Ostatnio dodane", 1], cat_want_title: ["Want to watch", "Chcę obejrzeć", 1],
+  cat_similar: ["Similar in your collection", "Podobne w twojej kolekcji", 1],
+  cat_similar_missing: ["Similar, not in your collection", "Podobne spoza kolekcji", 1],
+  cat_cast: ["Cast", "Obsada", 1], cat_audio: ["Audio", "Dźwięk", 1], cat_subtitles: ["Subtitles", "Napisy", 1],
+  cat_directed: ["Directed by", "Reżyseria", 1], cat_where: ["Where", "Gdzie", 1],
+  st4_on_this_phone: ["On this phone", "Na tym telefonie", 1], adl_title: ["After download", "Po pobraniu", 1],
+  wh_watch_on: ["Watch on", "Obejrzyj na", 1], cat_search: ["Search", "Szukaj", 1],
+  st4_set_up_engines: ["Set up search engines ›", "Ustaw wyszukiwarki ›", 1], main_paste_magnet: ["Paste magnet", "Wklej magnet", 1],
+  cat_on_servers: ["On servers", "Na serwerach", 1], s35_crumb_film: ["Library › Films", "Biblioteka › Filmy", 1],
+  s35_crumb_series: ["Library › Series", "Biblioteka › Seriale", 1], s35_select: ["Select", "Zaznacz", 1],
+  media_magnet_to: ["To: Films", "Do: Filmy", 1], media_magnet_change: ["Change", "Zmień", 1],
+  cat_want_tab_all: ["All 9", "Wszystkie 9", 1], cat_want_tab_have: ["On disks 4", "Na dyskach 4", 1],
+  cat_want_tab_missing: ["To get 4", "Do zdobycia 4", 1], cat_want_shared: ["Shared by everyone in the house", "Wspólna dla całego domu", 1],
+  cat_mood_kids: ["For kids", "Dla dzieci", 1], cat_mood_short: ["Short evening", "Krótki wieczór", 1],
+  cat_mood_pl_audio: ["With Polish audio", "Z lektorem", 1], cat_mood_classics: ["Classics", "Klasyka", 1],
+  cat_mood_top: ["Top rated", "Najwyżej oceniane", 1], cat_mood_random: ["Random", "Losuj", 1],
+  cat_play: ["Play", "Odtwórz", 1], cat_resume: ["Resume from 1:02:10", "Wznów od 1:02:10", 1],
+  // new
+  ls_sec_where_watch: ["Watch on", "Obejrzyj na"],
+  ls_sec_about: ["About", "Opis"], ls_sec_details: ["Details", "Szczegóły"],
+  ls_sec_collection: ["Collection", "Kolekcja"],
+  ls_collection_later: ["Film series and franchises: a later topic (\"Collections at every level\")", "Serie filmów i franczyzy: osobny temat na później („Kolekcje na każdym poziomie”)"],
+  ls_state: ["state card", "karta stanu"],
+  ls_missing_hdr: ["Not on your disks", "Nie masz go na dyskach"],
+  ls_phrase: ["Searching for: Nosferatu 1922", "Szukam: Nosferatu 1922"],
+  ls_dl_title: ["Downloading", "Pobiera się"],
+  ls_dl_line: ["~12 min left · 2.1 MB/s · 241 of 705 MB", "zostało ~12 min · 2,1 MB/s · 241 z 705 MB"],
+  ls_dl_where: ["jmpc · Internet Archive → Films", "jmpc · Internet Archive → Filmy"],
+  ls_open_dl: ["Open download", "Otwórz pobieranie"], ls_cancel: ["Cancel", "Anuluj"],
+  ls_watch_now: ["Watch while downloading: later", "Oglądaj w trakcie: później"],
+  ls_done_title: ["Downloaded", "Pobrane"], ls_adding: ["Adding to the library…", "Dodaje się do biblioteki…"],
+  ls_afterdl_link: ["After download: subtitles, move ›", "Po pobraniu: napisy, przeniesienie ›"],
+  ls_where_line: ["jmpc · Films · 705 MB · 1080p", "jmpc · Filmy · 705 MB · 1080p"],
+  ls_afterdl_line: ["Subtitles PL fitted · moved to Films ›", "Napisy PL dopasowane · przeniesione do Filmy ›"],
+  ls_on_pc: ["Computer", "Komputer"], ls_cast: ["TV", "TV"], ls_to_phone: ["To phone", "Na telefon"], ls_more: ["More", "Więcej"],
+  ls_optimise: ["Optimise", "Optymalizuj"],
+  ls_series_have: ["You have 4 of 16 · 9.8 GB · disk 2", "Masz 4 z 16 · 9,8 GB · dysk 2"],
+  ls_series_play: ["S1 E4 from 12:30", "S1 E4 od 12:30"],
+  ls_series_dl: ["Downloading: S1 E04, season 2 (41 %, ~25 min) ›", "Pobiera się: S1 E04, sezon 2 (41 %, ~25 min) ›"],
+  ls_other_srv: ["On laptop (not on jmpc)", "Na laptopie (nie na jmpc)"],
+  ls_other_line: ["laptop · Films · 1080p · subtitles EN", "laptop · Filmy · 1080p · napisy EN"],
+  ls_other_play: ["Play from laptop", "Odtwórz z laptopa"],
+  ls_phone_line: ["Night of the Living Dead · 698 MB · watch offline", "Night of the Living Dead · 698 MB · oglądasz bez sieci"],
+  ls_phone_play: ["Play from the phone", "Odtwórz z telefonu"], ls_phone_srv: ["Also on jmpc · Films ›", "Też na jmpc · Filmy ›"],
+  ls_st_queued: ["Waiting in the queue", "Czeka w kolejce"], ls_st_paused: ["Paused · 34 %", "Wstrzymane · 34 %"],
+  ls_resume: ["Resume", "Wznów"], ls_st_stalled: ["No sources · 34 %", "Brak źródeł · 34 %"],
+  ls_st_stalled_d: ["Nobody shares it now; it goes on when someone does", "Nikt teraz tego nie udostępnia; ruszy, gdy ktoś się pojawi"],
+  ls_st_checking: ["Checking the files · 34 %", "Sprawdza pliki · 34 %"], ls_st_error: ["Download error", "Błąd pobierania"],
+  ls_st_error_d: ["The torrent client reports an error", "Klient torrentów zgłasza błąd"],
+  ls_cancel_q: ["Cancel the download?", "Anulować pobieranie?"],
+  ls_cancel_d: ["The torrent and the 241 MB downloaded so far are deleted.", "Torrent i pobrane dotąd 241 MB zostaną usunięte."],
+  ls_keep: ["Keep downloading", "Pobieraj dalej"], ls_cancel_yes: ["Cancel download", "Anuluj pobieranie"],
+  ls_dlg_added: ["Added to jmpc", "Dodano na jmpc"],
+  ls_for: ["For:", "Dla:"], ls_for_none: ["no title", "bez tytułu"],
+  ls_for_from_page: ["from the page you searched on", "ze strony, z której szukałeś"],
+  ls_for_recognised: ["recognised from the name", "rozpoznane z nazwy"],
+  ls_for_nomatch: ["You searched from Nosferatu (1922), but this name says something else.", "Szukałeś ze strony Nosferatu (1922), ale nazwa mówi co innego."],
+  ls_for_use: ["It is Nosferatu", "To jest Nosferatu"],
+  ls_for_unnamed: ["The magnet has no name yet. Is it Nosferatu (1922)?", "Magnet nie ma jeszcze nazwy. To Nosferatu (1922)?"],
+  ls_yes: ["Yes", "Tak"], ls_open: ["Open in app", "Otwórz w aplikacji"], ls_close: ["Close", "Zamknij"],
+  ls_pick_title: ["This download is for", "To pobieranie jest dla"],
+  ls_pick_recent: ["Pages you searched from", "Strony, z których szukałeś"],
+  ls_pick_search: ["Search the film database…", "Szukaj w bazie filmów…"],
+  ls_pick_none: ["Not a film or series", "To nie film ani serial"],
+  ls_pick_none_d: ["Only on the Downloads tab", "Tylko w zakładce Pobieranie"],
+  ls_ago: ["opened 12 min ago", "otwarte 12 min temu"], ls_ago2: ["opened 1 h ago", "otwarte godzinę temu"],
+  ls_recognised: ["recognised", "rozpoznane"],
+  ls_discover: ["Discover", "Odkrywaj"], ls_browse: ["Browse", "Przeglądaj"], ls_folders: ["Folders", "Foldery"],
+  ls_hero: ["New on your disks", "Nowe na dyskach"],
+  ls_continue: ["Continue watching", "Oglądaj dalej"],
+  ls_tile_dl: ["34 % · ~12 min", "34 % · ~12 min"], ls_tile_wait: ["waiting", "czeka"],
+  ls_tile_adding: ["adding…", "dodaje się…"], ls_tile_ago: ["today · Films", "dziś · Filmy"],
+  ls_wish_tile: ["Want to watch · 9", "Chcę obejrzeć · 9"],
+  ls_wish_tile_d: ["4 on disks · 1 downloading · 4 to get", "4 na dyskach · 1 pobiera się · 4 do zdobycia"],
+  ls_wish_chip: ["Want 9", "Chcę 9"],
+  ls_v1: ["Variant 1 (recommended): a tile under the banner", "Wariant 1 (polecany): kafel pod banerem"],
+  ls_v2: ["Variant 2: a fourth switch next to Discover", "Wariant 2: czwarty przełącznik obok Odkrywaj"],
+  ls_want_tab_dl: ["Downloading 1", "Pobiera się 1"],
+  ls_wish_dl: ["downloading 34 % · ~12 min", "pobiera się 34 % · ~12 min"],
+  ls_wish_have: ["on disk · jmpc · Films", "na dysku · jmpc · Filmy"],
+  ls_wish_miss: ["not on disks · added on another phone", "nie ma na dyskach · dodane z innego telefonu"],
+  ls_nav_home: ["Home", "Start"], ls_nav_lib: ["Library", "Biblioteka"], ls_nav_dl: ["Downloads", "Pobieranie"], ls_nav_remote: ["Remote", "Pilot"],
+  ls_series: ["Example Series", "Przykładowy serial"],
+  ls_s1: ["Season 1 · 1951", "Sezon 1 · 1951"], ls_s1_d: ["have 3 of 8 · downloading E04", "masz 3 z 8 · pobiera się E04"],
+  ls_s2: ["Season 2 · 1952", "Sezon 2 · 1952"], ls_s2_d: ["downloading the whole season · 41 %", "pobiera się cały sezon · 41 %"],
+  ls_ep_dl: ["downloading 62 % · ~5 min", "pobiera się 62 % · ~5 min"], ls_ep_ready: ["just downloaded", "właśnie pobrany"],
+  ls_ep_wait: ["waiting for the earlier episodes", "czeka na wcześniejsze odcinki"],
+  ls_episodes: ["Episodes", "Odcinki"],
+  ls_about_nosf: ["Nosferatu is a 1922 silent German Expressionist vampire film directed by F. W. Murnau…", "Nosferatu – symfonia grozy – niemiecki niemy film ekspresjonistyczny z 1922 roku w reżyserii F. W. Murnaua…"],
+  ls_about_notld: ["Night of the Living Dead is a 1968 American independent horror film directed by George A. Romero…", "Noc żywych trupów – amerykański niezależny horror z 1968 roku w reżyserii George’a A. Romero…"],
+  ls_about_series: ["(the series' Wikipedia lead)", "(wstęp artykułu o serialu z Wikipedii)"],
+  ls_offer_a: ["Service A · subscription", "Serwis A · abonament"], ls_offer_b: ["Service B · rent", "Serwis B · wypożyczenie"],
+  ls_details_none: ["audio and subtitles once it is on a disk", "dźwięk i napisy, gdy będzie na dysku"],
+  ls_genres: ["horror · fantasy · 12+", "horror · fantasy · 12+"],
+  ls_chip_horror: ["Horror", "Horror"], ls_chip_vamp: ["vampire", "wampir"], ls_chip_tag: ["#films", "#filmy"],
+  ls_lang_en: ["English", "angielski"], ls_lang_subs: ["English, Polish", "angielski, polski"],
+  ls_stat_missing: ["1 · not on disk", "1 · nie na dysku"], ls_stat_wish: ["1b · not on disk, on the list", "1b · nie na dysku, na liście"],
+  ls_stat_dl: ["2 · downloading", "2 · pobiera się"], ls_stat_adding: ["3 · downloaded, being added", "3 · pobrane, dodaje się"],
+  ls_stat_have: ["4 · on disk", "4 · na dysku"], ls_stat_series: ["5 · partly on disk (series)", "5 · częściowo na dysku (serial)"],
+  ls_stat_other: ["6 · on another server (\"All\")", "6 · na innym serwerze („Wszystkie”)"], ls_stat_phone: ["7 · on the phone", "7 · na telefonie"],
+};
+let L = 1;
+const t = k => { const s = S[k]; if (!s) { console.warn("no string", k); return k; } return s[L]; };
+const ms = n => `<span class="ms">${n}</span>`;
+
+// ---------------------------------------------------------------- the one title screen
+// the fixed order of sections; only "state" (and what needs a file) changes
+const ORDER = [
+  ["header", "nagłówek: okładka, tytuł, rok, ocena, odznaki, gatunki/tematy/tagi"],
+  ["state", "KARTA STANU"],
+  ["always", "Chcę obejrzeć · Co dalej?"],
+  ["episodes", "odcinki (serial)"],
+  ["watch", "Obejrzyj na (gdzie obejrzeć)"],
+  ["about", "opis"],
+  ["details", "szczegóły: dźwięk, napisy, reżyseria"],
+  ["people", "obsada"],
+  ["collection", "kolekcja (później)"],
+  ["similar", "podobne w kolekcji"],
+  ["similar_missing", "podobne spoza kolekcji"],
+];
+document.getElementById("order").innerHTML = ORDER.map(([k, d], i) => `<span class="${k === "state" ? "st" : ""}"><span class="num">${i + 1}</span>${d}</span>`).join("");
+
+const FILM = { title: "Nosferatu", year: 1922, line: "1922 · 94 min · ★ 7.8 (113K)", about: "ls_about_nosf",
+               cast: [["Max Schreck", "Orlok"], ["Gustav von Wangenheim", "Hutter"], ["Greta Schröder", "Ellen"], ["Alexander Granach", "Knock"]],
+               director: "F. W. Murnau" };
+const NOTLD = { title: "Night of the Living Dead", year: 1968, line: "1968 · 96 min · ★ 7.8 (139K)", about: "ls_about_notld",
+               cast: [["Duane Jones", "Ben"], ["Judith O'Dea", "Barbra"], ["Karl Hardman", "Harry"], ["Marilyn Eastman", "Helen"]],
+               director: "George A. Romero" };
+
+const SERIES = { title: "Example Series", line: "", about: "ls_about_series",
+               cast: [["Actor A", "Lead"], ["Actor B", "Partner"], ["Actor C", "Chief"], ["Actor D", "Neighbour"]], director: "Director A" };
+function header(x, st) {
+  const cls = st.series ? "series" : st.have ? "have" : "miss";
+  const bar = st.cover != null ? `<span class="bar"><i style="width:${st.cover}%;${st.cover === 100 ? "background:var(--ok)" : ""}"></i></span>` : "";
+  return `<div class="wide ${cls}"><div class="crumb"><span class="bk">${ms("arrow_back")}</span><span class="b">${t(st.series ? "s35_crumb_series" : "s35_crumb_film")}</span>${st.series ? `<span class="b sel">${t("s35_select")}</span>` : ""}</div>${st.series ? t("ls_series") : x.title}${bar}</div>
+  <div class="pad"><div class="h1">${st.series ? t("ls_series") : x.title}</div><div class="sub">${st.series ? "1951–1953 · ★ 7.1" : x.line}</div>
+  <div class="badges">${st.have ? `<span class="bd">12+</span><span class="bd">1080p</span>` : `<span class="bd">12+</span>`}${st.series ? `<span class="bd">2 seasons</span><span class="bd">16 ep.</span>` : ""}</div>
+  <div class="chips"><span class="chip">${t("ls_chip_horror")}</span><span class="chip">${t("ls_chip_vamp")}</span>${st.have ? `<span class="chip">${t("ls_chip_tag")}</span>` : ""}</div></div>`;
+}
+const card = (body) => `<div class="pad"><div class="state"><span class="tag">${t("ls_state")}</span>${body}</div></div>`;
+const STATE = {
+  missing: () => card(`<div class="lbl">${t("cat_search")}</div>
+     <div class="eng"><span>${ms("search")}Internet Archive</span><span>${ms("search")}Site A</span><span>${ms("search")}Site B</span><span class="tb">${t("st4_set_up_engines")}</span></div>
+     <div class="hint">${t("ls_phrase")}</div><div class="btns"><div class="btn out">${ms("content_paste")}${t("main_paste_magnet")}</div></div>`),
+  downloading: () => card(`<div class="hrow">${ms("downloading")}${t("ls_dl_title")}<span class="r">34 %</span></div>
+     <div class="pbar"><i style="width:34%"></i></div><div class="d">${t("ls_dl_line")}</div><div class="d">${t("ls_dl_where")}</div>
+     <div class="btns"><div class="btn slot">${ms("play_arrow")}${t("ls_watch_now")}</div></div>
+     <div class="acts"><span>${ms("open_in_new")}${t("ls_open_dl")}</span><span class="bad">${ms("close")}${t("ls_cancel")}</span></div>`),
+  adding: () => card(`<div class="hrow" style="color:var(--ok)">${ms("download_done")}${t("ls_done_title")}<span class="r" style="color:var(--ok)">100 %</span></div>
+     <div class="d" style="margin-top:6px"><span class="spin"></span>${t("ls_adding")}</div>
+     <div class="acts"><span>${ms("checklist")}${t("ls_afterdl_link")}</span></div>
+     <div class="btns"><div class="btn dis">${ms("play_arrow")}${t("cat_play")}</div></div>`),
+  have: () => card(`<div class="btns" style="margin:0"><div class="btn" style="flex:3">${ms("play_arrow")}${t("cat_resume")}</div><div class="btn out" style="flex:1">${ms("auto_fix_high")}</div></div>
+     <div class="icons"><span>${ms("tv")}${t("ls_on_pc")}</span><span>${ms("cast")}${t("ls_cast")}</span><span>${ms("download_for_offline")}${t("ls_to_phone")}</span><span>${ms("more_horiz")}${t("ls_more")}</span></div>
+     <div class="meta" style="margin-top:10px"><span class="k">${t("cat_where")}</span><span>${t("ls_where_line")}</span><span class="k">${t("adl_title")}</span><span><a>${t("ls_afterdl_line")}</a></span></div>
+     <div class="acts"><span>${ms("folder_open")}${t("cat_open_folder")}</span></div>`),
+  series: () => card(`<div style="font-weight:600;font-size:13.5px;margin-bottom:8px">${t("ls_series_have")}</div>
+     <div class="btns" style="margin:0"><div class="btn" style="flex:3">${ms("play_arrow")}${t("ls_series_play")}</div><div class="btn out" style="flex:1">${ms("auto_fix_high")}</div></div>
+     <div class="icons"><span>${ms("tv")}${t("ls_on_pc")}</span><span>${ms("cast")}${t("ls_cast")}</span><span>${ms("download_for_offline")}${t("ls_to_phone")}</span><span>${ms("more_horiz")}${t("ls_more")}</span></div>
+     <div class="pbar"><i style="width:41%"></i></div><div class="d" style="color:var(--acc)">${t("ls_series_dl")}</div>
+     <div class="acts"><span>${ms("folder_open")}${t("cat_open_folder")}</span></div>`),
+  other: () => card(`<div class="hrow">${ms("dns")}${t("ls_other_srv")}</div><div class="d" style="margin:4px 0 2px">${t("ls_other_line")}</div>
+     <div class="btns"><div class="btn">${ms("play_arrow")}${t("ls_other_play")}</div></div>
+     <div class="lbl" style="margin-top:10px">${t("cat_on_servers")}</div><div class="d">laptop · 1080p ✓ · nas · 480p</div>`),
+  phone: () => card(`<div class="hrow">${ms("smartphone")}${t("st4_on_this_phone")}</div><div class="d" style="margin:4px 0 2px">${t("ls_phone_line")}</div>
+     <div class="btns"><div class="btn">${ms("play_arrow")}${t("ls_phone_play")}</div></div>
+     <div class="acts"><span>${ms("dns")}${t("ls_phone_srv")}</span></div>`),
+};
+function screen(x, st) {
+  const parts = {
+    header: () => header(x, st),
+    state: () => STATE[st.state](),
+    always: () => `<div class="pad"><div class="always"><div class="btn ${st.wish ? "ton" : "out"}" style="flex:1">${ms(st.wish ? "bookmark" : "bookmark_add")}${t(st.wish ? "cat_want_on" : "cat_want_add")}</div><div class="btn out" style="flex:1">${ms("explore")}${t("cat_what_next")}</div></div></div>`,
+    episodes: () => st.series ? `<div class="pad"><div class="sec">${t("ls_episodes")}</div>${episodes()}</div>` : "",
+    watch: () => `<div class="pad"><div class="sec">${t("ls_sec_where_watch")}</div><div class="offers"><span class="offer">Service A<small>${t("ls_offer_a")}</small></span><span class="offer">Service B<small>${t("ls_offer_b")}</small></span></div></div>`,
+    about: () => `<div class="pad"><div class="sec">${t("ls_sec_about")}</div><p class="about">${t(st.series ? "ls_about_series" : x.about)}</p><span class="src">Wikipedia</span></div>`,
+    details: () => `<div class="pad"><div class="sec">${t("ls_sec_details")}</div><div class="meta">${st.have ? `<span class="k">${t("cat_audio")}</span><span>${t("ls_lang_en")}</span><span class="k">${t("cat_subtitles")}</span><span>${t("ls_lang_subs")}</span>` : `<span class="k">${t("cat_audio")}</span><span class="d">${t("ls_details_none")}</span>`}<span class="k">${t("cat_directed")}</span><span><a>${x.director}</a></span></div></div>`,
+    people: () => `<div class="pad"><div class="sec">${t("cat_cast")}</div><div class="people">${x.cast.map(([n, r]) => `<div class="person"><div class="av">${ms("person")}</div>${n}<small>${r}</small></div>`).join("")}</div></div>`,
+    collection: () => `<div class="pad"><div class="sec">${t("ls_sec_collection")}</div><div class="coll">${t("ls_collection_later")}</div></div>`,
+    similar: () => `<div class="pad"><div class="sec">${t("cat_similar")}</div><div class="covers">${[["c4", "Faust"], ["c2", "Metropolis"], ["c5", "Vampyr"]].map(([c, n]) => `<div class="tile"><div class="cov ${c}">${n}</div></div>`).join("")}</div></div>`,
+    similar_missing: () => `<div class="pad"><div class="sec">${t("cat_similar_missing")}</div><div class="covers">${["The Cabinet of Dr. Caligari", "Häxan", "The Golem"].map(n => `<div class="tile"><div class="cov miss">${n}</div></div>`).join("")}</div></div>`,
+  };
+  return ORDER.map(([k]) => parts[k]()).join("");
+}
+function episodes() {
+  return `<div class="season"><div><b>${t("ls_s1")}</b><div class="d">${t("ls_s1_d")}</div></div>${ms("expand_less")}</div>
+  <div class="ep"><span class="ms play">play_arrow</span><div class="t">E01 · Pilot<small>✓ · 412 MB · EN</small></div><span class="ms more">more_vert</span></div>
+  <div class="ep"><span class="ms play">play_arrow</span><div class="t">E02<small>38 min · 398 MB</small></div><span class="ms more">more_vert</span></div>
+  <div class="ep"><span class="ms play">play_arrow</span><div class="t">E03<small>405 MB</small></div><span class="ms more">more_vert</span></div>
+  <div class="ep"><span class="ring" style="background:conic-gradient(var(--acc) 62%, #333a49 0)"></span><div class="t">E04<small class="acc">${t("ls_ep_dl")}</small></div><span class="ms more">more_vert</span><span class="line"><i style="width:62%"></i></span></div>
+  <div class="ep miss"><div class="t">E05</div><span class="tb">${t("cat_search")}</span></div>
+  <div class="season"><div><b>${t("ls_s2")}</b><div class="d" style="color:var(--acc)">${t("ls_s2_d")}</div></div>${ms("expand_less")}</div>
+  <div class="ep"><span class="ms play">play_arrow</span><div class="t">E01<small class="ok">${t("ls_ep_ready")}</small></div><span class="ms more">more_vert</span></div>
+  <div class="ep"><span class="ring" style="background:conic-gradient(var(--acc) 38%, #333a49 0)"></span><div class="t">E02<small class="acc">38 %</small></div><span class="ms more">more_vert</span><span class="line"><i style="width:38%"></i></span></div>
+  <div class="ep"><span class="ring" style="background:#333a49"></span><div class="t">E03<small>${t("ls_ep_wait")}</small></div><span class="ms more">more_vert</span></div>`;
+}
+const STATES = [
+  ["ls_stat_missing", FILM, { state: "missing" }, "POST /api/torrents {…, \"imdb\": \"tt0013442\"}\nGET /api/catalog/title?imdb= (about)"],
+  ["ls_stat_wish", FILM, { state: "missing", wish: true }, "the toggle stays outside the card"],
+  ["ls_stat_dl", FILM, { state: "downloading", wish: true, cover: 34 }, "downloads[]: state, progress, eta\nGET /api/catalog/downloads?imdb= every 5 s"],
+  ["ls_stat_adding", FILM, { state: "adding", wish: true, cover: 100 }, "{\"state\": \"done\", \"in_catalog\": false}"],
+  ["ls_stat_have", FILM, { state: "have", have: true, wish: true }, "catalog item + /api/catalog/title (about, agent 1.34+)"],
+  ["ls_stat_series", SERIES, { state: "series", have: true, series: true }, "downloads[].episodes + /api/catalog/episodes"],
+  ["ls_stat_other", NOTLD, { state: "other", have: true }, "\"All\": item.alsoOn / another server's catalog"],
+  ["ls_stat_phone", NOTLD, { state: "phone", have: true }, "OfflineStore / PhoneCopies"],
+];
+function renderStates() {
+  document.getElementById("states").innerHTML = STATES.map(([k, x, st, api]) =>
+    `<div class="col"><h3>${t(k)}</h3><div class="api">${api}</div><div class="phone tall"><div class="scr">${screen(x, st)}</div></div></div>`).join("");
+  const dl = [
+    [`<div class="hrow">${ms("schedule")}${t("ls_st_queued")}</div><div class="pbar"><i style="width:0"></i></div>`],
+    [`<div class="hrow">${ms("pause_circle")}${t("ls_st_paused")}</div><div class="pbar grey"><i style="width:34%"></i></div><div class="acts"><span>${ms("play_arrow")}${t("ls_resume")}</span><span class="bad">${ms("close")}${t("ls_cancel")}</span></div>`],
+    [`<div class="hrow" style="color:var(--warn)">${ms("signal_disconnected")}${t("ls_st_stalled")}</div><div class="pbar warn"><i style="width:34%"></i></div><div class="d">${t("ls_st_stalled_d")}</div>`],
+    [`<div class="hrow">${ms("fact_check")}${t("ls_st_checking")}</div><div class="pbar"><i style="width:34%"></i></div>`],
+    [`<div class="hrow" style="color:var(--bad)">${ms("error")}${t("ls_st_error")}</div><div class="d">${t("ls_st_error_d")}</div><div class="acts"><span>${ms("open_in_new")}${t("ls_open_dl")}</span></div>`],
+    [`<div class="hrow" style="color:var(--bad)">${ms("help")}${t("ls_cancel_q")}</div><div class="d">${t("ls_cancel_d")}</div><div class="btns"><div class="btn out">${t("ls_keep")}</div><div class="btn" style="background:var(--bad);color:#2b0b0b">${t("ls_cancel_yes")}</div></div>`],
+  ];
+  document.getElementById("dlstates").innerHTML = `<div class="col" style="width:760px"><div class="why">state: queued | paused | downloading (down_rate 0 for over a minute: “no sources”, counted by the app) | checking | error · cancel asks first (remove_data), then the page is state 1 again.</div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${dl.map(([b]) => `<div class="state" style="margin:0">${b}</div>`).join("")}</div></div>`;
+}
+
+// ---------------------------------------------------------------- magnet dialog
+function dialog(name, forRow, extra) {
+  return `<div class="phone"><div class="scr" style="background:#0b0d11"></div><div class="dim"><div class="dlg">
+    <h4>${t("ls_dlg_added")}</h4><div class="nm">${name}</div><div class="ok">${ms("check_circle")}${t("media_magnet_to")} <span style="margin-left:auto;color:var(--acc);font-weight:600">${t("media_magnet_change")}</span></div>
+    <div class="kv"><span class="k">${t("ls_for")}</span><span class="v">${forRow}</span><span class="c">${t("media_magnet_change")}</span></div>${extra || ""}
+    <div class="foot"><span>${t("ls_open")}</span><span>${t("ls_close")}</span></div></div></div></div>`;
+}
+function renderMagnet() {
+  const cols = [
+    ["1 · nazwa pasuje do strony", "Nazwa magnetu zawiera tytuł jednej z pamiętanych stron (albo rozpoznanie serwera daje ten sam IMDb): przypisane od razu, wysłane z magnetem.",
+      dialog("Nosferatu.1922.Restored.1080p.BluRay.x264", `Nosferatu (1922)<small>${t("ls_for_from_page")}</small>`)],
+    ["2 · nie pasuje", "Żadna strona nie pasuje: nie przypisuje strony. Gdy serwer rozpoznał tytuł pewnie, pokazuje go („rozpoznane z nazwy”, tak też policzy serwer). Pod spodem żółta propozycja ostatniej strony, jeden dotyk.",
+      dialog("Der.Golem.1920.720p", `The Golem (1920)<small>${t("ls_for_recognised")}</small>`,
+        `<div class="sugg">${t("ls_for_nomatch")}<div class="acts"><span>${t("ls_for_use")}</span></div></div>`)],
+    ["3 · magnet bez nazwy", "Nie ma z czym porównać: tylko propozycja. Bez odpowiedzi serwer rozpozna tytuł sam, gdy przyjdą metadane (tylko pewne).",
+      dialog("magnet:?xt=urn:btih:…", `<span class="d">${t("ls_for_none")}</span>`,
+        `<div class="sugg">${t("ls_for_unnamed")}<div class="acts"><span>${t("ls_yes")}</span></div></div>`)],
+    ["4 · „Zmień”", "Arkusz: pamiętane strony (najnowsza pierwsza), tytuł rozpoznany, szukanie w bazie (jak D1), „To nie film ani serial”. Wybór → POST /api/torrents/&lt;id&gt;/title.",
+      `<div class="phone"><div class="scr" style="background:#0b0d11"></div><div class="dim" style="align-items:flex-end"><div class="sheet">
+        <div style="font-weight:700;font-size:16px;margin-bottom:6px">${t("ls_pick_title")}</div>
+        <div class="lbl" style="margin-top:8px">${t("ls_pick_recent")}</div>
+        <div class="opt"><span class="rb on"></span><div>Nosferatu (1922)<small>${t("ls_ago")}</small></div></div>
+        <div class="opt"><span class="rb"></span><div>${t("ls_series")} · S1 E04<small>${t("ls_ago2")}</small></div></div>
+        <div class="opt"><span class="rb"></span><div>The Golem (1920)<small>${t("ls_recognised")}</small></div></div>
+        <div class="search">${ms("search")} ${t("ls_pick_search")}</div>
+        <div class="opt"><span class="rb"></span><div>${t("ls_pick_none")}<small>${t("ls_pick_none_d")}</small></div></div>
+      </div></div></div>`],
+  ];
+  document.getElementById("magnet").innerHTML = cols.map(([h, w, p]) => `<div class="col"><h3>${h}</h3><p class="why">${w}</p>${p}</div>`).join("");
+}
+
+// ---------------------------------------------------------------- library
+const tile = (cls, name, cap, small, sc, bar, bm) => `<div class="tile"><div class="cov ${cls}">${name}${bar != null ? `<span class="bar"><i style="width:${bar}%;${bar === 100 ? "background:var(--ok)" : ""}"></i></span>` : ""}${bm ? `<span class="ms bm">bookmark</span>` : ""}</div><div class="cap">${cap}<small class="${sc || ""}">${small}</small></div></div>`;
+function addedRow() {
+  return `<div class="rowt"><span style="color:var(--fg);font-weight:600;font-size:14px">${t("cat_row_added")}</span><span>›</span></div><div class="covers">
+    ${tile("dl", "Nosferatu", "Nosferatu", t("ls_tile_dl"), "acc", 34, true)}
+    ${tile("dl", "Duck and Cover", "Duck and Cover", t("ls_tile_wait"), "", 0)}
+    ${tile("dl", "Night of the Living Dead", "Night of the Living Dead", t("ls_tile_adding"), "ok", 100)}
+    ${tile("c4", "The General", "The General", t("ls_tile_ago"))}</div>`;
+}
+function discover(variant) {
+  const sw = variant === 2
+    ? `<div class="tabs new"><span class="chip on">${t("ls_discover")}</span><span class="chip">${t("ls_browse")}</span><span class="chip">${t("ls_folders")}</span><span class="chip" style="border-color:var(--warn);color:var(--warn)">${ms("bookmark")}${t("ls_wish_chip")}</span></div>`
+    : `<div class="tabs"><span class="chip on">${t("ls_discover")}</span><span class="chip">${t("ls_browse")}</span><span class="chip">${t("ls_folders")}</span></div>`;
+  const wish = variant === 1 ? `<div class="wishtile new">${ms("bookmark")}<div><b>${t("ls_wish_tile")}</b><div class="d">${t("ls_wish_tile_d")}</div></div><span class="r">›</span></div>` : "";
+  return `<div class="phone"><div class="scr"><div class="pad">${sw}
+    <div class="hero"><small>${t("ls_hero")}</small><b>Metropolis</b></div>${wish}
+    <div class="moods"><span class="chip">${t("cat_mood_kids")}</span><span class="chip">${t("cat_mood_short")}</span><span class="chip">${t("cat_mood_pl_audio")}</span><span class="chip">${t("cat_mood_classics")}</span></div>
+    <div class="rowt"><span style="color:var(--fg);font-weight:600;font-size:14px">${t("ls_continue")}</span></div>
+    <div class="covers" style="margin-bottom:14px">${tile("c2", "Metropolis", "Metropolis", "1:12 / 2:33")}${tile("c5", "Sherlock Jr.", "Sherlock Jr.", "12 min")}</div>
+    <div class="new" style="padding:2px">${addedRow()}</div></div>
+    <div class="nav"><div>${ms("home")}${t("ls_nav_home")}</div><div class="on">${ms("video_library")}${t("ls_nav_lib")}</div><div>${ms("download")}${t("ls_nav_dl")}</div><div>${ms("settings_remote")}${t("ls_nav_remote")}</div></div></div></div>`;
+}
+function wishlist() {
+  const row = (cls, n, y, line, lc, bar) => `<div class="frow"><div class="cov ${cls}">${n}${bar != null ? `<span class="bar"><i style="width:${bar}%"></i></span>` : ""}</div><div class="t">${n} <span class="d">${y}</span><small class="${lc}">${line}</small></div><span class="ms">delete</span></div>`;
+  return `<div class="phone"><div class="scr"><div class="pad" style="padding-top:12px">
+    <div style="display:flex;gap:10px;align-items:center">${ms("arrow_back")}<div><b>${t("cat_want_title")}</b><div class="d">${t("cat_want_shared")}</div></div></div>
+    <div class="tabs" style="flex-wrap:wrap"><span class="chip on">${t("cat_want_tab_all")}</span><span class="chip">${t("cat_want_tab_have")}</span><span class="chip new">${t("ls_want_tab_dl")}</span><span class="chip">${t("cat_want_tab_missing")}</span></div>
+    ${row("dl", "Nosferatu", "1922", t("ls_wish_dl"), "acc", 34)}
+    ${row("c2", "Metropolis", "1927", t("ls_wish_have"), "ok")}
+    ${row("c4", "The General", "1926", t("ls_wish_have"), "ok")}
+    ${row("miss", "Häxan", "1922", t("ls_wish_miss"), "")}
+    ${row("miss", "The Golem", "1920", t("ls_wish_miss"), "")}
+  </div></div></div>`;
+}
+function renderLibrary() {
+  document.getElementById("library").innerHTML = [
+    [t("ls_v1"), "Kafel „Chcę obejrzeć” stale pod banerem: liczba, ile na dyskach, ile się pobiera. „Ostatnio dodane” przeniesione pod „Oglądaj dalej”, pobrania na jego początku (kolejność: pobiera się, czeka, dodaje się, potem nowe).", discover(1)],
+    [t("ls_v2"), "Czwarty przełącznik obok Odkrywaj / Przeglądaj / Foldery otwiera listę jako widok biblioteki. Ciasno na wąskim ekranie; nie widać, co się pobiera.", discover(2)],
+    ["Lista „Chcę obejrzeć”", "Zakładki: Wszystkie / Na dyskach / Pobiera się (nowa) / Do zdobycia. Pobierany tytuł: pasek na miniaturze i „pobiera się 34 % · ~12 min”; po skończeniu przechodzi do „Na dyskach” i zostaje na liście (decyzja 1).", wishlist()],
+  ].map(([h, w, p]) => `<div class="col"><h3>${h}</h3><p class="why">${w}</p>${p}</div>`).join("");
+}
+
+// ---------------------------------------------------------------- element table (from the code)
+const EL = [
+  ["wide cover with the file's art, back, breadcrumb, Select/Done", "T", "1 nagłówek. Brakujący tytuł dostaje ten sam szeroki nagłówek (okładka rysowana, szara) zamiast małej okładki 110×160"],
+  ["small greyed cover 110×160 + header label “You don't have it…” / “On your disks” (MissingScreen)", "M", "zastąpione przez 1 (szeroki nagłówek) i kartę stanu, która mówi to samo"],
+  ["title, Polish title (title_pl)", "T M", "1 nagłówek (title_pl tylko gdy jest, jak dziś)"],
+  ["ratingLine: year · minutes · rating (votes on T)", "T M", "1 nagłówek; głosy także dla brakującego (TitleInfo ma votes)"],
+  ["badges: age, quality, seasons, episodes", "T", "1 nagłówek; jakość tylko z plikiem"],
+  ["kind/genres/age line as text (MissingScreen)", "M", "1 nagłówek: te same dane jako odznaki i chipy"],
+  ["chips: genres, topics, #folder tags", "T", "1 nagłówek, także dla brakującego (topics z /api/catalog/title); tagi folderów tylko z plikiem"],
+  ["“You have N of M · size · disk” (E1)", "T", "2 karta stanu (serial)"],
+  ["MediaActions big: Play/Resume, “S1 E3 from…”, Computer, TV/Chromecast, To phone, ⋮ (VLC, subtitles, download to phone, optimise file)", "T", "2 karta stanu (na dysku / częściowo / inny serwer / telefon)"],
+  ["Optimise button (WithOptimise → E2)", "T", "2 karta stanu, obok ▶"],
+  ["OnThisPhoneCard (D6)", "T", "2 karta stanu „na telefonie”; gdy tytuł jest też na serwerze, karta serwera z linią „też na telefonie”"],
+  ["AfterdlFileCard (what the server did after the download)", "T", "2 karta stanu: wiersz „Po pobraniu: …›”; w stanie „dodaje się” link do przebiegu"],
+  ["CopiesOnServers (“All”)", "T", "2 karta stanu: „Na serwerach”"],
+  ["Where: server · disk · size (MetaRow)", "T", "2 karta stanu: „Gdzie”"],
+  ["Open folder / Episodes (folder view)", "T", "2 karta stanu (tylko z plikiem)"],
+  ["“Open” button when the missing title turns out to be on disk", "M", "znika: ekran sam przechodzi w stan „na dysku”"],
+  ["SEARCH: Internet Archive, the user's sites, “Set up search engines ›”", "M", "2 karta stanu „nie na dysku”; seriale bez Internet Archive jak dziś"],
+  ["phrase “Searching for: Title Year”", "M", "2 karta stanu „nie na dysku”"],
+  ["Paste magnet", "M", "2 karta stanu „nie na dysku”"],
+  ["Want to watch / On your list", "T M", "3 zawsze, zaraz pod kartą (dziś na T na samym dole przycisków)"],
+  ["What next? (→ NextScreen)", "T", "3 zawsze, także dla brakującego (dziś tylko T)"],
+  ["season list E1 / EpisodeList (chips, subtitles line, optimise season, download season to phone, extras)", "T", "4 odcinki (serial), bez zmian; dochodzą wiersze w trakcie pobierania"],
+  ["WhereRow (where to watch)", "T M", "5 zawsze w tym samym miejscu (dziś na T pod metadanymi, niewidoczne)"],
+  ["about (Wikipedia lead) + source", "M", "6 zawsze; serwer od 1.34 daje opis także dla tytułu na dysku"],
+  ["Audio, Subtitles (MetaRow)", "T", "7 szczegóły (tylko z plikiem; bez pliku jedna szara linia)"],
+  ["Directed by (links)", "T M", "7 szczegóły"],
+  ["Cast row with roles (PersonTile)", "T", "8 obsada, także dla brakującego (TitleInfo.cast ma role)"],
+  ["—", "", "9 kolekcja: nowe miejsce, puste do czasu „Collections at every level”"],
+  ["Similar in your collection (local similar())", "T", "10 zawsze (dla brakującego liczone z danych TitleInfo)"],
+  ["Similar · you have N (from /api/catalog/next, have + missing mixed)", "M", "10 + 11 (dwa rzędy jak na T); pełna lista pod „Co dalej?”"],
+  ["Similar, not in your collection (SuggestMissingRow)", "T", "11 zawsze"],
+  ["SelectionBar (selected episodes → Optimise)", "T", "bez zmian (tylko podczas zaznaczania)"],
+];
+function renderTable() {
+  const tb = document.getElementById("elements");
+  tb.querySelectorAll("tr.r").forEach(r => r.remove());
+  EL.forEach(([e, w, where], i) => {
+    const tr = document.createElement("tr"); tr.className = "r" + (where.startsWith("znika") || where.startsWith("zastąpione") ? " gone" : "");
+    tr.innerHTML = `<td>${i + 1}</td><td class="code">${e}</td><td>${w}</td><td>${where}</td>`;
+    tb.appendChild(tr);
+  });
+  const st = document.getElementById("str");
+  st.querySelectorAll("tr.r").forEach(r => r.remove());
+  for (const [k, [en, pl, old]] of Object.entries(S)) {
+    const tr = document.createElement("tr"); tr.className = "r";
+    tr.innerHTML = `<td>${old ? "(jest)" : ""}</td><td class="code">${k}</td><td></td><td></td>`;
+    tr.children[2].textContent = en; tr.children[3].textContent = pl;
+    st.appendChild(tr);
+  }
+}
+function apply(l) {
+  L = l === "en" ? 0 : 1;
+  document.querySelectorAll("#lang span").forEach(e => e.classList.toggle("on", e.dataset.l === l));
+  document.documentElement.lang = l;
+  renderStates(); renderMagnet(); renderLibrary();
+}
+document.querySelectorAll("#lang span").forEach(e => e.onclick = () => apply(e.dataset.l));
+renderTable();
+apply("pl");
+</script>
+</body>
+</html>
