@@ -72,8 +72,10 @@ import java.util.Locale
 /** Which Settings page is open (null = the list, D3) and whose search engines D4 edits. */
 object SettingsNav {
     val page = mutableStateOf<String?>(null)
+    /** The page [page] was opened from (B13: "Subtitle languages" from "Services and keys"); Back returns there. */
+    val parent = mutableStateOf<String?>(null)
     val enginesSrv = mutableStateOf<String?>(null)
-    fun openEngines(key: String?) { enginesSrv.value = key; page.value = "engines" }
+    fun openEngines(key: String?) { enginesSrv.value = key; parent.value = null; page.value = "engines" }
 }
 
 // ---------------------------------------------------------------- search engines (D4)

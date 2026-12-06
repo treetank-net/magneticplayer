@@ -103,6 +103,8 @@ fun LibraryTab(api: Api, online: Boolean, snack: SnackbarHostState, onPlayingOnP
     val nav0 = remember { LibraryNav.take(api.srv.key) }
     var root by rememberSaveable { mutableStateOf(nav0?.first) }
     var path by rememberSaveable { mutableStateOf(nav0?.second ?: "") }
+    // the folder a title page's "Open folder" opened (B12): Back there returns to the title page, not up the tree
+    var fromTitle by rememberSaveable { mutableStateOf<String?>(null) }
     // disks and tidy-up, and a plan (preview) on top of whatever was open: its request body, or null
     var disks by rememberSaveable { mutableStateOf(false) }
     var plan by rememberSaveable { mutableStateOf<String?>(null) }
@@ -171,19 +173,21 @@ fun LibraryTab(api: Api, online: Boolean, snack: SnackbarHostState, onPlayingOnP
             DisksScreen(api, snack, onBack = { disks = false }) { plan = it }
         }
         r == null && srv.hasCatalog -> CatalogArea(api, snack, onPlayingOnPc, mode, { mode = it }, stack, { stack = it },
-            onOpenFolder = { r0, p0 -> if (online) { root = r0; path = p0 } }, offline = !online && !connecting, all = all) {
+            onOpenFolder = { r0, p0 -> if (online) { root = r0; path = p0; fromTitle = p0 } }, offline = !online && !connecting, all = all) {
             if (!online) Hint(stringResource(offlineText)) else RootsScreen(api, snack, onPlayingOnPc, onSwitchServer, all != null, onDisks = { disks = true }, onPlan = { plan = it }) { r0, p0 ->
-                root = r0; path = p0
+                root = r0; path = p0; fromTitle = null
             }
         }
         r == null -> RootsScreen(api, snack, onPlayingOnPc, onSwitchServer, all != null, onDisks = { disks = true }, onPlan = { plan = it }) { r0, p0 ->
-            root = r0; path = p0
+            root = r0; path = p0; fromTitle = null
         }
         else -> {
-            BackHandler { if (path.isEmpty()) root = null else path = path.substringBeforeLast('/', "") }
+            BackHandler {
+                if (path.isEmpty() || path == fromTitle) { root = null; fromTitle = null } else path = path.substringBeforeLast('/', "")
+            }
             DirScreen(api, r, path, snack, onPlayingOnPc,
                 onOpen = { path = if (path.isEmpty()) it else "$path/$it" },
-                onUp = { if (path.isEmpty()) root = null else path = path.substringBeforeLast('/', "") },
+                onUp = { if (path.isEmpty()) { root = null; fromTitle = null } else path = path.substringBeforeLast('/', "") },
                 onPlan = { plan = it })
         }
     }
@@ -671,6 +675,8 @@ internal fun DirPicker(api: Api, onDismiss: () -> Unit, start: String = "", onPi
         onDismissRequest = onDismiss,
         title = { Text(if (path.isEmpty()) stringResource(R.string.media_lib_pick_folder) else path.substringAfterLast('/'), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         text = {
+            // Back goes up a folder (B14); at the top it closes the dialog
+            BackHandler(path.isNotEmpty()) { path = parent ?: "" }
             Column {
                 if (path.isNotEmpty()) Text(path, style = MaterialTheme.typography.labelSmall, maxLines = 2)
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }

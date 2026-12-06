@@ -1364,8 +1364,8 @@ private fun SettingsTab(api: Api, ver: Int, snack: SnackbarHostState, openAdd: B
     val ctx = LocalContext.current
     val s = api.s
     val page = SettingsNav.page.value
-    LaunchedEffect(openAdd) { if (openAdd) SettingsNav.page.value = null }
-    fun back() { SettingsNav.page.value = null }
+    LaunchedEffect(openAdd) { if (openAdd) { SettingsNav.page.value = null; SettingsNav.parent.value = null } }
+    fun back() { SettingsNav.page.value = SettingsNav.parent.value; SettingsNav.parent.value = null }
     when (page) {
         null -> {}
         "engines" -> {
@@ -1378,7 +1378,7 @@ private fun SettingsTab(api: Api, ver: Int, snack: SnackbarHostState, openAdd: B
         "services" -> return SettingsPage(R.string.wh_services_title, ::back) {
             if (api.configured) {
                 androidx.compose.material3.Card(Modifier.fillMaxWidth()) {
-                    SettingsRow(stringResource(R.string.wh_settings_subs), null) { SettingsNav.page.value = "subs" }
+                    SettingsRow(stringResource(R.string.wh_settings_subs), null) { SettingsNav.parent.value = "services"; SettingsNav.page.value = "subs" }
                 }
                 if (api.srv.hasWhere && !api.srv.isGuest) {
                     Text(stringResource(R.string.wh_settings_heading), style = MaterialTheme.typography.titleSmall)

@@ -1131,6 +1131,12 @@ Deluge, phone or browser:
 - [ ] errors in plain words: no torrent client (409), item without a video file (422), archive.org down (502)
 - [ ] Transmission backend (if any server uses it): `files-unwanted` and the rename work
 
+## Back in folders and Settings (plan-navigation B12-B14, next app; compiled only)
+- [ ] a title page's "Open folder", one folder deeper, Back, Back: the entry folder, then the title page (not the
+      folders above it); the ↑ arrow still goes up a folder
+- [ ] Settings › Services and keys › Subtitle languages, Back: Services and keys; Back again: Settings
+- [ ] the folder picker (add a library folder, "Also copy to"): Back goes up a folder; at the top it closes
+
 ## One title page (`plan-title-screen.md`, agent 1.34.0 + the next app)
 - [ ] a title opened from a tile, the search, a person, "What next", the wishlist, a notification and the Downloads
       tab is the same page (same header, same section order)
@@ -1138,8 +1144,9 @@ Deluge, phone or browser:
       both Similar rows (2026-12-06, Pixel, v1.261206.2103)
 - [ ] the reasons under similar titles ("Action, Adventure": shared genres, sent in English by the agent) in the
       phone's language, on the title page, "What next", the wishlist and the suggestion rows (found on the Pixel
-      2026-12-06, fixed in the app, compiled only)
-- [ ] a title on the disk: the same order; ▶ / Resume in the card; description (agent 1.34+)
+      2026-12-06; the wishlist says "Akcja, Animacja" (2026-12-06, Pixel, v1.261206.2151); the other places not seen yet)
+- [x] a title on the disk: the same order; ▶ / Resume in the card; description (agent 1.34+) (2026-12-06, Pixel,
+      v1.261206.2103: Resume, Where, Watch on, description, sound/subtitles/director, cast, Similar in your collection)
 - [ ] paste a magnet on a missing title's page: back on the page it says "Waiting" / "Downloading" at once, then
       progress every few seconds
 - [x] a magnet from Firefox after opening a site from a title page: the dialog says "For: <title>"; "Show title"
@@ -1153,7 +1160,8 @@ Deluge, phone or browser:
 - [ ] a download completes while the page is open: "Adding to the library…", then the on-disk card in place, a
       snackbar, the scroll unchanged
 - [ ] "Recently added" is under "Continue watching", downloads first with bars; a finished one turns into the title
-      without the row jumping
+      without the row jumping (placement under "Continue watching": 2026-12-06, Pixel, v1.261206.2103; no download
+      running, so the bars are not seen yet)
 - [ ] the "Want to watch" tile under the hero: count, on disks / downloading / to get; opens the list
 - [ ] wishlist: "Downloading" tab; a downloaded title stays on the list (on disks)
 - [ ] a series: an episode being downloaded shows its progress in its row; a season download shows on each row
@@ -1230,8 +1238,9 @@ with "Waiting for its hours" → `POST …/hours null` → encode, check, swap (
 
 The owner's decision of 2026-12-06 ("maybe merge Downloads with the server"), variant A of the prototype
 (`docs/ux-navigation.html`, 2b): the Downloads tab becomes **Server** with segments like the Library's. Compiled only.
-- [ ] A household member on an agent with `jobs_v2`: the tab is called "Server" (server icon), segments Downloads ·
-  Background (N) · Disks; a guest or an older agent keeps a plain "Downloads" tab.
+- [x] A household member on an agent with `jobs_v2`: the tab is called "Server" (server icon), segments Downloads ·
+  Background (N) · Disks; a guest or an older agent keeps a plain "Downloads" tab. (2026-12-06, Pixel, v1.261206.2151): the member's side
+  (jmpc), not a guest or an older agent.
 - [ ] Downloads: as before (server chips in "All", files screen, uploads, Back from the files screen).
 - [ ] Background: the task queue (pause, resume, order, errors) without its own header; Back goes to the previous tab.
 - [ ] Disks: the task list with disks and tidy-up; a task screen opens over it and Back returns to the list; a preview
@@ -1242,7 +1251,11 @@ The owner's decision of 2026-12-06 ("maybe merge Downloads with the server"), va
   when nothing is left; not shown in "All" or with the server asleep.
 - [ ] Task notifications (finished, and the ongoing one) open the Server tab's Background, on that task's server.
 - [ ] A server with a library but no torrent client: no Downloads segment, the tab opens on Background.
-- [ ] Same in Polish ("Serwer", "Pobieranie · W tle (N) · Dyski").
+- [x] Same in Polish ("Serwer", "Pobieranie · W tle (N) · Dyski") (2026-12-06, Pixel, v1.261206.2151); Background lists recent tasks,
+  Disks shows scope, disks and tidy-ups.
+- [ ] Found on the Pixel (2026-12-06): a task's per-file reason is stored in English ("the result doesn't decode
+  cleanly…") because tasks run without a request, so `T()` has no `Accept-Language`; to fix in the agent (store a
+  key, or both languages).
 
 ## Discover rows ordered by what the household opens (`plan-navigation.md` decision 4; agent 1.36.0 + the next app)
 
@@ -1264,7 +1277,7 @@ changes once a day; at most 7 rows. Unit tests for the agent's counts; the app c
 Every icon-only button with a name (53 `IconButton`s, the title page's On computer / Cast / To phone, Optimise, the
 Remote's buttons, Play on "On the phone") shows its name in a tooltip when held (`Tips.kt`). Compiled only.
 - [ ] Long press on the title page's Cast and To phone icons, the Remote's −60 s / +60 s, the header's ⋮: the name
-  appears above the button and a tap still does what it did.
+  appears above the button and a tap still does what it did (the header's ⋮ shows "menu": (2026-12-06, Pixel, v1.261206.2151)).
 - [ ] The Server tab's icon (server) and "To phone" (download to the phone) no longer look alike.
 - [ ] TalkBack reads each button once (the tooltip doesn't add a second name).
 - [ ] Same in Polish.
