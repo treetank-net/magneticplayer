@@ -228,12 +228,12 @@ B1-B5, B10, B11, B15, B16 need no decision and go with the first batch of fixes;
 
 ## Order of work (after the decisions)
 
-1. The fixes above (one release).
+1. The fixes above (one release), with the Encode task moved into it (the owner, 2026-12-06: "most of it is there
+   already"): agent 1.35.0 `encode` + the app's "Encode" screen; hours, AV1, H.264 for compatibility.
 2. Header activity pill + Server page with Background work and Disks moved there; notifications deep-link.
 3. Settings reorganised (preferences only), server dialog → Server page sections.
 4. Title page action row and "Files and copies"; Downloads tab one stream with title-page words.
-5. My list segment; Discover rows capped; Results filter/sort sheet.
-6. Encode task (with the encoding-options wish).
+5. Discover rows rotating by what the household opens; Results filter/sort sheet (no My list segment: decision 2).
 
 Each step: element list into `test-plan.md` first, phone screenshot after (the rules at the end of
 `plan-ux-tasks.md`).

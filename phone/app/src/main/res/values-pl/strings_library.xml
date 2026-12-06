@@ -233,6 +233,18 @@
         <item quantity="many">Szukano napisów do %1$d filmów</item>
         <item quantity="other">Szukano napisów do %1$d filmu</item>
     </plurals>
+    <plurals name="lib_notif_audio_fixed">
+        <item quantity="one">Naprawiono dźwięk w %1$d pliku</item>
+        <item quantity="few">Naprawiono dźwięk w %1$d plikach</item>
+        <item quantity="many">Naprawiono dźwięk w %1$d plikach</item>
+        <item quantity="other">Naprawiono dźwięk w %1$d pliku</item>
+    </plurals>
+    <plurals name="lib_notif_cast_ready">
+        <item quantity="one">Przygotowano %1$d plik dla Chromecasta</item>
+        <item quantity="few">Przygotowano %1$d pliki dla Chromecasta</item>
+        <item quantity="many">Przygotowano %1$d plików dla Chromecasta</item>
+        <item quantity="other">Przygotowano %1$d pliku dla Chromecasta</item>
+    </plurals>
     <plurals name="lib_notif_deleted">
         <item quantity="one">Usunięto %1$d pozycję</item>
         <item quantity="few">Usunięto %1$d pozycje</item>

@@ -541,14 +541,17 @@ class PlanMixin:
             r.setdefault("profiles", {})[rel] = profile
         self.save_cfg()
 
-    def _codec_warnings(self):
+    def _codec_warnings(self, codec="hevc"):
         out = []
+        if codec == "h264":
+            return out
+        name = {"hevc": "HEVC", "av1": "AV1"}.get(codec, codec)
         from mp_renderers import CAST_PROFILES, label
         for c in self.renderers.casts():
             prof = CAST_PROFILES.get(c.get("profile") or "")
-            if prof and "hevc" not in prof["video"]:
-                out.append(T(f"{c.get('name')} ({label(prof)}) can't play HEVC: it will need \"Prepare\" before watching",
-                             f"{c.get('name')} ({label(prof)}) nie odtwarza HEVC: przed oglądaniem trzeba będzie użyć \"Przygotuj\""))
+            if prof and codec not in prof["video"]:
+                out.append(T(f"{c.get('name')} ({label(prof)}) can't play {name}: it will need \"Prepare\" before watching",
+                             f"{c.get('name')} ({label(prof)}) nie odtwarza {name}: przed oglądaniem trzeba będzie użyć \"Przygotuj\""))
         return out
 
     def plan_shrink(self, root_index, rel="", encoder=None, modernize=False, m=None):

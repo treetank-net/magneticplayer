@@ -283,7 +283,15 @@ data class LibTask(
     val errorGroups: List<Pair<String, Int>> = emptyList(),
     /** agent 1.16+: the scope the task was made for ("Anime · 0+ and 7+"), localized; null = the whole computer */
     val scopeLabel: String? = null,
-)
+    /** agent 1.34.2+, while running: "encode", "verify", "replace", "end_seeding" and its localized label */
+    val phase: String? = null, val phaseLabel: String? = null,
+) {
+    /** A step after the encode, with no percentage of its own (the bar would stand at the end). */
+    val afterEncode get() = phase in WAIT_PHASES
+}
+
+/** Task phases the progress bar can't measure (agent 1.34.2+): shown as their label with an indeterminate bar. */
+val WAIT_PHASES = setOf("verify", "replace", "end_seeding")
 /** An encoder for shrinking (agent 1.7+); label and note come localized from the agent. */
 data class ShrinkEncoder(val id: String, val label: String, val note: String, val bframes: Boolean)
 /**
@@ -877,7 +885,7 @@ class Api(val s: Settings, srv: Server) {
             o.optInt("item_count", arr.length()), o.optInt("items_done", -1).takeIf { it >= 0 }
                 ?: (0 until arr.length()).count { arr.getJSONObject(it).optString("state") == "done" },
             o.optJSONArray("error_groups")?.let { g -> List(g.length()) { g.getJSONObject(it).let { e -> e.optString("error") to e.optInt("count") } } }
-                ?: emptyList(), o.optStr("scope_label"))
+                ?: emptyList(), o.optStr("scope_label"), o.optStr("phase"), o.optStr("phase_label"))
     }
 
     /** Saves a storage profile for a folder (`path` "") or a subfolder. */

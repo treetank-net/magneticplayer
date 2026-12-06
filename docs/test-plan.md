@@ -1196,6 +1196,25 @@ with no reason (left out by `skip_seeding`).
 - [ ] An after-download run of that torrent copes with it gone ("Not in the torrent client any more").
 - [ ] Same in Polish.
 
+## Encode: codec, quality, size and hours in one task (agent 1.35.0 + the next app)
+
+The owner's wish of 2026-12-06 (below, "Encoding options for everyone"), built in the fix batch without a prototype:
+"Encode" replaces "Compression" and "Downscale" on the task list when the agent has `encode`. Checked so far: unit
+tests, and one throwaway local agent (laptop, SVT-AV1): plan "Encode to AV1, 720p" → a task outside its hours waits
+with "Waiting for its hours" → `POST …/hours null` → encode, check, swap (2026-12-06). Not yet on the Pixel or jmpc.
+- [ ] Task list: "Encode" instead of "Compression" and "Downscale"; its counter is HEVC at the file's own size.
+- [ ] Codec chips HEVC / AV1 / H.264 with their notes; picture size "As it is" / 1080p…360p ("never enlarged");
+  quality; "Skip files already in <codec>…"; encoder; "When": any time / night / day / own hours with steppers.
+- [ ] The summary changes with codec and size (`by` counters); the "default filters" note appears when they differ.
+- [ ] AV1 on jmpc (no SVT-AV1, GTX 970 without AV1): the first preview says it checks the encoders, then only the
+  processor (libaom) with the "very slow" note. Run it on one short file only (hours per film); daytime, not at night.
+- [ ] HEVC → H.264 on one file (`compat`): allowed to grow, plays on the TV.
+- [ ] Hours: a task made at 23:00 with "day" waits ("Waiting for its hours", paused) and starts at 9:00 by itself; a
+  running encode outside its hours stops (SIGSTOP) and continues; "Any time" on the card lifts the limit.
+- [ ] Running card and notification: while checking the result the bar moves without a value and says "Checking the
+  result…" instead of 99 % (agent 1.34.2's `phase`).
+- [ ] Same in Polish.
+
 ## Noted wishes
 - [todo] A title added from the library shows up in the library at once (the owner, 2026-12-06). A magnet or an
   Internet Archive download started from a missing title's page (or a suggestion, the wishlist) should turn that page,
@@ -1235,7 +1254,7 @@ with no reason (left out by `skip_seeding`).
   - Approved 2026-12-06 and built: the plan is `docs/plan-title-screen.md` (decisions 7–13 there: the "Want to
     watch" tile, "Recently added" moved up, nameless magnets only suggested, 5 pages for 2 h, two Similar rows,
     "Copy here" later, a "Downloaded" notification); acceptance items in "One title page" above.
-- [todo] Encoding options for everyone, not the owner's setup (the owner, 2026-12-06). Compression and downscaling are
+- [built, see "Encode" above] Encoding options for everyone, not the owner's setup (the owner, 2026-12-06). Compression and downscaling are
   one ffmpeg run, so one task: codec (H.264 / H.265 / AV1), quality preset, optional resolution, encoder (CPU / GPU,
   whatever the server has), and when it may run (any time at low priority, at night, set hours). `nice` lowers only
   CPU priority; a GPU encoder (NVENC, VAAPI) has no priority, so hours are the way to keep it out of the day. AV1 is

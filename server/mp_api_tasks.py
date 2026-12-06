@@ -37,9 +37,10 @@ def plan(req, a, **_):
                 int(b["root"]), b.get("amount"), b.get("to_percent"), b.get("order") or "watched_oldest",
                 bool(b.get("skip_kept", True))))
         return req.send_json(a.tasks.plan_free(int(b["root"]), b.get("need")))
-    if kind in ("audio_fix", "downscale", "compress") or (kind == "modernize" and "audio" in b):
+    if kind in ("audio_fix", "downscale", "compress", "encode") or (kind == "modernize" and "audio" in b):
         opts = {k: b[k] for k in ("encoder", "quality", "audio", "target", "remember", "only_high_bitrate",
-                                  "skip_hevc_av1", "skip_seeding", "end_seeding") if k in b}
+                                  "skip_hevc_av1", "skip_seeding", "end_seeding",
+                                  "codec", "height", "hours", "skip_efficient") if k in b}  # encode: agent 1.35+
         return req.send_json(a.tasks.plan_job(kind, opts, scope))
     if kind == "shrink":
         if b.get("profile"):  # choosing a profile for this folder/file is remembered (new files follow it)
@@ -78,9 +79,9 @@ def plan(req, a, **_):
         return req.send_json(a.tasks.plan_cast_ready(b, scope))
     if kind == "reencode":  # agent 1.18.1+: steps, encoder, name
         return req.send_json(a.tasks.plan_reencode(b, scope))
-    raise ApiError(T("kind must be free, shrink, modernize, audio_fix, downscale, compress, move, tidy, dupes, "
+    raise ApiError(T("kind must be free, shrink, modernize, audio_fix, downscale, compress, encode, move, tidy, dupes, "
                      "subs, subs_get, trash, layout, balance, cast_ready or reencode",
-                     "kind to free, shrink, modernize, audio_fix, downscale, compress, move, tidy, dupes, "
+                     "kind to free, shrink, modernize, audio_fix, downscale, compress, encode, move, tidy, dupes, "
                      "subs, subs_get, trash, layout, balance, cast_ready albo reencode"), 400)
 
 
@@ -123,6 +124,10 @@ def task_create(req, a, **_):
 
 def task_move(req, a, tid, **_):
     return req.send_json({"queue": a.tasks.move(tid, str(req.body().get("to") or "up"))})
+
+
+def task_hours(req, a, tid, **_):
+    return req.send_json(a.tasks.set_hours(tid, req.body().get("hours")))
 
 
 def task_order(req, a, **_):

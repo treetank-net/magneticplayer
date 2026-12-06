@@ -65,7 +65,7 @@
     <string name="main_loading_files">Wczytuję pliki…</string>
     <string name="main_no_file_list">Torrent jeszcze nie pobrał listy plików (metadane z magneta). Chwilę…</string>
     <string name="main_all_files">Wszystkie pliki (%1$d)</string>
-    <string name="main_tip_sequential">Wskazówka: do oglądania w trakcie pobierania włącz „Pobieraj sekwencyjnie” w menu torrenta.</string>
+    <string name="main_tip_sequential">Wskazówka: do oglądania w trakcie pobierania włącz „Pobieraj sekwencyjnie” w menu ⋮ tego pobierania na liście Pobieranie.</string>
     <string name="main_file_downloaded">%1$s · pobrane %2$s%%</string>
     <string name="main_after_title">Gdy się pobierze</string>
     <string name="main_after_note">Uśpienie czeka, aż skończą się wszystkie pobierania i nic nie gra.</string>
@@ -75,12 +75,12 @@
     <string name="main_watch_part_time">do obejrzenia: ok. %1$s z %2$s (%3$d%%)</string>
     <string name="main_watch_part_pct">do obejrzenia: %1$d%% od początku</string>
     <string name="main_tv">Telewizor</string>
-    <string name="main_cast_idle">Na „%1$s” nic nie gra. Film wyślesz z Biblioteki przyciskiem „Na ekran”.</string>
+    <string name="main_cast_idle">Na „%1$s” nic nie gra. Film wyślesz ze strony filmu przyciskiem „Na ekranie…” (ikona ekranu).</string>
     <string name="main_no_screen">Żaden serwer nie ma ekranu (mpv i zalogowanej sesji graficznej).</string>
     <string name="main_screen_not_responding">%1$s nie odpowiada.</string>
     <string name="main_not_responding">%1$s nie odpowiada</string>
     <string name="main_nothing_on_screen">Na ekranie %1$s nic nie gra.</string>
-    <string name="main_pick_video_hint">Wybierz film w Bibliotece albo w Pobieraniu → przycisk ekranu.</string>
+    <string name="main_pick_video_hint">Wybierz film w Bibliotece albo w Pobieraniu → „Na ekranie…”.</string>
     <string name="main_loading">wczytuje…</string>
     <string name="main_cd_pause">pauza</string>
     <string name="main_cd_play">graj</string>
@@ -88,6 +88,12 @@
     <string name="main_cd_unmute">włącz dźwięk</string>
     <string name="main_cd_mute">wycisz</string>
     <string name="main_cd_volume_up">głośniej</string>
+    <string name="main_cd_menu">menu</string>
+    <string name="main_cd_back_60">60 s do tyłu</string>
+    <string name="main_cd_back_10">10 s do tyłu</string>
+    <string name="main_cd_fwd_10">10 s do przodu</string>
+    <string name="main_cd_fwd_60">60 s do przodu</string>
+    <string name="main_no_server_remote">Dodaj serwer w Ustawieniach.</string>
     <string name="main_volume_muted">Wyciszony (%1$d) · działają też przyciski głośności telefonu</string>
     <string name="main_volume_level">Głośność %1$d · działają też przyciski głośności telefonu</string>
     <string name="main_volume_fixed">Głośność ustawia pilot telewizora (%1$s ma stałą głośność)</string>

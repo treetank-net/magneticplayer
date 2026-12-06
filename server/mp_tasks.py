@@ -49,7 +49,9 @@ import mp_detached
 import mp_i18n
 import mp_library
 from mp_i18n import T
-from mp_tasks_common import SUBS_PER_DAY, TaskError, _Cancelled, _Held, _dev, _mount, _no_space, _rm, _title
+from mp_tasks_common import (
+    SUBS_PER_DAY, TaskError, _Cancelled, _Held, _dev, _mount, _no_space, _rm, _title, in_hours, parse_hours
+)
 from mp_tasks_plan import PlanMixin
 from mp_tasks_jobs import JobsMixin
 from mp_tasks_layout import LayoutMixin
@@ -227,12 +229,19 @@ class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin
                 out["error_groups"].append(g)
         # agent 1.17+ (F4): paused by a person, the place in the queue, a quick task, the time left / of work
         out["held"] = bool(t.get("held"))
-        out["paused"] = bool(t.get("paused") or t.get("held"))
+        out["paused"] = bool(t.get("paused") or t.get("held") or t.get("hold") == "hours")
         out["quick"] = bool(t.get("quick"))
         if t["state"] == "queued":
             q = [x for x in self.items if x["state"] == "queued"]
             out["queue"] = next((n + 1 for n, x in enumerate(q) if x is t), None)
         out["eta"] = self._eta(t)
+        # agent 1.34.2+: what an encode is doing now; "verify" decodes the whole result before the original is swapped
+        ph = t.get("phase") if t["state"] == "running" else None
+        out["phase"] = ph
+        out["phase_label"] = {"encode": T("encoding", "koduję"),
+                              "verify": T("checking the result", "sprawdzam wynik"),
+                              "replace": T("replacing the original", "podmieniam oryginał"),
+                              "end_seeding": T("ending seeding", "kończę seedowanie")}.get(ph)
         out["estimate"] = (T("Quick: starts in a break between files", "Szybkie: ruszy w przerwie między plikami")
                            if t.get("quick") and t["state"] == "queued" else
                            T(f"About {SUBS_PER_DAY} a day (OpenSubtitles limit)", f"Ok. {SUBS_PER_DAY} dziennie (limit OpenSubtitles)")
@@ -243,7 +252,7 @@ class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin
             out["title"] = t["titles"].get(mp_i18n.lang()) or t["title"]
         out["scope_label"] = (t.get("scope_labels") or {}).get(mp_i18n.lang())  # 1.16+, null for the whole computer
         if t.get("enc"):
-            out["encoder"] = self.encoder_label(t["enc"])
+            out["encoder"] = self.encoder_label(t["enc"], t.get("codec"))
         if t.get("hold"):
             out["note"] = self.hold_text(t["hold"])
         elif t.get("held") and t["state"] in ("queued", "running"):
@@ -258,6 +267,8 @@ class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin
             t0, b0, h0 = t["_run"]
             el = now - t0 - (t.get("held_secs", 0) - h0) - ((now - t["held_at"]) if t.get("held_at") else 0)
             done = t["done_bytes"] - b0
+            if t.get("phase") in ("verify", "replace") and t["done_bytes"] >= t["total"]:
+                return None  # the last file is checked or swapped: "0 s left" read as stuck (agent 1.34.2)
             if el > 30 and done > 0:
                 return int(el / done * max(t["total"] - t["done_bytes"], 0))
             return None
@@ -289,6 +300,7 @@ class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin
                 "same_disk": T("Slower: somebody is watching from the same disk", "Wolniej: ktoś ogląda z tego samego dysku"),
                 "in_use": T("Waiting to swap: this film is being watched", "Czeka z podmianą: ten film jest właśnie oglądany"),
                 "held": T("Paused", "Wstrzymane"),
+                "hours": T("Waiting for its hours", "Czeka na swoje godziny"),
                 }.get(hold, "")
 
     def list(self, brief=False):
@@ -378,6 +390,22 @@ class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin
                 self._save()
             return self.public(t)
 
+    def set_hours(self, tid, hours):
+        """Changes when a task's encodes may run (agent 1.35+): {"from": H, "to": H}, or None for any time."""
+        h = parse_hours(hours)
+        with self.lock:
+            t = self._find(tid)
+            if t["state"] not in ("queued", "running"):
+                raise TaskError(T("the task has already finished", "zadanie już się skończyło"), 409)
+            if h:
+                t["hours"] = h
+            else:
+                t.pop("hours", None)
+            self._save()
+            out = self.public(t)
+        self.wake.set()
+        return out
+
     def resume(self, tid):
         with self.lock:
             t = self._find(tid)
@@ -431,7 +459,7 @@ class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin
             drop = ("state", "error", "job", "saved", "new_size", "new_path", "note", "result", "trash_on")
             items = [{k: v for k, v in i.items() if k not in drop} for i in t["items"] if i.get("state") == "error"]
             res = {"kind": t["kind"], "title": t["title"], "titles": t.get("titles"), "encoder_id": t.get("enc"),
-                   "scope_labels": t.get("scope_labels")}
+                   "scope_labels": t.get("scope_labels"), "hours": t.get("hours"), "codec": t.get("codec")}
         if not items:
             raise TaskError(T("nothing failed in this task", "w tym zadaniu żaden plik nie skończył się błędem"))
         return self.public(self._add_task(res, items))
@@ -486,6 +514,8 @@ class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin
              "total": sum(i["size"] for i in items), "done_bytes": 0, "current": None, "pct": 0,
              "saved": 0, "errors": 0, "lang": mp_i18n.lang(), **({"quick": True} if quick else {}),
              **({"enc": res["encoder_id"]} if res.get("encoder_id") else {}),
+             **({"hours": res["hours"]} if res.get("hours") else {}),
+             **({"codec": res["codec"]} if res.get("codec") else {}),
              **({"scope_labels": res["scope_labels"]} if res.get("scope_labels") else {})}
         with self.lock:
             self.items.append(t)
@@ -613,7 +643,21 @@ class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin
                 self._run_quick(t)
                 if t.get("cancel"):
                     break
+            if i["op"] == "shrink" and not in_hours(t.get("hours")):  # 1.35+: the next file waits for the task's hours
+                t["hold"], t["current"], t["phase"] = "hours", None, None
+                while not in_hours(t.get("hours")) and not t.get("cancel") and not t.get("held"):
+                    if self.cancel_ev.wait(20):
+                        break
+                    if not nested:
+                        self._run_quick(t)
+                t.pop("hold", None)
+                if t.get("cancel"):
+                    break
+                if t.get("held"):
+                    held = True
+                    break
             t["current"] = i["name"]
+            t["phase"] = None
             i["state"] = "running"
             with self.lock:
                 self._save()
@@ -657,6 +701,7 @@ class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin
                 self._save()
         with self.lock:
             t["current"] = None
+            t["phase"] = None
             t.pop("_run", None)
             if t.get("cancel"):
                 t["state"] = "cancelled"

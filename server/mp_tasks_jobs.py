@@ -15,8 +15,9 @@ from mp_library import VIDEO_EXT
 from mp_tasks_common import (
     AUDIO_CHECK_BUDGET, AUDIO_SUSPECT, ENCODERS, GPU_SIZE, MIN_SAVING, MIN_SIZE, MODERN, OLD_GROWTH, PROFILES,
     SUBS_PER_DAY, TaskError, WATCHING_DAYS, _audio_kbps, _audio_keep, _dev, _in_torrent, _lang2, _seeding_text, _torrent_of,
-    _title, companions, is_old, tree_size
+    _title, companions, is_old, parse_hours, tree_size
 )
+from mp_tasks_shrink import CODECS, detect
 
 
 # downscale targets (agent 1.16+) and the profile each one uses
@@ -25,6 +26,15 @@ TARGETS = {1080: "good", 720: "compact", 480: "tiny", 360: "mini"}
 QUALITIES = {"transparent": {"crf": 20, "cq": 23, "k": 1.6}, "balanced": {"crf": 24, "cq": 27, "k": 1.0},
              "saving": {"crf": 27, "cq": 30, "k": 0.7}}
 HIGH_BITRATE = 3 << 30  # bytes per hour of video: "only high bitrate" in compression
+# the Encode task (agent 1.35+): the same three quality names for every codec. CRF for the processor (x265, x264,
+# SVT-AV1/libaom: 0-63), CQ for the graphics card; `k` (the estimate's bitrate factor) is QUALITIES'
+ENCODE_Q = {"hevc": {q: {"crf": v["crf"], "cq": v["cq"]} for q, v in QUALITIES.items()},
+            "h264": {"transparent": {"crf": 18, "cq": 21}, "balanced": {"crf": 21, "cq": 24}, "saving": {"crf": 24, "cq": 27}},
+            "av1": {"transparent": {"crf": 26, "cq": 28}, "balanced": {"crf": 32, "cq": 33}, "saving": {"crf": 38, "cq": 38}}}
+CODEC_SIZE = {"hevc": 1.0, "h264": 1.5, "av1": 0.75}  # video size vs HEVC at the same quality (rough, as GPU_SIZE)
+CODEC_RANK = {"mpeg2video": 0, "h264": 1, "vp8": 1, "hevc": 2, "vp9": 2, "av1": 3}  # newer = smaller at the same quality
+CODEC_LABEL = {"hevc": "HEVC (H.265)", "av1": "AV1", "h264": "H.264"}
+HEIGHTS = (0, 1080, 720, 480, 360)  # 0 = the file's own
 AUDIO_MODES = {"keep_if_ok": "keep", "always_aac": "aac"}
 AAC_QUALITIES = ("standard", "high")
 
@@ -124,15 +134,16 @@ class JobsMixin:
     def _cost(self, info, pr, to_h, enc, k=1.0):
         """(estimated bytes, seconds of work or None) of encoding a video with `pr` at height `to_h` on `enc`."""
         dur = info.get("duration") or 0
+        codec = pr.get("codec") or "hevc"
         vk = pr["kbps"] * k * (to_h / (pr.get("height") or 1080)) ** 1.5
+        if pr.get("encode"):  # the Encode task's kbps are HEVC's; modernise's H.264 profile has its own
+            vk *= CODEC_SIZE.get(codec, 1.0)
         if enc == "gpu":
-            vk *= 1.2 if pr.get("codec") == "h264" else GPU_SIZE[((mp_media.hevc_info() or {}).get("gpu") or {}).get("bframes", False)]
+            vk *= {"h264": 1.2, "av1": 1.15}.get(codec) or GPU_SIZE[((mp_media.hevc_info() or {}).get("gpu") or {}).get("bframes", False)]
         ak = sum(_audio_kbps(a, pr["audio"]) for a in _audio_keep(info, pr["audio"]))
         est = int(dur * (vk + ak) * 1000 / 8 * 1.02)
-        sp = self._speed(enc)
+        sp = self._speed(enc, codec)  # H.264 on the processor: x264 is quicker than x265 (in _speed)
         work = dur * to_h * to_h * 16 / 9 / sp if sp else None
-        if work is not None and pr.get("codec") == "h264" and enc == "cpu":
-            work *= 0.6  # x264 is quicker than x265
         return est, work
 
     def _pick(self, kind, f, full, o, ctx):
@@ -217,7 +228,47 @@ class JobsMixin:
                 return {"skip": T("already small, little to gain", "już mały, niewiele do zyskania"), "est": cost(ctx["enc"])[0]}
             return {"item": {"profile": "same", "q": {"crf": q["crf"], "cq": q["cq"]}, "to_height": h,
                              **({"end_seeding": end} if end else {})}, "cost": cost}
+        if kind == "encode":
+            return self._encode_pick(f, full, o, ctx, info, v, dur, size, seeding)
         raise TaskError(f"unknown kind {kind}")
+
+    def _encode_pick(self, f, full, o, ctx, info, v, dur, size, seeding):
+        """The Encode task (agent 1.35+): compression, a smaller picture and another codec in one ffmpeg run."""
+        codec = o.get("codec") or "hevc"
+        target = int(o.get("height") or 0)
+        cls = _res_class(v)
+        down = bool(target) and cls > target * 1.05  # never enlarged
+        old = is_old(v)
+        rank = CODEC_RANK.get(v.get("codec"), 0)
+        if not down:
+            if not old and o.get("skip_efficient", True) and rank >= CODEC_RANK[codec]:
+                return None  # already in this codec or a newer one, nothing to make smaller
+            if o.get("only_high_bitrate") and size / dur * 3600 < HIGH_BITRATE:
+                return None  # old formats too: small XviD files are "Modernise old picture"'s, unless switched off
+        compat = not old and rank > CODEC_RANK[codec]  # to an older codec on purpose: plays on more devices
+        end = None
+        if seeding:
+            if o.get("end_seeding"):
+                end = _torrent_of(f.get("real") or full, ctx["torrents"])
+            elif o.get("skip_seeding", True):
+                return {"seeding": True}
+            else:
+                return {"skip": _seeding_text()}
+        quality = o.get("quality") or "balanced"
+        q, k = ENCODE_Q[codec][quality], QUALITIES[quality]["k"]
+        prof = TARGETS[target] if down else "same"
+        h = int(round((v.get("height") or cls) * target / cls)) if down else (v.get("height") or 1080)
+        h -= h % 2
+        pr = dict(PROFILES[prof], crf=q["crf"], cq=q["cq"], codec=codec, encode=True)
+        cost = lambda e: self._cost(info, pr, h, e, k)  # noqa: E731
+        est = cost(ctx["enc"])[0]
+        if (old or compat) and est > size * OLD_GROWTH:
+            return {"skip": T("the result would be much bigger", "wynik byłby dużo większy"), "est": est}
+        if not (old or compat) and est > size * (1 - MIN_SAVING):
+            return {"skip": T("already small, little to gain", "już mały, niewiele do zyskania"), "est": est}
+        return {"item": {"profile": prof, "q": dict(q), "to_height": h, "to_codec": codec,
+                         **({"old_format": True} if old else {}), **({"compat": True} if compat else {}),
+                         **({"end_seeding": end} if end else {})}, "cost": cost}
 
     def _acheck_cached(self, f):
         with self.alock:
@@ -275,8 +326,8 @@ class JobsMixin:
                 out.append((r, f, full))
         return out
 
-    def _encoder_choices(self):
-        return [e["id"] for e in self.encoders()]
+    def _encoder_choices(self, codec="hevc"):
+        return [e["id"] for e in self.encoders(codec)]
 
     def plan_job(self, kind, o, scope=None):
         """audio_fix, modernize (with `audio`), downscale and compress (agent 1.16+): re-encodes in the scope, shown and
@@ -297,15 +348,33 @@ class JobsMixin:
             if o.get("remember"):
                 for x in (scope or {}).get("roots") or []:
                     self.set_profile(x["root"], x["path"], TARGETS[o["target"]])
-        if kind == "compress" and (o.get("quality") or "balanced") not in QUALITIES:
+        if kind in ("compress", "encode") and (o.get("quality") or "balanced") not in QUALITIES:
             raise TaskError(T("quality must be transparent, balanced or saving",
                               "quality to transparent, balanced albo saving"))
+        codec, hours = "hevc", None
+        if kind == "encode":  # agent 1.35+
+            codec = o.get("codec") or "hevc"
+            if codec not in CODECS:
+                raise TaskError(T("codec must be hevc, av1 or h264", "codec to hevc, av1 albo h264"))
+            try:
+                o["height"] = int(o.get("height") or 0)
+            except (TypeError, ValueError):
+                o["height"] = None
+            if o["height"] not in HEIGHTS:
+                raise TaskError(T("height must be 0, 1080, 720, 480 or 360", "height to 0, 1080, 720, 480 albo 360"))
+            hours = parse_hours(o.get("hours"))
         m = self._matcher(scope)
 
         def run(p):
             mp_media.detect_hevc()
-            enc = self.resolve_encoder(o.get("encoder"))
-            choices = self._encoder_choices()
+            if kind == "encode":
+                if codec == "av1":
+                    p["step"] = T("Checking the AV1 encoders…", "Sprawdzam kodery AV1…")
+                if not detect(codec).get("cpu"):
+                    raise TaskError(T(f"this server's ffmpeg has no {CODEC_LABEL[codec]} encoder",
+                                      f"ffmpeg na tym serwerze nie ma kodera {CODEC_LABEL[codec]}"))
+            enc = self.resolve_encoder(o.get("encoder"), codec)
+            choices = self._encoder_choices(codec)
             ctx = {"torrents": self._torrents(), "enc": enc,
                    "check": time.time() + AUDIO_CHECK_BUDGET if kind == "audio_fix" else None}
             items, skipped, unchecked = [], [], 0
@@ -337,7 +406,7 @@ class JobsMixin:
                     est_by[e] += b
                     work_by[e] = None if w is None or work_by[e] is None else work_by[e] + w
             p["progress"] = 100
-            warnings = self._codec_warnings() if kind in ("downscale", "compress") else []
+            warnings = self._codec_warnings(codec) if kind in ("downscale", "compress", "encode") else []
             if unchecked:
                 warnings.insert(0, T(f"{unchecked} files haven't been checked for damaged sound yet: the server checks "
                                      f"them in the background, a later preview will include them",
@@ -347,13 +416,17 @@ class JobsMixin:
             title = {"audio_fix": _title("Fix sound", "Napraw dźwięk"),
                      "modernize": _title("Modernise old picture", "Unowocześnij stary obraz"),
                      "downscale": _title(f"Downscale to {o.get('target')}p", f"Zmniejsz do {o.get('target')}p"),
-                     "compress": _title("Compression", "Kompresja")}[kind]
+                     "compress": _title("Compression", "Kompresja"),
+                     "encode": _title(f"Encode to {CODEC_LABEL[codec]}" + (f", {o.get('height')}p" if o.get("height") else ""),
+                                      f"Koduj do {CODEC_LABEL[codec]}" + (f", {o.get('height')}p" if o.get("height") else ""))
+                     }[kind]
             return {"kind": kind, **title, "items": items, "bytes": total, "est": sum(i["est"] for i in items),
                     "saved": total - sum(i["est"] for i in items), "hours": round(sum(i["duration"] for i in items) / 3600, 1),
-                    "encoder": self.encoder_label(enc), "encoder_id": None if kind == "audio_fix" else enc,
+                    "encoder": self.encoder_label(enc, codec), "encoder_id": None if kind == "audio_fix" else enc,
                     "encoders": [dict(e, est=est_by[e["id"]], saved=total - est_by[e["id"]],
                                       work_hours=None if work_by[e["id"]] is None else round(work_by[e["id"]] / 3600, 1))
-                                 for e in self.encoders()],
+                                 for e in self.encoders(codec)],
+                    **({"codec": codec, "hours": hours} if kind == "encode" else {}),
                     "warnings": warnings, "skipped": skipped[:100], "audio_unchecked": unchecked, "seeding": seeding,
                     "trash_days": self.trash_days(), "options": {k: o.get(k) for k in o}}
         return self._plan(kind, run, m)
@@ -819,6 +892,18 @@ class JobsMixin:
         jobs["compress"] = job(count=bal["count"], size=bal["size"], saving=bal["saving"], eta=bal["eta"] if bal["count"] else 0,
                                pending=pending, why=None if bal["count"] else T("no big files to compress", "brak dużych plików do kompresji"),
                                options={"by_quality": by_q, "need_free": need_free})
+
+        # encode (agent 1.35+): balanced quality, big files only at the file's own size, for each codec and height
+        by_enc = {}
+        for codec in ("hevc", "av1"):
+            for hh in HEIGHTS:
+                c = count("encode", {"codec": codec, "height": hh, "quality": "balanced", "only_high_bitrate": True})
+                by_enc[f"{codec}/{hh}"] = {"count": c["count"], "size": c["size"], "saving": c["saving"],
+                                           "eta": c["eta"] if c["count"] else 0}
+        e0 = by_enc["hevc/0"]
+        jobs["encode"] = job(count=e0["count"], size=e0["size"], saving=e0["saving"], eta=e0["eta"], pending=pending,
+                             options={"by": by_enc, "by_quality": by_q, "need_free": need_free,
+                                      "av1": {e: v["label"] for e, v in (mp_media.av1_info() or {}).items()}})
 
         # download subtitles
         langs = _langs(languages) or ["pl", "en"]

@@ -242,4 +242,31 @@
     <string name="job_tags_recognised">%1$d of %2$d titles recognised</string>
     <string name="job_tags_to_check">To check: %1$d</string>
     <string name="job_tags_later">Choosing the right match for each of them comes in a later version.</string>
+    <!-- Encode (agent 1.35+): codec, quality, picture size and hours in one task -->
+    <string name="job_encode">Encode</string>
+    <string name="job_encode_row">Smaller files: codec, quality, picture size, hours</string>
+    <string name="job_encode_desc">One ffmpeg run per file: a newer codec, a smaller picture or both. The original goes to the trash only after the result has been checked.</string>
+    <string name="job_encode_codec">Codec</string>
+    <string name="job_encode_hevc_hint">Plays on phones, Chromecasts with Google TV and most TVs since 2016. A good default.</string>
+    <string name="job_encode_av1_hint">About a quarter smaller than HEVC at the same quality. Plays on newer phones and TVs (about 2020+); slow on a processor.</string>
+    <string name="job_encode_h264_hint">Plays everywhere, also on old TVs; files are the biggest. Pick it for devices that can\'t play HEVC.</string>
+    <string name="job_encode_size">Picture size</string>
+    <string name="job_encode_size_keep">As it is</string>
+    <string name="job_encode_size_keep_hint">The resolution stays; only the codec and quality change.</string>
+    <string name="job_encode_never_enlarged">Smaller files are never enlarged.</string>
+    <string name="job_encode_skip_eff">Skip files already in %1$s or a newer codec</string>
+    <string name="job_encode_skip_eff_sub">When the picture gets smaller, they are encoded anyway.</string>
+    <string name="job_encode_av1_checking">The server checks its AV1 encoders at the first preview (up to a minute).</string>
+    <string name="job_encode_av1_slow">This server has only the slow AV1 encoder (libaom): hours per film. The graphics card or HEVC is much faster.</string>
+    <string name="job_encode_when">When</string>
+    <string name="job_encode_when_any">Any time</string>
+    <string name="job_encode_when_night">At night (22–7)</string>
+    <string name="job_encode_when_day">In the daytime (9–17)</string>
+    <string name="job_encode_when_custom">Own hours</string>
+    <string name="job_encode_when_hint">From %1$d:00 to %2$d:00. Outside these hours the encode is paused and the task waits; \"Any time\" on the running task lifts the limit.</string>
+    <string name="job_encode_from">From</string>
+    <string name="job_encode_to">to</string>
+    <string name="job_encode_earlier">An hour earlier</string>
+    <string name="job_encode_later">An hour later</string>
+    <string name="j2_hours">Runs from %1$d:00 to %2$d:00</string>
 </resources>

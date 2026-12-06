@@ -27,10 +27,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -239,7 +241,9 @@ fun JobsArea(api: Api, snack: SnackbarHostState, scopeStr: String?, onScope: (St
 // screens in LibraryJobs2.kt); "reencode" (B6, under "Advanced", last in Renovation) is stage 6 (agent 1.18.1+,
 // LibraryReencode.kt).
 private val TIDY = listOf("layout", "balance", "dupes", "free")
-private val RENOVATION = listOf("audio_fix", "modernize", "downscale", "compress", "cast_ready", "reencode")
+private val RENOVATION = listOf("audio_fix", "modernize", "encode", "downscale", "compress", "cast_ready", "reencode")
+/** Agent 1.35+: "Encode" (codec, quality, size, hours in one task) replaces "Downscale" and "Compression". */
+private val ENCODE_REPLACES = setOf("downscale", "compress")
 /** Shown only when the agent lists them in `features.jobs` (an older agent's counters lack them anyway). */
 private val STAGE2 = setOf("layout", "balance", "cast_ready", "reencode")
 private val SUBTITLES = listOf("subs_get", "subs")
@@ -258,6 +262,7 @@ private fun jobName(kind: String) = when (kind) {
     "modernize" -> stringResource(R.string.job_modern)
     "downscale" -> stringResource(R.string.job_down)
     "compress" -> stringResource(R.string.job_comp)
+    "encode" -> stringResource(R.string.job_encode)
     "subs_get" -> stringResource(R.string.job_subsget)
     "subs" -> stringResource(R.string.job_subs)
     "tags" -> stringResource(R.string.job_tags)
@@ -276,6 +281,7 @@ private fun jobRowText(kind: String) = when (kind) {
     "modernize" -> stringResource(R.string.job_modern_row)
     "downscale" -> stringResource(R.string.job_down_row)
     "compress" -> stringResource(R.string.job_comp_row)
+    "encode" -> stringResource(R.string.job_encode_row)
     "subs_get" -> stringResource(R.string.job_subsget_row)
     "subs" -> stringResource(R.string.job_subs_row)
     "tags" -> stringResource(R.string.job_tags_row)
@@ -387,8 +393,9 @@ private fun JobsListScreen(api: Api, snack: SnackbarHostState, scope: JobScope?,
                 Text(stringResource(R.string.media_loading), Modifier.padding(8.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
             } else {
                 // without counters (an error) the rows of this stage still lead to their screens
+                val encode = "encode" in api.srv.jobKinds
                 fun shown(k: String) = (k !in STAGE2 || k in api.srv.jobKinds) && (info == null || k in info.jobs) &&
-                    (scope == null || k !in DISK_WIDE)
+                    (scope == null || k !in DISK_WIDE) && (if (k == "encode") encode else !(encode && k in ENCODE_REPLACES))
                 val groups = buildList {
                     val tidy = R.string.job_grp_tidy to TIDY.filter(::shown)
                     val renovation = R.string.job_grp_renovation to RENOVATION.filter(::shown)
@@ -718,6 +725,7 @@ private fun JobScreen(c: JobCtx, kind: String) {
         "modernize" -> ModernizeJob(c)
         "downscale" -> DownscaleJob(c)
         "compress" -> CompressJob(c)
+        "encode" -> EncodeJob(c)
         "subs_get" -> SubsGetJob(c)
         "subs" -> SubsFitJob(c)
         "tags" -> TagsJob(c)
@@ -814,7 +822,9 @@ private fun FreeJob(c: JobCtx) {
         val bal = jobs?.get("balance")?.takeIf { it.applicable && it.count > 0 && "balance" in c.api.srv.jobKinds }
         if (down > 0 || dupes > 0 || bal != null) Section(stringResource(R.string.job_instead)) {
             if (bal != null) LinkRow(stringResource(R.string.j2_instead_balance, humanBytes(bal.size))) { c.onOpenJob("balance") }
-            if (down > 0) LinkRow(stringResource(R.string.job_instead_down, humanBytes(down))) { c.onOpenJob("downscale") }
+            if (down > 0) LinkRow(stringResource(R.string.job_instead_down, humanBytes(down))) {
+                c.onOpenJob(if ("encode" in c.api.srv.jobKinds) "encode" else "downscale")
+            }
             if (dupes > 0) LinkRow(stringResource(R.string.job_instead_dupes, humanBytes(dupes))) { c.onOpenJob("dupes") }
             Note(stringResource(R.string.job_instead_note))
         }
@@ -1086,6 +1096,117 @@ private fun CompressJob(c: JobCtx) {
             if (o.optLong("need_free") > 0) Note(stringResource(R.string.job_comp_need_free, humanBytes(o.optLong("need_free"))))
         }
     }
+}
+
+// ---------------------------------------------------------------- Encode (agent 1.35+, docs/plan-navigation.md)
+
+private val ENCODE_HEIGHTS = listOf(0, 1080, 720, 480, 360)
+
+/** Hours when the encode may run: null = any time, else from-to (whole hours; "to" before "from" = over midnight). */
+private val HOURS_PRESETS = listOf("any" to null, "night" to (22 to 7), "day" to (9 to 17))
+
+@Composable
+private fun EncodeJob(c: JobCtx) {
+    var codec by choice("enc.codec", "hevc")
+    var height by choice("enc.height", 0)
+    var quality by choice("enc.quality", "balanced")
+    var high by choice("enc.high", true)
+    var skipEff by choice("enc.skip_eff", true)
+    var skipSeed by choice("enc.skip_seed", true)
+    var folders by choice("enc.folders", emptySet<Pair<Int, String>>())
+    var names by choice("enc.names", emptyMap<Int, String>())
+    var encoder by choice("enc.encoder", "gpu")
+    var hoursMode by choice("enc.hours", "any")
+    var from by choice("enc.from", 22)
+    var to by choice("enc.to", 7)
+    val eff = c.scopeJson ?: JobScope.rootsJson(folders)
+    val load = loadJobs(c.api, eff)
+    val o = load.info?.jobs?.get("encode")?.options ?: JSONObject()
+    val sel = o.optJSONObject("by")?.optJSONObject("$codec/$height")
+    // AV1 on the graphics card only where the server found it (RTX 40xx, Arc…); found on the first AV1 preview
+    val av1 = o.optJSONObject("av1")
+    val gpu = codec != "av1" || av1?.has("gpu") == true
+    val enc = if (gpu) encoder else "cpu"
+    val hours: Pair<Int, Int>? = when (hoursMode) {
+        "custom" -> (from to to).takeIf { it.first != it.second }
+        else -> HOURS_PRESETS.firstOrNull { it.first == hoursMode }?.second
+    }
+    JobFrame(c, stringResource(R.string.job_encode), stringResource(R.string.job_encode_desc), load.info?.scopeLabel,
+        stringResource(R.string.lib_preview), onPrimary = {
+            c.onPlan(planBody("encode", eff) {
+                put("codec", codec); put("height", height); put("quality", quality); put("only_high_bitrate", high)
+                put("skip_efficient", skipEff); put("skip_seeding", skipSeed); put("encoder", enc)
+                put("hours", hours?.let { JSONObject().put("from", it.first).put("to", it.second) } ?: JSONObject.NULL)
+            })
+        }) {
+        Section(stringResource(R.string.job_encode_codec)) {
+            Chips(listOf("hevc" to "HEVC (H.265)", "av1" to "AV1", "h264" to "H.264"), codec) { codec = it }
+            Note(stringResource(when (codec) {
+                "av1" -> R.string.job_encode_av1_hint
+                "h264" -> R.string.job_encode_h264_hint
+                else -> R.string.job_encode_hevc_hint
+            }))
+        }
+        Section(stringResource(R.string.job_encode_size)) {
+            Chips(ENCODE_HEIGHTS.map { it to if (it == 0) stringResource(R.string.job_encode_size_keep) else "${it}p" }, height) { height = it }
+            Note(when (height) {
+                0 -> stringResource(R.string.job_encode_size_keep_hint)
+                1080 -> stringResource(R.string.job_down_look_1080)
+                720 -> stringResource(R.string.job_down_look_720)
+                480 -> stringResource(R.string.job_down_look_480)
+                else -> stringResource(R.string.job_down_look_360)
+            } + if (height > 0) " " + stringResource(R.string.job_encode_never_enlarged) else "")
+        }
+        Section(stringResource(R.string.job_quality)) {
+            listOf("transparent" to (R.string.job_q_transparent to R.string.job_q_transparent_hint),
+                "balanced" to (R.string.job_q_balanced to R.string.job_q_balanced_hint),
+                "saving" to (R.string.job_q_saving to R.string.job_q_saving_hint)).forEach { (q, t) ->
+                RadioRow(stringResource(t.first), quality == q, stringResource(t.second)) { quality = q }
+            }
+        }
+        Section(stringResource(R.string.job_which_files)) {
+            if (height == 0) SwitchRow(stringResource(R.string.job_comp_high), high) { high = it }
+            SwitchRow(stringResource(R.string.job_encode_skip_eff, videoCodecName(codec)), skipEff,
+                sub = stringResource(R.string.job_encode_skip_eff_sub)) { skipEff = it }
+            SwitchRow(stringResource(R.string.job_comp_skip_seed), skipSeed) { skipSeed = it }
+            if (c.scope == null) FoldersPicker(c.api, folders, names) { f, nm -> folders = f; names = nm }
+        }
+        Section(stringResource(R.string.job_encoder)) {
+            EncoderChips(enc, gpu = gpu) { encoder = it }
+            Note(stringResource(if (enc == "gpu") R.string.job_enc_gpu_hint else R.string.job_enc_cpu_hint))
+            if (codec == "av1" && av1?.length() == 0) Note(stringResource(R.string.job_encode_av1_checking))
+            else if (codec == "av1" && av1?.optString("cpu") == "libaom (AV1)" && enc == "cpu")
+                Note(stringResource(R.string.job_encode_av1_slow), MaterialTheme.colorScheme.tertiary)
+        }
+        Section(stringResource(R.string.job_encode_when)) {
+            Chips(listOf("any" to stringResource(R.string.job_encode_when_any), "night" to stringResource(R.string.job_encode_when_night),
+                "day" to stringResource(R.string.job_encode_when_day), "custom" to stringResource(R.string.job_encode_when_custom)), hoursMode) { hoursMode = it }
+            if (hoursMode == "custom") Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                HourStepper(stringResource(R.string.job_encode_from), from) { from = it }
+                Spacer(Modifier.width(12.dp))
+                HourStepper(stringResource(R.string.job_encode_to), to) { to = it }
+            }
+            if (hours != null) Note(stringResource(R.string.job_encode_when_hint, hours.first, hours.second))
+        }
+        Summary {
+            val n = sel?.optInt("count") ?: 0
+            if (load.info == null) Note(stringResource(R.string.media_loading))
+            else if (n == 0) Text(stringResource(R.string.job_nothing_folders), style = MaterialTheme.typography.bodyMedium)
+            else Text(pluralStringResource(R.plurals.job_summary_files, n, n, humanBytes(sel?.optLong("saving") ?: 0L), eta(sel?.optLong("eta") ?: 0L)),
+                style = MaterialTheme.typography.bodyMedium)
+            // the counters are for balanced quality and the default filters
+            if (quality != "balanced" || !high || !skipEff || !skipSeed) Note(stringResource(R.string.job_comp_filters_note))
+            if (o.optLong("need_free") > 0) Note(stringResource(R.string.job_comp_need_free, humanBytes(o.optLong("need_free"))))
+        }
+    }
+}
+
+@Composable
+private fun HourStepper(label: String, value: Int, onChange: (Int) -> Unit) {
+    Text(label, style = MaterialTheme.typography.bodyMedium)
+    IconButton({ onChange((value + 23) % 24) }) { Icon(Icons.Filled.Remove, stringResource(R.string.job_encode_earlier)) }
+    Text("%d:00".format(value), style = MaterialTheme.typography.titleSmall)
+    IconButton({ onChange((value + 1) % 24) }) { Icon(Icons.Filled.Add, stringResource(R.string.job_encode_later)) }
 }
 
 // ---------------------------------------------------------------- C1 Download missing subtitles

@@ -132,7 +132,7 @@
     <string name="cat_want_tab_have">On disks %1$d</string>
     <string name="cat_want_tab_downloading">Downloading %1$d</string>
     <string name="cat_want_tab_missing">To get %1$d</string>
-    <string name="cat_want_empty">The list is empty. Add titles from \"What next?\" or from an actor\'s page.</string>
+    <string name="cat_want_empty">The list is empty. Add titles from \"What next?\" or from a title\'s page.</string>
     <string name="cat_want_have">on disk · %1$s</string>
     <string name="cat_want_by">added from %1$s</string>
     <string name="cat_want_remove">Remove from the list</string>

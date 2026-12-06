@@ -281,6 +281,9 @@ internal fun AboutBlock(text: String, source: String?) {
 
 private fun pct(d: CatDownload) = "${kotlin.math.floor(d.progress).toInt().coerceIn(0, 99)} %"
 
+/** A torrent's or a file's percent as on the title page: whole, rounded down, "100" only when complete. */
+fun pctText(progress: Double): String = if (progress >= 100.0) "100" else kotlin.math.floor(progress).toInt().coerceIn(0, 99).toString()
+
 /** The state in a word or two, the same on the page, the tiles, the wishlist and the episode rows. */
 @Composable
 fun dlWord(d: CatDownload): String = when {
@@ -348,7 +351,7 @@ internal fun DownloadStatusCard(c: CatCtx, d: CatDownload, compact: Boolean = fa
                             .onFailure { c.snack.showSnackbar(it.message ?: ctx.getString(R.string.media_error)) }
                     }
                 }) { Text(stringResource(R.string.main_resume)) }
-                TextButton({ TorrentNav.open.value = d.id; MainNav.tab.value = TAB_TORRENTS }) { Text(stringResource(R.string.title_open_download)) }
+                TextButton({ TorrentNav.openFromTitle(d.id); MainNav.tab.value = TAB_TORRENTS }) { Text(stringResource(R.string.title_open_download)) }
                 TextButton({ confirm = true }) { Text(stringResource(R.string.title_cancel_download)) }
             }
         }

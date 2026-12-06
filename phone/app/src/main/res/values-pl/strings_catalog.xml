@@ -140,7 +140,7 @@
     <string name="cat_want_tab_have">Na dyskach %1$d</string>
     <string name="cat_want_tab_downloading">W pobieraniu %1$d</string>
     <string name="cat_want_tab_missing">Do zdobycia %1$d</string>
-    <string name="cat_want_empty">Lista jest pusta. Dodawaj tytuły z „Co dalej?” albo ze strony aktora.</string>
+    <string name="cat_want_empty">Lista jest pusta. Dodawaj tytuły z „Co dalej?” albo ze strony tytułu.</string>
     <string name="cat_want_have">na dysku · %1$s</string>
     <string name="cat_want_by">dodane z: %1$s</string>
     <string name="cat_want_remove">Usuń z listy</string>

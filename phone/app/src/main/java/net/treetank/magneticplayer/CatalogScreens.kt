@@ -272,6 +272,11 @@ private fun CatalogAreaBody(api: Api, snack: SnackbarHostState, onPlayingOnPc: (
         androidx.compose.runtime.key(entries.size) { CatalogStackScreen(c, top) }
         return
     }
+    // Back with nothing open on top: first clears the search, then returns from Browse / Folders to Discover (it used to
+    // leave the app); composed after MainScreen's tab handler, so it acts first
+    BackHandler(enabled = searchQ.value.isNotEmpty() || mode != "discover") {
+        if (searchQ.value.isNotEmpty()) searchQ.value = "" else onMode("discover")
+    }
     Column(Modifier.fillMaxSize()) {
         if (offline) {
             val at = CatalogCache.syncedAt(srvKey)

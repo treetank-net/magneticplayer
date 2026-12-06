@@ -284,4 +284,31 @@
     <string name="job_tags_recognised">%1$d z %2$d tytułów rozpoznanych</string>
     <string name="job_tags_to_check">Do sprawdzenia: %1$d</string>
     <string name="job_tags_later">Wybór właściwego dopasowania dla każdego z nich dojdzie w kolejnej wersji.</string>
+    <!-- Koduj (agent 1.35+): kodek, jakość, rozmiar obrazu i godziny w jednym zadaniu -->
+    <string name="job_encode">Koduj</string>
+    <string name="job_encode_row">Mniejsze pliki: kodek, jakość, rozmiar obrazu, godziny</string>
+    <string name="job_encode_desc">Jedno przejście ffmpeg na plik: nowszy kodek, mniejszy obraz albo jedno i drugie. Oryginał trafia do kosza dopiero po sprawdzeniu wyniku.</string>
+    <string name="job_encode_codec">Kodek</string>
+    <string name="job_encode_hevc_hint">Grają go telefony, Chromecasty z Google TV i większość telewizorów od 2016 roku. Dobry wybór domyślny.</string>
+    <string name="job_encode_av1_hint">Mniej więcej o ćwierć mniejszy od HEVC przy tej samej jakości. Grają go nowsze telefony i telewizory (ok. 2020+); na procesorze wolny.</string>
+    <string name="job_encode_h264_hint">Gra wszędzie, także na starych telewizorach; pliki są największe. Dla urządzeń, które nie odtwarzają HEVC.</string>
+    <string name="job_encode_size">Rozmiar obrazu</string>
+    <string name="job_encode_size_keep">Bez zmian</string>
+    <string name="job_encode_size_keep_hint">Rozdzielczość zostaje; zmienia się tylko kodek i jakość.</string>
+    <string name="job_encode_never_enlarged">Mniejszych plików nie powiększa.</string>
+    <string name="job_encode_skip_eff">Pomijaj pliki już w %1$s albo nowszym kodeku</string>
+    <string name="job_encode_skip_eff_sub">Gdy obraz ma się zmniejszyć, i tak są kodowane.</string>
+    <string name="job_encode_av1_checking">Serwer sprawdzi swoje kodery AV1 przy pierwszym podglądzie (do minuty).</string>
+    <string name="job_encode_av1_slow">Ten serwer ma tylko wolny koder AV1 (libaom): godziny na film. Karta graficzna albo HEVC są dużo szybsze.</string>
+    <string name="job_encode_when">Kiedy</string>
+    <string name="job_encode_when_any">O każdej porze</string>
+    <string name="job_encode_when_night">W nocy (22–7)</string>
+    <string name="job_encode_when_day">W dzień (9–17)</string>
+    <string name="job_encode_when_custom">Własne godziny</string>
+    <string name="job_encode_when_hint">Od %1$d:00 do %2$d:00. Poza tymi godzinami kodowanie stoi, a zadanie czeka; „O każdej porze” na trwającym zadaniu znosi ograniczenie.</string>
+    <string name="job_encode_from">Od</string>
+    <string name="job_encode_to">do</string>
+    <string name="job_encode_earlier">Godzinę wcześniej</string>
+    <string name="job_encode_later">Godzinę później</string>
+    <string name="j2_hours">Działa od %1$d:00 do %2$d:00</string>
 </resources>

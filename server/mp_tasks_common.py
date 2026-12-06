@@ -6,6 +6,7 @@ import signal
 import stat
 import subprocess
 import sys
+import time
 
 from mp_i18n import T
 from mp_library import VIDEO_EXT
@@ -255,6 +256,28 @@ def _audio_kbps(a, mode):
 
 def _seeding_text():
     return T("still seeding in the torrent client", "jeszcze seeduje w kliencie torrentów")
+
+
+def parse_hours(v):
+    """A task's hours (agent 1.35+): {"from": H, "to": H} with whole hours 0-23, or None (any time)."""
+    if v in (None, "", {}):
+        return None
+    try:
+        a, b = int(v["from"]), int(v["to"])
+    except (KeyError, TypeError, ValueError):
+        raise TaskError(T("hours must be {\"from\": 0-23, \"to\": 0-23}", "hours to {\"from\": 0-23, \"to\": 0-23}"))
+    if not (0 <= a <= 23 and 0 <= b <= 23):
+        raise TaskError(T("hours must be between 0 and 23", "godziny muszą być od 0 do 23"))
+    return None if a == b else {"from": a, "to": b}
+
+
+def in_hours(h, now=None):
+    """Whether the local time is inside `h` (parse_hours'; "to" before "from" runs over midnight: 22-7 = 22:00-6:59)."""
+    if not h:
+        return True
+    x = time.localtime(now).tm_hour
+    a, b = h["from"], h["to"]
+    return a <= x < b if a < b else (x >= a or x < b)
 
 
 def _torrent_of(real, torrents):

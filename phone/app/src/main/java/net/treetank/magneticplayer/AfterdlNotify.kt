@@ -148,7 +148,8 @@ object AfterdlNotify {
         return nm
     }
 
-    private fun openApp(ctx: Context, req: Int) = PendingIntent.getActivity(ctx, req, Intent(ctx, MainActivity::class.java),
+    private fun openApp(ctx: Context, req: Int) = PendingIntent.getActivity(ctx, req, Intent(ctx, MainActivity::class.java)
+        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
 
     private fun answerAction(ctx: Context, srvKey: String, q: AdlQuestion, yes: Boolean, req: Int) =

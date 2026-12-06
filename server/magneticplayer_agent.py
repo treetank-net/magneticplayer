@@ -71,7 +71,7 @@ import mp_subfiles
 import mp_watch
 import mp_where
 
-VERSION = "1.34.2"
+VERSION = "1.35.0"
 API_LEVEL = 2  # /api/info: id, features, power; device tokens, tickets, player/open with a url
 
 
@@ -584,7 +584,8 @@ class App:
                 "catalog_downloads": True,
                 "jobs": ["free", "dupes", "audio_fix", "modernize", "downscale", "compress", "subs_get", "subs", "tags", "trash",
                          "layout", "balance", "cast_ready",  # agent 1.17+: folder layout, balance, ready for Chromecast
-                         "reencode"],  # agent 1.18.1+: re-encode (advanced), steps and saved sets
+                         "reencode",  # agent 1.18.1+: re-encode (advanced), steps and saved sets
+                         "encode"],  # agent 1.35+: codec (HEVC/AV1/H.264), quality, height and hours in one task
                 # pause/resume, queue order and retry of tasks: /api/tasks/<id>/pause|resume|move|retry, /api/tasks/order
                 "task_queue": True,  # agent 1.17+
                 "subs_fit": mp_subsync.available(),  # subtitles fitted to the film's speech (agent 1.9+)

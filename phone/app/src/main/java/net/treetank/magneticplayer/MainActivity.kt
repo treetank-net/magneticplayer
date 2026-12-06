@@ -149,28 +149,57 @@ const val TAB_OFFLINE = 4
 class MainActivity : ComponentActivity() {
     private val tab = mutableIntStateOf(TAB_LIBRARY)
     private val settingsVersion = mutableIntStateOf(0)
+    /** The tabs the app jumped from (cast → Remote, a plan → Background work, "Open folder" from On the phone…): Back
+     *  returns to them, newest last ([TabNav]). A tap on a bottom tab clears it. */
+    private val tabHistory = androidx.compose.runtime.mutableStateListOf<Int>()
+    private val nav = TabNav(tab, tabHistory)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (Servers.all(this).isEmpty()) tab.intValue = TAB_SETTINGS
+        if (savedInstanceState != null) {
+            // recreated (rotation, back from the landscape player, process restored): the same tab and its history,
+            // and the launch intent is not applied again (its "tab" extra used to win over the saved tab)
+            tab.intValue = savedInstanceState.getInt(STATE_TAB, TAB_LIBRARY)
+            savedInstanceState.getIntArray(STATE_TAB_HISTORY)?.let { tabHistory.addAll(it.toList()) }
+        } else if (Servers.all(this).isEmpty()) tab.intValue = TAB_SETTINGS
         // disk buffer: watched and old videos, also after the app is killed mid-watching
         Thread { MediaCache.sweep(this) }.start()
         // a DLNA TV that was playing before the app was killed: Remote and the notification come back
         lifecycleScope.launch(Dispatchers.IO) { if (Dlna.restore(this@MainActivity)) RemoteSessionService.start(applicationContext, "dlna") }
         Uploads.onAppStart(this)  // uploading downloaded videos: background trigger and observer (Uploads.kt)
-        handleIntent(intent)
-        setContent { AppTheme { MainScreen(tab, settingsVersion) } }
+        if (savedInstanceState == null) handleIntent(intent)
+        setContent { AppTheme { MainScreen(nav, settingsVersion) } }
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putInt(STATE_TAB, tab.intValue)
+        outState.putIntArray(STATE_TAB_HISTORY, tabHistory.toIntArray())
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        setIntent(intent)
         handleIntent(intent)
+    }
+
+    private fun jump(t: Int) = nav.jump(t)
+
+    /** An intent that opens a title or a tab: the in-app browser and the Internet Archive search (full-screen, above
+     *  every tab) would otherwise stay on top of it. */
+    private fun clearOverlays() {
+        InAppBrowser.url.value = null
+        ArchiveSearch.req.value = null
     }
 
     /** magneticplayer://pair… (QR from a computer or from another phone): pairing with one or several servers. */
     private fun handleIntent(i: Intent) {
-        if (i.hasExtra("tab")) tab.intValue = i.getIntExtra("tab", 0)
+        if (i.hasExtra("tab")) {
+            val t = i.getIntExtra("tab", 0)
+            i.removeExtra("tab")
+            clearOverlays(); jump(t)
+        }
         // "What next" after a film on the phone player (PlayerActivity.offerNext): Library of that server
         val nextImdb = i.getStringExtra("next_imdb")
         val nextSrv = i.getStringExtra("next_srv")
@@ -180,7 +209,7 @@ class MainActivity : ComponentActivity() {
             if (Servers.activeKey(this) != nextSrv && Servers.get(this, nextSrv) != null) {
                 Servers.setActive(this, nextSrv); settingsVersion.intValue++
             }
-            tab.intValue = TAB_LIBRARY
+            clearOverlays(); jump(TAB_LIBRARY)
         }
         // a title's page (plan-title-screen.md): "Downloaded: <name>", the magnet dialog's "Show title"
         val openImdb = i.getStringExtra(EXTRA_OPEN_IMDB)
@@ -190,14 +219,16 @@ class MainActivity : ComponentActivity() {
             if (Servers.activeKey(this) != openSrv && Servers.get(this, openSrv) != null && !Servers.allMode(this)) {
                 Servers.setActive(this, openSrv); settingsVersion.intValue++
             }
+            clearOverlays()
             openTitlePage(openSrv, openImdb)
-            tab.intValue = TAB_LIBRARY
+            jump(TAB_LIBRARY)
         }
         // a download without a title ("Downloaded: <name>"): its files on the Downloads tab
         i.getStringExtra(EXTRA_OPEN_TORRENT)?.let { id ->
             i.removeExtra(EXTRA_OPEN_TORRENT)
-            TorrentNav.open.value = id
-            tab.intValue = TAB_TORRENTS
+            clearOverlays()
+            TorrentNav.fromTitle = false; TorrentNav.open.value = id
+            jump(TAB_TORRENTS)
         }
         val data = i.data ?: return
         if (data.scheme != "magneticplayer") return
@@ -219,7 +250,7 @@ class MainActivity : ComponentActivity() {
                     bad.takeIf { it.isNotEmpty() }?.let { getString(R.string.main_failed, it.joinToString("; ")) }).joinToString("\n")
             }
             settingsVersion.intValue++
-            if (Servers.all(this@MainActivity).isNotEmpty()) tab.intValue = TAB_LIBRARY
+            if (Servers.all(this@MainActivity).isNotEmpty()) nav.select(TAB_LIBRARY)
             Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
         }
     }
@@ -258,6 +289,30 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private const val STATE_TAB = "tab"
+private const val STATE_TAB_HISTORY = "tab_history"
+
+/**
+ * The selected tab and where Back goes from it (docs/plan-navigation.md, B1). [jump]: the app switches tab itself
+ * and remembers the one it came from (jumping back to that one is going back); [select]: the user taps a bottom tab,
+ * the history starts over; [back]: the previous tab, else Library.
+ */
+class TabNav(val tab: MutableIntState, val history: androidx.compose.runtime.snapshots.SnapshotStateList<Int>) {
+    fun jump(t: Int) {
+        val from = tab.intValue
+        if (t == from) return
+        if (history.lastOrNull() == t) history.removeAt(history.lastIndex)
+        else { history.add(from); while (history.size > 10) history.removeAt(0) }
+        tab.intValue = t
+    }
+    fun select(t: Int) { history.clear(); tab.intValue = t }
+    /** Whether Back has somewhere to go inside the app (else it leaves it, from the Library's start). */
+    val canBack get() = tab.intValue != TAB_LIBRARY || history.isNotEmpty()
+    fun back() {
+        tab.intValue = if (history.isNotEmpty()) history.removeAt(history.lastIndex) else TAB_LIBRARY
+    }
+}
+
 /** An API call in the background; an error goes to the snackbar. */
 private fun CoroutineScope.io(ctx: Context, snack: SnackbarHostState, block: suspend () -> Unit) = launch {
     try {
@@ -272,7 +327,11 @@ private val appResumes = androidx.compose.runtime.mutableIntStateOf(0)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MainScreen(tab: MutableIntState, settingsVersion: MutableIntState) {
+private fun MainScreen(nav: TabNav, settingsVersion: MutableIntState) {
+    val tab = nav.tab
+    // Back on a tab's top screen: the tab the app jumped from, else Library; from the Library's start it leaves the
+    // app. Composed before the tabs, so their own handlers (open screens, search, segments) come first.
+    BackHandler(enabled = nav.canBack) { nav.back() }
     val snack = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val ctx = LocalContext.current
@@ -387,7 +446,7 @@ private fun MainScreen(tab: MutableIntState, settingsVersion: MutableIntState) {
             waking = null
         }
     }
-    val onPlaying = { screenKey = Servers.screenKey(ctx); tab.intValue = TAB_REMOTE }
+    val onPlaying = { screenKey = Servers.screenKey(ctx); nav.jump(TAB_REMOTE) }
 
     Scaffold(
         topBar = {
@@ -438,13 +497,13 @@ private fun MainScreen(tab: MutableIntState, settingsVersion: MutableIntState) {
                         TextButton({ suspendSrv = srv }) { Icon(Icons.Filled.Bedtime, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.main_sleep)) }
                     }
                     if (servers.isNotEmpty()) Box {
-                        IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, "menu") }
+                        IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.main_cd_menu)) }
                         DropdownMenu(menu, { menu = false }) {
                             if (srv.hasPlayer && srv.canUnlock) DropdownMenuItem({ Text(stringResource(R.string.main_screen_on_unlock)) }, {
                                 menu = false; scope.io(ctx, snack) { api.screenOn() }
                             }, leadingIcon = { Icon(Icons.Filled.LightMode, null) })
                             if (servers.size > 1) DropdownMenuItem({ Text(stringResource(R.string.main_switch_server)) }, { menu = false; sheet = true })
-                            DropdownMenuItem({ Text(stringResource(R.string.main_servers_pairing)) }, { menu = false; tab.intValue = TAB_SETTINGS })
+                            DropdownMenuItem({ Text(stringResource(R.string.main_servers_pairing)) }, { menu = false; nav.jump(TAB_SETTINGS) })
                         }
                     }
                 },
@@ -452,14 +511,14 @@ private fun MainScreen(tab: MutableIntState, settingsVersion: MutableIntState) {
         },
         bottomBar = {
             NavigationBar {
-                NavigationBarItem(tab.intValue == TAB_LIBRARY, { tab.intValue = TAB_LIBRARY }, { Icon(Icons.Filled.VideoLibrary, null) }, label = { NavLabel(stringResource(R.string.main_tab_library)) })
-                NavigationBarItem(tab.intValue == TAB_TORRENTS, { tab.intValue = TAB_TORRENTS }, {
+                NavigationBarItem(tab.intValue == TAB_LIBRARY, { nav.select(TAB_LIBRARY) }, { Icon(Icons.Filled.VideoLibrary, null) }, label = { NavLabel(stringResource(R.string.main_tab_library)) })
+                NavigationBarItem(tab.intValue == TAB_TORRENTS, { nav.select(TAB_TORRENTS) }, {
                     val n = UploadsBadge.count.intValue
                     if (n > 0) BadgedBox({ Badge { Text(n.toString()) } }) { Icon(Icons.Filled.Download, null) } else Icon(Icons.Filled.Download, null)
                 }, label = { NavLabel(stringResource(R.string.main_tab_torrents)) })
-                NavigationBarItem(tab.intValue == TAB_OFFLINE, { tab.intValue = TAB_OFFLINE }, { Icon(Icons.Filled.DownloadForOffline, null) }, label = { NavLabel(stringResource(R.string.main_tab_offline)) })
-                NavigationBarItem(tab.intValue == TAB_REMOTE, { tab.intValue = TAB_REMOTE }, { Icon(Icons.Filled.SmartDisplay, null) }, label = { NavLabel(stringResource(R.string.main_tab_remote)) })
-                NavigationBarItem(tab.intValue == TAB_SETTINGS, { tab.intValue = TAB_SETTINGS }, { Icon(Icons.Filled.Settings, null) }, label = { NavLabel(stringResource(R.string.main_tab_settings)) })
+                NavigationBarItem(tab.intValue == TAB_OFFLINE, { nav.select(TAB_OFFLINE) }, { Icon(Icons.Filled.DownloadForOffline, null) }, label = { NavLabel(stringResource(R.string.main_tab_offline)) })
+                NavigationBarItem(tab.intValue == TAB_REMOTE, { nav.select(TAB_REMOTE) }, { Icon(Icons.Filled.SmartDisplay, null) }, label = { NavLabel(stringResource(R.string.main_tab_remote)) })
+                NavigationBarItem(tab.intValue == TAB_SETTINGS, { nav.select(TAB_SETTINGS) }, { Icon(Icons.Filled.Settings, null) }, label = { NavLabel(stringResource(R.string.main_tab_settings)) })
             }
         },
         snackbarHost = { SnackbarHost(snack) },
@@ -491,14 +550,14 @@ private fun MainScreen(tab: MutableIntState, settingsVersion: MutableIntState) {
           LaunchedEffect(pendingJobs) {
               val p = pendingJobs ?: return@LaunchedEffect
               if (Servers.activeKey(ctx) != p.first && Servers.get(ctx, p.first) != null) { Servers.setActive(ctx, p.first); changed() }
-              tab.intValue = TAB_LIBRARY
+              nav.jump(TAB_LIBRARY)
           }
           // a tab asked from inside another one: a title's page from the Downloads tab, "Open download" from a title
           val askedTab = MainNav.tab.value
           LaunchedEffect(askedTab) {
               val t = askedTab ?: return@LaunchedEffect
               MainNav.tab.value = null
-              tab.intValue = t
+              nav.jump(t)
           }
           // Library comes first; a server known to have no library (only downloads) opens on Downloads instead
           LaunchedEffect(srv.key, srv.hasLibrary) { if (tab.intValue == TAB_LIBRARY && !srv.hasLibrary) tab.intValue = TAB_TORRENTS }
@@ -535,7 +594,7 @@ private fun MainScreen(tab: MutableIntState, settingsVersion: MutableIntState) {
                         TAB_REMOTE -> PilotTab(screenApi, snack, onPickScreen = { Servers.setScreen(ctx, it); screenKey = it }) { wake(it) }
                         TAB_OFFLINE -> OfflineTab(onPlaying, snack) { key, root, path ->
                             // "Open folder" on a title page reached from the phone: that server's Library
-                            LibraryNav.openAfterSwitch(key, root, path); Servers.setActive(ctx, key); changed(); tab.intValue = TAB_LIBRARY
+                            LibraryNav.openAfterSwitch(key, root, path); Servers.setActive(ctx, key); changed(); nav.jump(TAB_LIBRARY)
                         }
                         else -> SettingsTab(api, ver, snack, addServer) { addServer = false; changed() }
                     }
@@ -551,8 +610,8 @@ private fun MainScreen(tab: MutableIntState, settingsVersion: MutableIntState) {
         onWakeAll = { keys -> sheet = false; keys.forEach { wake(it) } },
         // waking a screen-only server does not make it the file server (it has no library or downloads)
         onWake = { sheet = false; if (Servers.get(ctx, it)?.hasFiles != false) { Servers.setActive(ctx, it); changed() }; wake(it) },
-        onAdd = { sheet = false; addServer = true; tab.intValue = TAB_SETTINGS },
-        onManage = { sheet = false; tab.intValue = TAB_SETTINGS },
+        onAdd = { sheet = false; addServer = true; nav.jump(TAB_SETTINGS) },
+        onManage = { sheet = false; nav.jump(TAB_SETTINGS) },
     ) { sheet = false }
 
     InAppBrowserHost()  // search engines opened "in the app" (D4)
@@ -586,7 +645,8 @@ private fun TorrentsTab(api: Api, srv: Server, online: Boolean, snack: SnackbarH
     LaunchedEffect(asked) {
         val id = asked ?: return@LaunchedEffect
         TorrentNav.open.value = null
-        selected = id; fromTitle = true
+        // only the title page's "Open download" returns there; a "Downloaded" notification's Back goes to the list
+        selected = id; fromTitle = TorrentNav.fromTitle; TorrentNav.fromTitle = false
     }
     fun closeFiles() {
         selected = null
@@ -760,7 +820,7 @@ private fun TorrentCard(t: Torrent, onClick: () -> Unit, onTitle: (() -> Unit)? 
             Spacer(Modifier.height(6.dp))
             val parts = buildList {
                 add(stateLabel(t.state))
-                add(stringResource(R.string.main_progress_of, "${t.progress}", humanBytes(t.size)))
+                add(stringResource(R.string.main_progress_of, pctText(t.progress), humanBytes(t.size)))
                 if (t.downRate > 0) add("↓ ${humanBytes(t.downRate)}/s")
                 if (t.state == "Downloading" && t.eta > 0) add(stringResource(R.string.main_time_left, humanTime(t.eta)))
                 if (t.sequential) add(stringResource(R.string.main_seq_short))
@@ -835,7 +895,7 @@ private fun FilesScreen(api: Api, torrentId: String, t: Torrent?, snack: Snackba
                             Text(f.path.substringBeforeLast('/'), style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
-                        Text(stringResource(R.string.main_file_downloaded, humanBytes(f.size), "${f.progress}"), style = MaterialTheme.typography.bodySmall)
+                        Text(stringResource(R.string.main_file_downloaded, humanBytes(f.size), pctText(f.progress)), style = MaterialTheme.typography.bodySmall)
                         if (f.media != null) WatchableInfo(f)
                         if (f.media != null) {
                             Spacer(Modifier.height(8.dp))
@@ -987,7 +1047,8 @@ private fun PilotTab(screenApi: Api?, snack: SnackbarHostState, onPickScreen: (S
             "screen" -> if (screenApi != null) key(screenApi.srv.key) { ScreenRemote(screenApi, snack, onWake) }
             else -> if (target?.startsWith("idle:") == true)
                 Hint(stringResource(R.string.main_cast_idle, idle.firstOrNull { it.first == target }?.second ?: ""))
-            else Hint(stringResource(R.string.main_no_screen))
+            // first run, no server at all: not the mpv / graphical session explanation
+            else Hint(stringResource(if (remember { Servers.all(ctx).isEmpty() }) R.string.main_no_server_remote else R.string.main_no_screen))
         }
     }
 }
@@ -1124,13 +1185,13 @@ private fun RemoteView(remote: Remote, snack: SnackbarHostState, onGone: () -> U
         }
         Spacer(Modifier.height(16.dp))
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            RemoteButton(Icons.Filled.FastRewind, "-60 s") { act { seekBy(-60.0) } }
-            RemoteButton(Icons.Filled.Replay10, "-10 s") { act { seekBy(-10.0) } }
+            RemoteButton(Icons.Filled.FastRewind, stringResource(R.string.main_cd_back_60)) { act { seekBy(-60.0) } }
+            RemoteButton(Icons.Filled.Replay10, stringResource(R.string.main_cd_back_10)) { act { seekBy(-10.0) } }
             FilledIconButton({ act { setPlaying(!s.playing) } }, Modifier.size(80.dp)) {
                 Icon(if (s.playing) Icons.Filled.Pause else Icons.Filled.PlayArrow, if (s.playing) stringResource(R.string.main_cd_pause) else stringResource(R.string.main_cd_play), Modifier.size(44.dp))
             }
-            RemoteButton(Icons.Filled.Forward10, "+10 s") { act { seekBy(10.0) } }
-            RemoteButton(Icons.Filled.FastForward, "+60 s") { act { seekBy(60.0) } }
+            RemoteButton(Icons.Filled.Forward10, stringResource(R.string.main_cd_fwd_10)) { act { seekBy(10.0) } }
+            RemoteButton(Icons.Filled.FastForward, stringResource(R.string.main_cd_fwd_60)) { act { seekBy(60.0) } }
         }
         Spacer(Modifier.height(24.dp))
         if (s.volume != null) {
@@ -1334,6 +1395,7 @@ private fun SettingsTab(api: Api, ver: Int, snack: SnackbarHostState, openAdd: B
         androidx.compose.material3.Card(Modifier.fillMaxWidth()) {
             SettingsRow(stringResource(R.string.st4_engines),
                 when {
+                    !api.configured -> stringResource(R.string.st4_engines_no_server)  // first run: no server at all
                     !canEngines -> stringResource(R.string.st4_engines_unavailable)
                     engines != null -> engineSummary(engines!!)
                     api.srv.searchEngines > 0 -> pluralStringResource(R.plurals.cat_searches_n, api.srv.searchEngines, api.srv.searchEngines)

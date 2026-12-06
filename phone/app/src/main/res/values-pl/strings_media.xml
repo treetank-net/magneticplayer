@@ -357,10 +357,10 @@
     <string name="subs_get_looking">Szukam filmów bez tych napisów…</string>
     <string name="subs_get_none">Wszystko tutaj ma już napisy w tych językach.</string>
     <plurals name="subs_get_started">
-        <item quantity="one">Pobieram napisy do %1$d filmu w tle (Biblioteka → Dyski → Zadania).</item>
-        <item quantity="few">Pobieram napisy do %1$d filmów w tle (Biblioteka → Dyski → Zadania).</item>
-        <item quantity="many">Pobieram napisy do %1$d filmów w tle (Biblioteka → Dyski → Zadania).</item>
-        <item quantity="other">Pobieram napisy do %1$d filmu w tle (Biblioteka → Dyski → Zadania).</item>
+        <item quantity="one">Pobieram napisy do %1$d filmu w tle na serwerze (postęp w „Praca w tle”).</item>
+        <item quantity="few">Pobieram napisy do %1$d filmów w tle na serwerze (postęp w „Praca w tle”).</item>
+        <item quantity="many">Pobieram napisy do %1$d filmów w tle na serwerze (postęp w „Praca w tle”).</item>
+        <item quantity="other">Pobieram napisy do %1$d filmu w tle na serwerze (postęp w „Praca w tle”).</item>
     </plurals>
     <plurals name="media_offline_total">
         <item quantity="one">%1$d film · %2$s</item>

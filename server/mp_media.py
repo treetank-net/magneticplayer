@@ -115,12 +115,12 @@ def _hevc_args(name, q):
     return ["-qp", str(q)]
 
 
-def _bench(pre, vf, args):
-    """Seconds of work per second of 1080p video, or None when the encoder fails. Two trials (2 s and 8 s of
+def _bench(pre, vf, args, size="1920x1080", short_s=2, long_s=8):
+    """Seconds of work per second of video of `size`, or None when the encoder fails. Two trials (2 s and 8 s of
     video): the difference leaves out ffmpeg's start, which on a graphics card takes longer than the encode."""
     def run(seconds):
         cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "error", *pre, "-f", "lavfi",
-               "-i", f"testsrc2=size=1920x1080:rate=25:duration={seconds}", "-vf", vf, *args, "-f", "null", "-"]
+               "-i", f"testsrc2=size={size}:rate=25:duration={seconds}", "-vf", vf, *args, "-f", "null", "-"]
         if sys.platform != "win32" and shutil.which("nice"):
             cmd = ["nice", "-n", "19", *cmd]
         t0 = time.time()
@@ -129,13 +129,13 @@ def _bench(pre, vf, args):
         except (OSError, subprocess.TimeoutExpired):
             return None
         return time.time() - t0 if ok else None
-    short = run(2)
+    short = run(short_s)
     if short is None:
         return None
-    long = run(8)
+    long = run(long_s)
     if long is None:
         return None
-    return max(long - short, 0.05) / 6
+    return max(long - short, 0.05) / (long_s - short_s)
 
 
 def detect_hevc():
@@ -178,6 +178,61 @@ def hevc_cmd(enc, q):
     if enc["encoder"] == "libx265":
         return [], enc["vf"], ["-c:v", "libx265", "-preset", "fast", "-crf", str(q), "-x265-params", "log-level=error"]
     return enc["pre"], enc["vf"], ["-c:v", enc["encoder"], *_hevc_args(enc["encoder"], q), *enc["args"]]
+
+
+# ---- AV1 encoders (the Encode task, agent 1.35+): looked for only when somebody asks for AV1, because the trial of
+# libaom costs a minute of processor time. AV1 is its own codec (AOMedia, royalty-free), not a kind of H.265: about
+# 25-30% smaller than HEVC at the same quality, but slow on a processor without SVT-AV1, and only graphics cards from
+# about 2022 encode it (NVIDIA RTX 40xx, Intel Arc, AMD RX 7000).
+AV1_CPU = [("libsvtav1", "SVT-AV1", ["-preset", "8"]),
+           ("libaom-av1", "libaom (AV1)", ["-cpu-used", "6", "-row-mt", "1", "-tiles", "2x2", "-usage", "good"])]
+# the graphics card next to the H.264 one; VAAPI and Quick Sync AV1 aren't tried yet (no such card to check them on)
+HW_AV1 = {"h264_nvenc": ("av1_nvenc", "NVIDIA NVENC (AV1)", NV_DECODE, "format=yuv420p")}
+AV1_GOP = ["-g", "240"]  # a keyframe at least every ~10 s, so seeking stays quick
+_av1 = None
+_av1_lock = threading.Lock()
+
+
+def _av1_args(name, q):
+    """Encoder arguments of an AV1 encoder for quality `q` (CRF 0-63 on the processor, CQ on the graphics card)."""
+    if name == "av1_nvenc":
+        return ["-c:v", name, "-preset", "p6", "-tune", "hq", "-rc", "vbr", "-cq", str(q), "-b:v", "0", *AV1_GOP]
+    extra = next((a for n, _, a in AV1_CPU if n == name), [])
+    return ["-c:v", name, *extra, "-crf", str(q), *(["-b:v", "0"] if name == "libaom-av1" else []), *AV1_GOP]
+
+
+def detect_av1():
+    """AV1 encoders: {"cpu": {...}?, "gpu": {...}?} shaped like detect_hevc()'s. Computed once, on the first ask."""
+    global _av1
+    with _av1_lock:
+        if _av1 is not None:
+            return _av1
+        out = {}
+        px = 1280 * 720
+        for name, label, _ in AV1_CPU:
+            if (t := _bench([], "format=yuv420p", _av1_args(name, 32), "1280x720", 1, 3)):
+                out["cpu"] = {"encoder": name, "label": label, "hw": False, "bframes": True, "pre": [],
+                              "vf": "format=yuv420p", "args": [], "speed": px / t}
+                break
+        h264 = detect_encoder()
+        hw = HW_AV1.get((h264 or {}).get("encoder"))
+        if hw:
+            name, label, pre, vf = hw
+            if (t := _bench(pre, vf, _av1_args(name, 33))):
+                out["gpu"] = {"encoder": name, "label": label, "hw": True, "bframes": True, "pre": pre, "vf": vf,
+                              "args": [], "speed": 1920 * 1080 / t}
+        _av1 = out
+        return _av1
+
+
+def av1_info():
+    """Without waiting: the detected AV1 encoders, or None before the first detect_av1() has finished."""
+    return _av1
+
+
+def av1_cmd(enc, q):
+    """(input options, filter suffix, video codec arguments) of a detected AV1 encoder for quality `q`."""
+    return enc["pre"], enc["vf"], _av1_args(enc["encoder"], q)
 
 
 _probes = {}

@@ -25,6 +25,7 @@
     <string name="st4_engines">Search engines</string>
     <string name="st4_engines_none">none yet</string>
     <string name="st4_engines_unavailable">needs a newer server</string>
+    <string name="st4_engines_no_server">add a server first</string>
     <plurals name="st4_engines_n">
         <item quantity="one">%1$d site · %2$s</item>
         <item quantity="other">%1$d sites · %2$s</item>

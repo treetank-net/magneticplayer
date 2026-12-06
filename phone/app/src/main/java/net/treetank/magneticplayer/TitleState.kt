@@ -246,9 +246,12 @@ object CatalogStacks {
     val modes = ConcurrentHashMap<String, String>()
 }
 
-/** Open a torrent's files on the Downloads tab ([open] = torrent id); Back there returns to the Library. */
+/** Open a torrent's files on the Downloads tab ([open] = torrent id). [fromTitle]: asked by a title's page ("Open
+ *  download"), so Back there returns to the Library; a notification opens them with Back to the Downloads list. */
 object TorrentNav {
     val open = mutableStateOf<String?>(null)
+    @Volatile var fromTitle = false
+    fun openFromTitle(id: String) { fromTitle = true; open.value = id }
 }
 
 /** A tab switch asked from inside a tab (MainScreen applies it). */

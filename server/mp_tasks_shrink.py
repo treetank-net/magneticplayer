@@ -14,7 +14,7 @@ import mp_media
 from mp_i18n import T
 from mp_tasks_common import (
     ENCODERS, MIN_SAVING, MODERN, OLD_GROWTH, PROFILES, RESERVE, TaskError, _Cancelled, _Held, _audio_codec,
-    _audio_errors, _audio_keep, _dev, _ffmpeg_reason, _nice, _readable_length, _rm, _signal, _torrent_of
+    _audio_errors, _audio_keep, _dev, _ffmpeg_reason, _nice, _readable_length, _rm, _signal, _torrent_of, in_hours
 )
 
 
@@ -22,6 +22,28 @@ AUDIO_FIX = {"copy": True, "audio": "keep"}  # the picture copied, the damaged t
 WATCH_MODES = ("continue", "pause")
 SAME_DISK_DUTY = (1.0, 2.0)  # an encode on the disk somebody watches from: seconds running, seconds stopped
 SAME_DISK_FREE = 8 << 20  # ... unless it reads less than this per second (x265 does), then it runs at full speed
+CODECS = ("hevc", "av1", "h264")  # what the Encode task writes (agent 1.35+)
+
+
+def detected(codec="hevc"):
+    """The encoders found for a codec, without waiting ({} while detection runs): {"cpu": …, "gpu": …?}."""
+    if codec == "av1":
+        return mp_media.av1_info() or {}
+    if codec == "h264":
+        hw = mp_media.detect_encoder() if mp_media.hevc_info() is not None else None
+        out = {"cpu": {"encoder": "libx264", "label": "x264", "hw": False}}
+        if hw and hw.get("hw"):
+            out["gpu"] = {"encoder": hw["encoder"], "label": hw["label"], "hw": True}
+        return out
+    return mp_media.hevc_info() or {}
+
+
+def detect(codec="hevc"):
+    """Like detected(), but waits for (or runs) the detection."""
+    if codec == "av1":
+        return mp_media.detect_av1()
+    mp_media.detect_hevc()
+    return detected(codec)
 
 
 def _video_decode_errors(stderr, vcodec):
@@ -68,6 +90,8 @@ def _item_profile(i):
     pr = MODERN if i.get("modern") else PROFILES[i["profile"]]
     if i.get("q"):
         pr = dict(pr, crf=i["q"]["crf"], cq=i["q"]["cq"])
+    if i.get("to_codec"):  # the Encode task (1.35+): hevc, av1 or h264 with the chosen quality
+        pr = dict(pr, codec=i["to_codec"], encode=True)
     if i.get("audio_mode"):
         pr = dict(pr, audio=i["audio_mode"])
     return pr
@@ -77,8 +101,19 @@ class ShrinkMixin:
 
     # ---- encoders (shrinking)
 
-    def encoders(self):
+    def encoders(self, codec="hevc"):
         """Encoders to choose from, labelled in the request's language (the card only once detection has found it)."""
+        if codec != "hevc":
+            det = detected(codec)
+            out = [{"id": e, "label": self.encoder_label(e, codec), "bframes": True,
+                    "note": (T("smallest files, slowest", "najmniejsze pliki, najwolniej") if e == "cpu" else
+                             T("fast, files a little larger than from the processor",
+                               "szybko, pliki trochę większe niż z procesora"))}
+                   for e in ("cpu", "gpu") if e in det]
+            if codec == "av1" and (det.get("cpu") or {}).get("encoder") == "libaom-av1":
+                out[0]["note"] = T("very slow on this server (no SVT-AV1): hours per film",
+                                   "na tym serwerze bardzo wolno (bez SVT-AV1): godziny na film")
+            return out
         det = mp_media.hevc_info() or {}
         out = [{"id": "cpu", "label": self.encoder_label("cpu"), "bframes": True,
                 "note": T("smallest files, slowest", "najmniejsze pliki, najwolniej")}]
@@ -91,20 +126,23 @@ class ShrinkMixin:
         return out
 
     @staticmethod
-    def encoder_label(enc):
+    def encoder_label(enc, codec="hevc"):
+        e = detected(codec or "hevc").get(enc) or {}
         if enc == "gpu":
-            return ((mp_media.hevc_info() or {}).get("gpu") or {}).get("label") or T("graphics card", "karta graficzna")
+            return e.get("label") or T("graphics card", "karta graficzna")
+        if codec in ("av1", "h264"):
+            return T(f"Processor ({e.get('label') or codec})", f"Procesor ({e.get('label') or codec})")
         return T("Processor (x265)", "Procesor (x265)")
 
-    def encoder_auto(self):
-        g = (mp_media.hevc_info() or {}).get("gpu")
-        return "gpu" if g and g["bframes"] else "cpu"
+    def encoder_auto(self, codec="hevc"):
+        g = detected(codec).get("gpu")
+        return "gpu" if g and g.get("bframes", True) else "cpu"
 
-    def resolve_encoder(self, choice=None):
+    def resolve_encoder(self, choice=None, codec="hevc"):
         choice = choice or self.cfg.get("shrink_encoder") or "auto"
         if choice == "auto":
-            return self.encoder_auto()
-        return "gpu" if choice == "gpu" and (mp_media.hevc_info() or {}).get("gpu") else "cpu"
+            return self.encoder_auto(codec)
+        return "gpu" if choice == "gpu" and detected(codec).get("gpu") else "cpu"
 
     def shrink_config(self):
         return {"encoder": self.cfg.get("shrink_encoder") or "auto", "auto": self.encoder_auto(),
@@ -123,17 +161,29 @@ class ShrinkMixin:
         self.save_cfg()
         return self.shrink_config()
 
-    def _speed(self, enc):
-        """Pixel·seconds of video per second of work: learned from real encodes, else the detection trial."""
-        learned = (self.cfg.get("shrink_speed") or {}).get(enc)
-        return learned or ((mp_media.hevc_info() or {}).get(enc) or {}).get("speed")
+    @staticmethod
+    def _speed_key(enc, codec="hevc"):
+        return enc if (codec or "hevc") == "hevc" else f"{enc}_{codec}"
 
-    def _learn_speed(self, enc, px_seconds, work):
+    def _speed(self, enc, codec="hevc"):
+        """Pixel·seconds of video per second of work: learned from real encodes, else the detection trial (H.264:
+        x265's, a little quicker on the processor; the card's H.264 and HEVC encoders run at about the same speed)."""
+        codec = codec or "hevc"
+        learned = (self.cfg.get("shrink_speed") or {}).get(self._speed_key(enc, codec))
+        if learned:
+            return learned
+        if codec == "av1":
+            return (detected("av1").get(enc) or {}).get("speed")
+        sp = (self.cfg.get("shrink_speed") or {}).get(enc) or ((mp_media.hevc_info() or {}).get(enc) or {}).get("speed")
+        return sp / 0.6 if sp and codec == "h264" and enc == "cpu" else sp
+
+    def _learn_speed(self, enc, px_seconds, work, codec="hevc"):
         if work < 30:
             return
         v = px_seconds / work
         sp = self.cfg.setdefault("shrink_speed", {})
-        sp[enc] = round(v if not sp.get(enc) else 0.7 * sp[enc] + 0.3 * v)
+        k = self._speed_key(enc, codec)
+        sp[k] = round(v if not sp.get(k) else 0.7 * sp[k] + 0.3 * v)
         self.save_cfg()
 
     def _end_seeding(self, i, full):
@@ -173,6 +223,7 @@ class ShrinkMixin:
             progress(i["size"])
             return
         if i.get("end_seeding"):
+            t["phase"] = "end_seeding"
             self._end_seeding(i, full)
         if self._inside(full, self._torrents()):
             raise TaskError(T("the file is back in the torrent client", "plik jest z powrotem w kliencie torrentów"))
@@ -206,7 +257,7 @@ class ShrinkMixin:
         out_final = stem + oext
         part = os.path.join(os.path.dirname(full), f".{os.path.basename(stem)}.mp-shrink.part{oext}")
         enc = t.get("enc") or "cpu"  # tasks from before 1.7 ran on the processor
-        if enc == "gpu" and not mp_media.detect_hevc().get("gpu"):
+        if enc == "gpu" and not pr.get("copy") and not detect(pr.get("codec") or "hevc").get("gpu"):
             self.log("shrink: the graphics card's encoder is gone, using the processor")
             enc = "cpu"
         dur = info["duration"]
@@ -249,6 +300,7 @@ class ShrinkMixin:
                 self._save()
         with self.lock:
             self.proc = p
+        t["phase"] = "encode"
         done = threading.Event()
         work = [0.0]  # seconds the encoder was allowed to run (to learn its speed)
         gov = threading.Thread(target=self._govern, args=(p, t, full, done, work), daemon=True)
@@ -298,6 +350,7 @@ class ShrinkMixin:
             if p.returncode == -1:
                 raise TaskError(T("the encode was interrupted (the computer restarted?)", "kodowanie zostało przerwane (restart komputera?)"))
             raise TaskError(_ffmpeg_reason(err_tail))
+        t["phase"] = "verify"  # the result is probed and decoded whole: minutes on a long film, the bar stands at the end
         new = os.path.getsize(part)
         try:
             ninfo = mp_media.probe(part)
@@ -314,7 +367,7 @@ class ShrinkMixin:
             i["error"] = T("the result was bigger than the original, the original was kept",
                            "wynik był większy niż oryginał, oryginał został")
             return
-        if not rp and new > st.st_size * (OLD_GROWTH if i.get("old_format") or i.get("audio_fix")
+        if not rp and new > st.st_size * (OLD_GROWTH if i.get("old_format") or i.get("audio_fix") or i.get("compat")
                                           else 1 - pr.get("min_saving", MIN_SAVING) / 2):
             _rm(part)
             i["state"] = "skipped"
@@ -331,9 +384,9 @@ class ShrinkMixin:
             _rm(part)
             raise TaskError(T("the new sound doesn't decode cleanly either, the original was kept",
                               "nowy dźwięk też nie dekoduje się czysto, oryginał został"))
-        if not pr.get("copy") and pr.get("codec") != "h264" and not rp:  # the speeds are the plain HEVC encoders'
-            h = (ninfo.get("video") or {}).get("height") or 0
-            self._learn_speed(enc, dur * h * h * 16 / 9, work[0])
+        if not pr.get("copy") and not rp and (pr.get("codec") != "h264" or pr.get("encode")):
+            h = (ninfo.get("video") or {}).get("height") or 0  # modernise's H.264 runs its own settings: not learned
+            self._learn_speed(enc, dur * h * h * 16 / 9, work[0], pr.get("codec") or "hevc")
         # a film being watched (or probed by a phone that plays its own copy) keeps its name until it's left alone:
         # the player asks for byte ranges of the original
         real = os.path.realpath(full)
@@ -344,6 +397,7 @@ class ShrinkMixin:
                 _rm(part)
                 raise _Cancelled()
         t["hold"] = None
+        t["phase"] = "replace"
         # swap: the original to the trash (its own disk's: a rename, or another disk's when this one runs short),
         # the result in its place; an item with "trash": False (after download, seeding over) deletes it right away
         if self.trash_days() > 0 and i.get("trash", True):
@@ -392,6 +446,11 @@ class ShrinkMixin:
                 _signal(p, "SIGSTOP")
                 done.wait(1)
                 continue
+            if can and not in_hours(t.get("hours")):  # outside the task's hours (1.35+): stopped until they come
+                t["hold"], t["paused"] = "hours", True
+                _signal(p, "SIGSTOP")
+                done.wait(20)
+                continue
             hold = self._hold(dev) if can else None
             if hold == "same_disk" and rate is not None and rate < SAME_DISK_FREE:
                 hold = None
@@ -431,11 +490,23 @@ class ShrinkMixin:
             row = next((e for e in mp_media.ENCODERS if hw and e[0] == hw["encoder"] and hw.get("hw")), None)
             if row:
                 name, _, pre, hvf, args = row
+                args = list(args)
+                for flag in ("-cq:v", "-qp", "-global_quality"):  # the quality chosen in the Encode task (1.35+)
+                    if flag in args and pr.get("encode"):
+                        args[args.index(flag) + 1] = str(pr["cq"])
                 cmd[6:6] = pre
                 cmd += ["-vf", f"{vf},{hvf[len(mp_media._SCALE) + 1:]}", "-c:v", name, *args]  # its own scale left out
             else:
                 cmd += ["-vf", f"{vf},format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", str(pr["crf"]),
                         "-profile:v", "high"]
+        elif pr.get("codec") == "av1":  # the Encode task (1.35+)
+            det = mp_media.detect_av1()
+            e = det.get(enc) or det.get("cpu")
+            if not e:
+                raise TaskError(T("this server's ffmpeg has no AV1 encoder", "ffmpeg na tym serwerze nie ma kodera AV1"))
+            pre, vfx, vargs = mp_media.av1_cmd(e, pr["cq"] if e["hw"] else pr["crf"])
+            cmd[6:6] = pre
+            cmd += ["-vf", f"{vf},{vfx}", *vargs]
         elif enc == "gpu":
             pre, vfx, vargs = mp_media.hevc_cmd(mp_media.detect_hevc()["gpu"], pr["cq"])
             cmd[6:6] = pre  # input options (e.g. the VAAPI device) go before -i
@@ -443,7 +514,7 @@ class ShrinkMixin:
         else:
             cmd += ["-vf", f"{vf},format=yuv420p", "-c:v", "libx265", "-preset", self.cfg.get("shrink_preset", "fast"),
                     "-crf", str(pr["crf"]), "-x265-params", "log-level=error"]
-        if not pr.get("copy") and pr.get("codec") != "h264":
+        if not pr.get("copy") and (pr.get("codec") or "hevc") == "hevc":
             cmd += ["-tag:v", "hvc1"]
         for n, a in enumerate(keep):
             how = _audio_codec(a, pr["audio"])

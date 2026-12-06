@@ -678,8 +678,11 @@ class PlayerActivity : ComponentActivity() {
                     val k = key
                     Thread { MediaCache.onWatched(this, k) }.start()
                 }
-                // left during the credits (the same "near the end" rule as the position above)
-                if (isFinishing && dur > 0 && pos > dur - 60_000) offerNext()
+                // only when the video actually ended (the same "ended" rule as nextTick: a stream may stay
+                // "buffering" at the very end); Back during the credits returns to where the film was started from
+                // (it used to open the Library's "What next" over the On the phone / Downloads / folder screen)
+                val ended = it.playbackState == Player.STATE_ENDED || (dur > 0 && pos >= dur - 1_500)
+                if (isFinishing && ended && nextEps.isEmpty()) offerNext()
             }
             it.pause()
         }

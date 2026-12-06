@@ -439,7 +439,8 @@ internal fun BackgroundWork2(api: Api, snack: SnackbarHostState, onBack: () -> U
                 items(running, key = { "run/" + it.optString("id") }) { t ->
                     val id = t.optString("id")
                     RunningCard(t, api.srv.key, onPause = { act("/api/tasks/$id/pause") }, onResume = { act("/api/tasks/$id/resume") },
-                        onCancel = { act("/api/tasks/$id/cancel") })
+                        onCancel = { act("/api/tasks/$id/cancel") },
+                        onAnyTime = { act("/api/tasks/$id/hours", JSONObject().put("hours", JSONObject.NULL)) })
                 }
             }
             if (queued.isNotEmpty()) {
@@ -493,7 +494,8 @@ private fun taskTitle(t: JSONObject): String {
 }
 
 @Composable
-private fun RunningCard(t: JSONObject, srvKey: String, onPause: () -> Unit, onResume: () -> Unit, onCancel: () -> Unit) {
+private fun RunningCard(t: JSONObject, srvKey: String, onPause: () -> Unit, onResume: () -> Unit, onCancel: () -> Unit,
+                        onAnyTime: () -> Unit = {}) {
     val id = t.optString("id")
     var asking by remember(id) { mutableStateOf(false) }
     var cancelling by remember(id) { mutableStateOf(false) }
@@ -517,15 +519,27 @@ private fun RunningCard(t: JSONObject, srvKey: String, onPause: () -> Unit, onRe
                 t.optLong("saved").takeIf { it > 0 }?.let { add(stringResource(R.string.j2_saved_so_far, humanBytes(it))) }
             }
             if (sub.isNotEmpty()) Text(sub.joinToString(" · "), style = small, color = dim)
-            LinearProgressIndicator(progress = { (t.optInt("pct") / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
+            // checking the result / swapping the original (agent 1.34.2+): minutes with the bar at the end, so it moves
+            // without a value and the step is named instead of "99 %"
+            val phase = t.optStr("phase")?.takeIf { it in WAIT_PHASES && !held }
+            if (phase != null) LinearProgressIndicator(Modifier.fillMaxWidth())
+            else LinearProgressIndicator(progress = { (t.optInt("pct") / 100f).coerceIn(0f, 1f) }, modifier = Modifier.fillMaxWidth())
             val now = buildList {
                 t.optStr("current")?.let { add(stringResource(R.string.j2_now, it)) }
-                t.optStr("encoder")?.let { add(it) }
-                t.optLong("eta").takeIf { it > 0 && !held }?.let { add(stringResource(R.string.j2_left, humanTime(it))) }
+                if (phase != null) t.optStr("phase_label")?.let { add(it.replaceFirstChar { c -> c.uppercase() } + "…") }
+                else t.optStr("encoder")?.let { add(it) }
+                t.optLong("eta").takeIf { it > 0 && !held && phase == null }?.let { add(stringResource(R.string.j2_left, humanTime(it))) }
             }
             if (now.isNotEmpty()) Text(now.joinToString(" · "), style = small, color = dim, maxLines = 2, overflow = TextOverflow.MiddleEllipsis)
             // why it is slower or waiting (someone watches from the same disk); "Paused" by a person is the state above
             if (!held) t.optStr("note")?.let { Text(it, style = small, color = MaterialTheme.colorScheme.tertiary) }
+            // the Encode task's hours (agent 1.35+): outside them the encode stands; "Any time" lifts the limit
+            t.optJSONObject("hours")?.let { h ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.j2_hours, h.optInt("from"), h.optInt("to")), Modifier.weight(1f), style = small, color = dim)
+                    TextButton(onAnyTime) { Text(stringResource(R.string.job_encode_when_any)) }
+                }
+            }
             if (!cancelling) Row(verticalAlignment = Alignment.CenterVertically) {
                 OutlinedButton(if (held) onResume else onPause) {
                     Text(stringResource(if (held) R.string.j2_resume else R.string.j2_pause))

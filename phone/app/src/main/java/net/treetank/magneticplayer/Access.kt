@@ -57,7 +57,8 @@ object Access {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, ctx.getString(R.string.srv_access_channel), NotificationManager.IMPORTANCE_HIGH))
         val nid = notifId(srv.key, id)
-        val open = PendingIntent.getActivity(ctx, nid, Intent(ctx, MainActivity::class.java),
+        val open = PendingIntent.getActivity(ctx, nid, Intent(ctx, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_lock_lock)

@@ -57,12 +57,14 @@ object Tasks {
         val n = t.itemsDone
         val main = when (t.kind) {
             // old formats and damaged sound may grow the files: "saved -386 MB" would read as a bug
-            "shrink" -> if (t.saved > 0) r.getQuantityString(R.plurals.lib_notif_shrank, n, n, humanBytes(t.saved))
+            "shrink", "compress", "downscale", "modernize", "reencode", "encode" -> if (t.saved > 0) r.getQuantityString(R.plurals.lib_notif_shrank, n, n, humanBytes(t.saved))
                 else r.getQuantityString(R.plurals.lib_notif_updated, n, n)
             "trash" -> r.getQuantityString(R.plurals.lib_notif_deleted, n, n)
             // used to say "Moved N items"; nothing assessed (e.g. no speech in the sound): only the errors below
             "subs" -> if (t.fixed + t.unfit > 0) ctx.getString(R.string.lib_task_subs, t.fixed, t.unfit) else ""
             "subs_get" -> r.getQuantityString(R.plurals.lib_notif_subs_got, n, n)
+            "audio_fix" -> r.getQuantityString(R.plurals.lib_notif_audio_fixed, n, n)
+            "cast_ready" -> r.getQuantityString(R.plurals.lib_notif_cast_ready, n, n)
             else -> r.getQuantityString(R.plurals.lib_notif_moved, n, n)
         }
         val errs = if (t.errors > 0) r.getQuantityString(R.plurals.lib_errors, t.errors, t.errors) else ""
@@ -74,7 +76,8 @@ object Tasks {
         val nm = ctx.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, ctx.getString(R.string.lib_notif_channel), NotificationManager.IMPORTANCE_DEFAULT))
         val nid = "${srv.key}/${t.id}".hashCode()
-        val open = PendingIntent.getActivity(ctx, nid, Intent(ctx, MainActivity::class.java),
+        val open = PendingIntent.getActivity(ctx, nid, Intent(ctx, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val text = summary(ctx, t)
         val n = NotificationCompat.Builder(ctx, CHANNEL)

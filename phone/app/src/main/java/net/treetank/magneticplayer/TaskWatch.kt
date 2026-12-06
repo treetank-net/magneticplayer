@@ -155,11 +155,13 @@ class TaskWatchService : Service() {
         val n = if (running.isEmpty()) notification(getString(R.string.lib_watch_unreachable), null, null) else {
             val (srv, t) = running.first()
             val text = buildString {
-                append("${t.pct}%")
+                // checking the result / swapping: no percentage, the step instead (the bar stood at 99% for minutes)
+                append(if (t.afterEncode && t.phaseLabel != null) t.phaseLabel.replaceFirstChar { it.uppercase() } else "${t.pct}%")
                 t.current?.let { append(" · ").append(it) }
+                if (t.current == null) t.note?.let { append(" · ").append(it) }  // e.g. "Waiting for its hours"
                 if (running.size > 1) append(" · ").append(getString(R.string.lib_watch_more, running.size - 1))
             }
-            notification(t.title.ifEmpty { srv.name }, text, t.pct, srv.name)
+            notification(t.title.ifEmpty { srv.name }, text, t.pct.takeIf { !t.afterEncode }, srv.name)
         }
         getSystemService(NotificationManager::class.java).notify(NOTIF_ID, n)
     }
@@ -174,7 +176,8 @@ class TaskWatchService : Service() {
             .setOnlyAlertOnce(true)
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
-            .setContentIntent(PendingIntent.getActivity(this, NOTIF_ID, Intent(this, MainActivity::class.java),
+            .setContentIntent(PendingIntent.getActivity(this, NOTIF_ID, Intent(this, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             .build()
 }

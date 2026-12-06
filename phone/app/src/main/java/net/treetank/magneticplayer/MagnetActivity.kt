@@ -195,6 +195,9 @@ private fun MagnetDialog(magnet: String?, archive: ArchivePick? = null, archiveS
             onClose()
         }
     }
+    // Back while sending used to close the activity and cancel the send (a tap outside is already ignored); the
+    // "Cancel" button still does it on purpose
+    androidx.activity.compose.BackHandler(enabled = phase == Phase.Working) {}
 
     Box(
         Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))

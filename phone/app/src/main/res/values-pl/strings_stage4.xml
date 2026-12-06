@@ -25,6 +25,7 @@
     <string name="st4_engines">Wyszukiwarki</string>
     <string name="st4_engines_none">jeszcze brak</string>
     <string name="st4_engines_unavailable">wymaga nowszego serwera</string>
+    <string name="st4_engines_no_server">najpierw dodaj serwer</string>
     <plurals name="st4_engines_n">
         <item quantity="one">%1$d strona · %2$s</item>
         <item quantity="few">%1$d strony · %2$s</item>

@@ -232,7 +232,10 @@ private val GB = 1L shl 30
 
 /** Plan and task kinds that re-encode files (agent 1.16+ splits "shrink" into the four after it): the same item
  *  fields (codec, height, size, est), the encoder choice in the preview and "saved" on the task. */
-internal val ENCODE_KINDS = setOf("shrink", "audio_fix", "modernize", "downscale", "compress", "reencode")
+/** A codec id of the agent ("h264", "hevc", "av1") as people know it. */
+internal fun videoCodecName(c: String) = when (c.lowercase()) { "h264" -> "H.264"; "hevc" -> "HEVC"; else -> c.uppercase() }
+
+internal val ENCODE_KINDS = setOf("shrink", "audio_fix", "modernize", "downscale", "compress", "reencode", "encode")
 
 /** Plan request bodies (JSON as a string, so it survives in rememberSaveable). */
 object PlanBody {
@@ -662,6 +665,7 @@ private fun planKindTitle(kind: String) = when (kind) {
     "audio_fix" -> stringResource(R.string.job_audio)
     "downscale" -> stringResource(R.string.job_down)
     "compress" -> stringResource(R.string.job_comp)
+    "encode" -> stringResource(R.string.job_encode)  // agent 1.35+
     "trash" -> stringResource(R.string.lib_delete)
     // agent 1.17+ (plan stage 2)
     "layout" -> stringResource(R.string.j2_layout)
@@ -743,7 +747,7 @@ private fun PlanContent(api: Api, planId: String, r: JSONObject, onStarted: () -
                 }, enabled = picked.isNotEmpty() && !starting) {
                     Text(when (kind) {
                         "shrink" -> stringResource(R.string.lib_shrink)
-                        "audio_fix", "modernize", "downscale", "compress", "cast_ready", "reencode" -> stringResource(R.string.job_start)
+                        "audio_fix", "modernize", "downscale", "compress", "cast_ready", "reencode", "encode" -> stringResource(R.string.job_start)
                         "subs" -> stringResource(R.string.lib_subs_go)
                         "subs_get" -> stringResource(R.string.subs_get_go)
                         "trash" -> stringResource(R.string.lib_delete)
@@ -886,7 +890,7 @@ private fun PlanItem(kind: String, it: JSONObject) {
             Text(listOfNotNull(it.optString("codec").uppercase().ifEmpty { null }, h.takeIf { v -> v > 0 }?.let { v -> "${v}p" }).joinToString(" ") +
                 " · ${humanBytes(it.optLong("size"))} → ${humanBytes(it.optLong("est"))}", style = small, color = dim)
         }
-        "shrink", "audio_fix", "modernize", "downscale", "compress" -> if (it.optBoolean("audio_fix") || kind == "audio_fix") {
+        "shrink", "audio_fix", "modernize", "downscale", "compress", "encode" -> if (it.optBoolean("audio_fix") || kind == "audio_fix") {
             // damaged sound in a modern picture (agent 1.15.0+): only the sound is re-encoded
             val codecs = it.optJSONArray("audio_codecs")?.let { a -> List(a.length()) { k -> a.optString(k) } }.orEmpty()
             Text(stringResource(R.string.lib_item_audio_fix, codecs.joinToString().ifEmpty { "?" }) + " · " +
@@ -896,7 +900,7 @@ private fun PlanItem(kind: String, it: JSONObject) {
             val codec = it.optString("codec").uppercase()
             val from = listOfNotNull(codec.ifEmpty { null }, h.takeIf { v -> v > 0 }?.let { v -> "${v}p" }).joinToString(" ")
             // modernize re-encodes to H.264 (agent 1.16+ may name the target itself)
-            val toCodec = it.optString("to_codec").uppercase().ifEmpty { if (kind == "modernize") "H.264" else "HEVC" }
+            val toCodec = videoCodecName(it.optString("to_codec")).ifEmpty { if (kind == "modernize") "H.264" else "HEVC" }
             Text("$from → $toCodec" + (if (to > 0) " ${to}p" else "") + " · ${humanBytes(it.optLong("size"))} → ${humanBytes(it.optLong("est"))}",
                 style = small, color = dim)
             if (it.optString("end_seeding").isNotEmpty())
