@@ -298,6 +298,15 @@ NL/BE, SE/DK/FI, IT, UA: there the per-service page checks are the only no-key a
 the Filmweb one, chosen by `where_country`. Germany (moviepilot) done in agent 1.28, France, Spain and Brazil (the AlloCiné family) in 1.29, Norway and Japan in 1.30,
 the Reelgood countries in 1.31. ČSFD: see above.
 
+## Noted, not planned (owner, 2026-12-06: "no big need for now")
+
+- **TVP VOD on its own.** TVP VOD and CHILI come only from Filmweb (`FILMWEB_KEYS` 7 and 11), with the kind from
+  Filmweb's payment flags (free / subscription / rent). TVP VOD's model: a free part with ads (more of it when logged
+  in) and a paid VOD+ without ads (premieres, some channels); every Polish viewer can use the free part. A title
+  Filmweb doesn't list on TVP VOD gets no TVP VOD row. Possible later: check `vod.tvp.pl`'s public search from the
+  agent (no login, a Polish address), as a source of its own, if it tells free from VOD+ reliably. CHILI seen on jmpc
+  as rent only (4 titles); TVP VOD not seen yet in any checked title.
+
 ## Open questions for the owner
 
 None at the moment.
