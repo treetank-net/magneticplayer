@@ -130,7 +130,8 @@ fun LibraryTab(api: Api, online: Boolean, snack: SnackbarHostState, onPlayingOnP
     val pendingJobs = JobsNav.pending.value
     // (keyed on the server too: in "All" the tab stays while MainActivity makes the scope's server the active one)
     LaunchedEffect(pendingJobs, api.srv.key) {
-        if (pendingJobs != null && pendingJobs.first == api.srv.key) {
+        // agents with jobs_v2: the Server tab takes it (ServerTab.kt)
+        if (pendingJobs != null && pendingJobs.first == api.srv.key && !(srv.hasJobsV2 || api.srv.hasJobsV2)) {
             JobsNav.pending.value = null
             jobScope = pendingJobs.second.encode(); job = null; bgWork = false; plan = null; disks = true
         }
@@ -158,17 +159,13 @@ fun LibraryTab(api: Api, online: Boolean, snack: SnackbarHostState, onPlayingOnP
         p != null -> {
             BackHandler { plan = null }
             PlanScreen(api, p, onBack = { plan = null }, onPlan = { plan = it }, onStarted = {
-                plan = null; disks = true
-                // the new task list shows the started task under "Background work"
-                if (jobsV2) { job = null; bgWork = true }
+                plan = null
+                // the new task list: the started task under "Background work" on the Server tab
+                if (jobsV2) ServerNav.show("work") else disks = true
                 scope.launch { snack.showSnackbar(ctx.getString(R.string.lib_task_started)) }
             })
         }
-        disks && jobsV2 -> {
-            BackHandler { disks = false; jobScope = null }
-            JobsArea(api, snack, jobScope, { jobScope = it }, job, { job = it }, bgWork, { bgWork = it },
-                onBack = { disks = false; jobScope = null; job = null; bgWork = false }) { plan = it }
-        }
+        disks && jobsV2 -> LaunchedEffect(Unit) { disks = false; ServerNav.show("disks") }
         disks -> {
             BackHandler { disks = false }
             DisksScreen(api, snack, onBack = { disks = false }) { plan = it }

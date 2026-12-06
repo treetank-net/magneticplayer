@@ -177,6 +177,7 @@ class TaskWatchService : Service() {
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_PROGRESS)
             .setContentIntent(PendingIntent.getActivity(this, NOTIF_ID, Intent(this, MainActivity::class.java)
+                .putExtra("tab", TAB_TORRENTS).putExtra(EXTRA_SEGMENT, "work")
                 .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             .build()

@@ -186,4 +186,11 @@
         <item quantity="other">%1$d okładki zapisanej, %2$s</item>
     </plurals>
     <string name="main_status_away">● nie ma go w tej sieci</string>
+    <!-- the Server tab (ServerTab.kt): segments and the header's activity pill -->
+    <string name="main_tab_server">Serwer</string>
+    <string name="srv_seg_downloads">Pobieranie</string>
+    <string name="srv_seg_work">W tle</string>
+    <string name="srv_seg_work_n">W tle (%1$d)</string>
+    <string name="srv_seg_disks">Dyski</string>
+    <string name="srv_pill_cd">Praca w tle</string>
 </resources>

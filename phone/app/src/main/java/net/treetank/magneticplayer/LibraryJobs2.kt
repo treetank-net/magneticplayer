@@ -397,7 +397,7 @@ internal fun CastReadyJob(c: JobCtx) {
  * confirmation, move a queued one up or off the queue, and "Empty the trash and retry" under a task that ran out of space.
  */
 @Composable
-internal fun BackgroundWork2(api: Api, snack: SnackbarHostState, onBack: () -> Unit) {
+internal fun BackgroundWork2(api: Api, snack: SnackbarHostState, onBack: (() -> Unit)?) {
     val ctx = LocalContext.current
     val cs = rememberCoroutineScope()
     var list by remember { mutableStateOf<List<JSONObject>?>(null) }

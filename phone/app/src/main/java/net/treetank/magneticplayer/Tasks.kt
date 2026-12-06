@@ -77,6 +77,7 @@ object Tasks {
         nm.createNotificationChannel(NotificationChannel(CHANNEL, ctx.getString(R.string.lib_notif_channel), NotificationManager.IMPORTANCE_DEFAULT))
         val nid = "${srv.key}/${t.id}".hashCode()
         val open = PendingIntent.getActivity(ctx, nid, Intent(ctx, MainActivity::class.java)
+            .putExtra("tab", TAB_TORRENTS).putExtra(EXTRA_SEGMENT, "work").putExtra(EXTRA_TASK_SRV, srv.key)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         val text = summary(ctx, t)

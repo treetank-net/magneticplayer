@@ -1215,6 +1215,24 @@ with "Waiting for its hours" → `POST …/hours null` → encode, check, swap (
   result…" instead of 99 % (agent 1.34.2's `phase`).
 - [ ] Same in Polish.
 
+## Server tab (`plan-navigation.md` step 2, the next app; agent 1.16+ with `jobs_v2`)
+
+The owner's decision of 2026-12-06 ("maybe merge Downloads with the server"), variant A of the prototype
+(`docs/ux-navigation.html`, 2b): the Downloads tab becomes **Server** with segments like the Library's. Compiled only.
+- [ ] A household member on an agent with `jobs_v2`: the tab is called "Server" (server icon), segments Downloads ·
+  Background (N) · Disks; a guest or an older agent keeps a plain "Downloads" tab.
+- [ ] Downloads: as before (server chips in "All", files screen, uploads, Back from the files screen).
+- [ ] Background: the task queue (pause, resume, order, errors) without its own header; Back goes to the previous tab.
+- [ ] Disks: the task list with disks and tidy-up; a task screen opens over it and Back returns to the list; a preview
+  (plan) opens over it, "Start" → the Background segment and "Task started".
+- [ ] The Library's "Disks and tidy-up" card, "Optimise" on a title page / folder / tag, and a started folder plan
+  all land on the Server tab (Disks or Background), and Back returns to where they came from.
+- [ ] The header pill: while a task runs or waits, "<task> 51 %" (+N when more); a tap opens Background; it disappears
+  when nothing is left; not shown in "All" or with the server asleep.
+- [ ] Task notifications (finished, and the ongoing one) open the Server tab's Background, on that task's server.
+- [ ] A server with a library but no torrent client: no Downloads segment, the tab opens on Background.
+- [ ] Same in Polish ("Serwer", "Pobieranie · W tle (N) · Dyski").
+
 ## Noted wishes
 - [todo] A title added from the library shows up in the library at once (the owner, 2026-12-06). A magnet or an
   Internet Archive download started from a missing title's page (or a suggestion, the wishlist) should turn that page,

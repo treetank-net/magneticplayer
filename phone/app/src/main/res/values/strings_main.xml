@@ -184,4 +184,11 @@
         <item quantity="other">%1$d covers kept, %2$s</item>
     </plurals>
     <string name="main_status_away">● not on this network</string>
+    <!-- the Server tab (ServerTab.kt): segments and the header's activity pill -->
+    <string name="main_tab_server">Server</string>
+    <string name="srv_seg_downloads">Downloads</string>
+    <string name="srv_seg_work">Background</string>
+    <string name="srv_seg_work_n">Background (%1$d)</string>
+    <string name="srv_seg_disks">Disks</string>
+    <string name="srv_pill_cd">Background work</string>
 </resources>

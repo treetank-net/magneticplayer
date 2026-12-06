@@ -214,7 +214,7 @@ internal fun <T : Any> choice(key: String, default: T): MutableState<T> = rememb
  */
 @Composable
 fun JobsArea(api: Api, snack: SnackbarHostState, scopeStr: String?, onScope: (String?) -> Unit, job: String?, onJob: (String?) -> Unit,
-             bgWork: Boolean, onBgWork: (Boolean) -> Unit, onBack: () -> Unit, onPlan: (String) -> Unit) {
+             bgWork: Boolean, onBgWork: (Boolean) -> Unit, onBack: (() -> Unit)?, onPlan: (String) -> Unit) {
     val scope = remember(scopeStr) { JobScope.decode(scopeStr) }
     when {
         bgWork -> {
@@ -229,8 +229,10 @@ fun JobsArea(api: Api, snack: SnackbarHostState, scopeStr: String?, onScope: (St
         }
         else -> {
             // E2 made by A1's "Narrow…" goes back to A1; opened from elsewhere, back to where it came from
-            val back: () -> Unit = if (scope?.fromList == true) ({ onScope(null) }) else onBack
-            BackHandler(onBack = back)
+            // the Server tab's "Disks" segment (onBack null): the whole list is a root, Back belongs to the tabs; a
+            // scope opened from elsewhere goes back to the whole list
+            val back: (() -> Unit)? = if (scope?.fromList == true || (scope != null && onBack == null)) ({ onScope(null) }) else onBack
+            if (back != null) BackHandler(onBack = back)
             JobsListScreen(api, snack, scope, back, onScope = { onScope(it?.encode()) }, onOpen = { onJob(it) },
                 onBackground = { onBgWork(true) })
         }
@@ -339,7 +341,7 @@ private fun toneColor(t: Tone): Color = when (t) {
 
 /** A1 (whole computer) and E2 ("Optimise", [scope] set): every task as a row that opens its own screen. */
 @Composable
-private fun JobsListScreen(api: Api, snack: SnackbarHostState, scope: JobScope?, onBack: () -> Unit, onScope: (JobScope?) -> Unit,
+private fun JobsListScreen(api: Api, snack: SnackbarHostState, scope: JobScope?, onBack: (() -> Unit)?, onScope: (JobScope?) -> Unit,
                            onOpen: (String) -> Unit, onBackground: () -> Unit) {
     var reload by remember { mutableIntStateOf(0) }
     val langs = remember { subLanguages(api).joinToString(",") }
@@ -377,7 +379,7 @@ private fun JobsListScreen(api: Api, snack: SnackbarHostState, scope: JobScope?,
     }
     Column(Modifier.fillMaxSize()) {
         if (scope == null) ScreenHeader(stringResource(R.string.lib_disks_title), onBack) { reload++ }
-        else OptimiseHeader(onBack) { reload++ }
+        else OptimiseHeader(onBack ?: { onScope(null) }) { reload++ }
         LazyColumn(contentPadding = PaddingValues(12.dp, 12.dp, 12.dp, 24.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             item(key = "scope") {
                 if (scope == null) WholeScopeBar { narrow = true }
@@ -1339,7 +1341,7 @@ private fun TagsJob(c: JobCtx) {
 // ---------------------------------------------------------------- Background work (agents before 1.17; C4 is in LibraryJobs2.kt)
 
 @Composable
-private fun BackgroundWorkScreen(api: Api, snack: SnackbarHostState, onBack: () -> Unit) {
+internal fun BackgroundWorkScreen(api: Api, snack: SnackbarHostState, onBack: (() -> Unit)?) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var tasks by remember { mutableStateOf<List<LibTask>?>(null) }

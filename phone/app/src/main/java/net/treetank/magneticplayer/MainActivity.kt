@@ -44,6 +44,7 @@ import androidx.compose.material.icons.filled.Bedtime
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Computer
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Dns
 import androidx.compose.material.icons.filled.DownloadForOffline
 import androidx.compose.material.icons.filled.FastForward
 import androidx.compose.material.icons.filled.FastRewind
@@ -195,6 +196,13 @@ class MainActivity : ComponentActivity() {
 
     /** magneticplayer://pair… (QR from a computer or from another phone): pairing with one or several servers. */
     private fun handleIntent(i: Intent) {
+        i.getStringExtra(EXTRA_SEGMENT)?.let { ServerNav.segment.value = it; i.removeExtra(EXTRA_SEGMENT) }
+        i.getStringExtra(EXTRA_TASK_SRV)?.let { k ->
+            i.removeExtra(EXTRA_TASK_SRV)
+            if (Servers.activeKey(this) != k && Servers.get(this, k) != null && !Servers.allMode(this)) {
+                Servers.setActive(this, k); settingsVersion.intValue++
+            }
+        }
         if (i.hasExtra("tab")) {
             val t = i.getIntExtra("tab", 0)
             i.removeExtra("tab")
@@ -493,6 +501,9 @@ private fun MainScreen(nav: TabNav, settingsVersion: MutableIntState) {
                     } else if (online == false && !wrong && waking == null && srv.mac.isNotBlank()) {
                         TextButton({ wake() }) { Icon(Icons.Filled.PowerSettingsNew, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.main_wake)) }
                     }
+                    if (!allMode && online == true && waking == null && srv.serverTab) ActivityPill(api) {
+                        ServerNav.segment.value = "work"; nav.jump(TAB_TORRENTS)
+                    }
                     if (!allMode && online == true && waking == null && srv.canSuspend) {
                         TextButton({ suspendSrv = srv }) { Icon(Icons.Filled.Bedtime, null); Spacer(Modifier.width(4.dp)); Text(stringResource(R.string.main_sleep)) }
                     }
@@ -512,10 +523,14 @@ private fun MainScreen(nav: TabNav, settingsVersion: MutableIntState) {
         bottomBar = {
             NavigationBar {
                 NavigationBarItem(tab.intValue == TAB_LIBRARY, { nav.select(TAB_LIBRARY) }, { Icon(Icons.Filled.VideoLibrary, null) }, label = { NavLabel(stringResource(R.string.main_tab_library)) })
+                // the Server tab (plan-navigation.md): downloads, background work, disks; Downloads where there is
+                // nothing else (a guest, an older agent)
+                val serverTab = srv.serverTab  // in "All" too: the active server's work, like its downloads
+                val tabIcon = if (serverTab) Icons.Filled.Dns else Icons.Filled.Download
                 NavigationBarItem(tab.intValue == TAB_TORRENTS, { nav.select(TAB_TORRENTS) }, {
                     val n = UploadsBadge.count.intValue
-                    if (n > 0) BadgedBox({ Badge { Text(n.toString()) } }) { Icon(Icons.Filled.Download, null) } else Icon(Icons.Filled.Download, null)
-                }, label = { NavLabel(stringResource(R.string.main_tab_torrents)) })
+                    if (n > 0) BadgedBox({ Badge { Text(n.toString()) } }) { Icon(tabIcon, null) } else Icon(tabIcon, null)
+                }, label = { NavLabel(stringResource(if (serverTab) R.string.main_tab_server else R.string.main_tab_torrents)) })
                 NavigationBarItem(tab.intValue == TAB_OFFLINE, { nav.select(TAB_OFFLINE) }, { Icon(Icons.Filled.DownloadForOffline, null) }, label = { NavLabel(stringResource(R.string.main_tab_offline)) })
                 NavigationBarItem(tab.intValue == TAB_REMOTE, { nav.select(TAB_REMOTE) }, { Icon(Icons.Filled.SmartDisplay, null) }, label = { NavLabel(stringResource(R.string.main_tab_remote)) })
                 NavigationBarItem(tab.intValue == TAB_SETTINGS, { nav.select(TAB_SETTINGS) }, { Icon(Icons.Filled.Settings, null) }, label = { NavLabel(stringResource(R.string.main_tab_settings)) })
@@ -550,7 +565,9 @@ private fun MainScreen(nav: TabNav, settingsVersion: MutableIntState) {
           LaunchedEffect(pendingJobs) {
               val p = pendingJobs ?: return@LaunchedEffect
               if (Servers.activeKey(ctx) != p.first && Servers.get(ctx, p.first) != null) { Servers.setActive(ctx, p.first); changed() }
-              nav.jump(TAB_LIBRARY)
+              // agents with jobs_v2: "Disks and tidy-up" is a segment of the Server tab
+              if ((Servers.get(ctx, p.first) ?: srv).hasJobsV2) ServerNav.segment.value = "disks"
+              nav.jump(if ((Servers.get(ctx, p.first) ?: srv).hasJobsV2) TAB_TORRENTS else TAB_LIBRARY)
           }
           // a tab asked from inside another one: a title's page from the Downloads tab, "Open download" from a title
           val askedTab = MainNav.tab.value
@@ -572,12 +589,12 @@ private fun MainScreen(nav: TabNav, settingsVersion: MutableIntState) {
                     !(t == TAB_LIBRARY && allMode && anyUp && waking == null) ->
                     AsleepPane(srv, waking, wrong && here[srv.key] != Home.Here.AWAY, away = !allMode && here[srv.key] == Home.Here.AWAY,
                         onCheck = { Home.recheck(ctx) }) { if (allMode && downSrv.isNotEmpty()) downSrv.forEach { wake(it.key) } else wake() }
-                t == TAB_TORRENTS && !srv.hasTorrent && !srv.hasCatalog ->
+                t == TAB_TORRENTS && !srv.hasTorrent && !srv.hasCatalog && !srv.serverTab ->
                     Hint(stringResource(R.string.main_hint_no_torrent, srv.name))
                 t == TAB_LIBRARY && !srv.hasLibrary -> Hint(stringResource(R.string.main_hint_no_library, srv.name))
                 else -> key(if (allMode && t == TAB_LIBRARY) "*" else api.srv.key) {
                     when (t) {
-                        TAB_TORRENTS -> Column(Modifier.fillMaxSize()) {
+                        TAB_TORRENTS -> ServerTab(api, srv, snack) { Column(Modifier.fillMaxSize()) {
                             // "All": downloads of the servers with a torrent client; with one such server (the usual
                             // case: the others only serve files) it is simply shown, without server chips that read like
                             // a filter. Several: one server's downloads at a time, picked here.
@@ -585,7 +602,7 @@ private fun MainScreen(nav: TabNav, settingsVersion: MutableIntState) {
                             if (allMode && dl.size == 1 && dl[0] != api.srv.key) LaunchedEffect(dl) { Servers.setActive(ctx, dl[0]); changed() }
                             if (allMode && dl.size > 1) ServerChips(dl, api.srv.key) { Servers.setActive(ctx, it); changed() }
                             Box(Modifier.weight(1f)) { TorrentsTab(api, srv, online == true, snack, onPlaying) }
-                        }
+                        } }
                         TAB_LIBRARY -> LibraryTab(api, if (allMode) anyUp else online == true, snack, onPlaying,
                             connecting = online == null && !(allMode && anyUp), all = if (allMode) fileKeys else null) { key, root, path ->
                             // a folder of another server: it becomes active; "All" stays on

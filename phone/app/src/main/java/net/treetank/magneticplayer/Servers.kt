@@ -120,6 +120,9 @@ data class Server(
     /** This phone is a guest here (agent 1.3+): no inviting, torrents, settings or power control. */
     val isGuest get() = info?.optString("role") == "guest"
     val hasFiles get() = hasTorrent || hasLibrary
+    /** The Server tab (plan-navigation.md): background work and disks next to the downloads, for a household member
+     *  on an agent with the task list (jobs_v2); otherwise the tab is plain Downloads. */
+    val serverTab get() = hasJobsV2 && libraryTasks && !isGuest
     val hasPlayer get() = features?.optBoolean("player", true) ?: true
     val canUnlock get() = features?.optBoolean("unlock", true) ?: true
     val canWakeOthers get() = features?.optBoolean("wake_others", false) ?: false
