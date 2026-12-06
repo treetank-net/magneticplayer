@@ -171,8 +171,37 @@ download "Shrink" step uses the same quality names.
 - [ ] Untranslated content descriptions ("menu", "-60 s" and the other remote buttons).
 - [ ] First run: "requires a newer server" shown when there is no server at all; the Remote's mpv text with no
   server.
-- [ ] Back on a tab's top screen goes to Library first (then closes), not straight out of the app.
+- [ ] Back button: B1-B5, B10, B11, B15, B16 from the table below.
 - [ ] Notifications with no destination open their place.
+
+## The phone's Back button (review of 2026-12-06)
+
+Rule: **Back returns to the screen the user actually came from**, and leaves the app only from the Library's start.
+What the code does today (only one tab is composed at a time; handlers never catch Back from a hidden screen, so the
+problems are missing history, not wrong handlers):
+
+| # | Problem | Fix |
+|---|---|---|
+| B1 | No tab history: Back on any tab's top screen leaves the app, also right after the app switched tab itself (cast → Remote, plan started → Background work, "Open folder" from On the phone) | a small saved tab stack in `MainScreen`; programmatic jumps push the tab they came from; on a non-Library tab with an empty stack Back goes to Library, then exits |
+| B2 | "Downloaded" notification without a title → files screen → Back jumps to Library (`TorrentsTab` sets `fromTitle = true` for every `TorrentNav.open`) | carry the source in `TorrentNav.open`; only the title page's "Open download" sets `fromTitle` |
+| B3 | Title page opened from Downloads ⋮, a notification or the magnet dialog lands on top of the old Library stack and clears the open folder/plan; Back walks the old stack | remember where it came from; popping that page returns there (or to the other app) |
+| B4 | `MainActivity` is recreated on rotation and `tab` isn't saved: back from the landscape player lands on Library (or the launch intent's tab, whose `"tab"` extra is never removed) | save `tab`; remove the extra after reading; `setIntent` in `onNewIntent` |
+| B5 | Back during the credits (last minute) opens Library "What next" even when the film was started from On the phone, Downloads or a folder; its ✕ goes to the old Library stack | offer "What next" only when playback ends, not on Back; carry the origin tab |
+| B6 | A started plan opens Background work through the whole-machine task list: Back goes through a screen never visited | Back from Background work opened this way returns to the screen the plan started from |
+| B7 | Scroll and screen state lost: Discover/Browse come back at the top after a title; title page scroll, open season, Results sort/filters reset (`key(entries.size)`); Downloads list after files/run; On the phone scroll and folded groups | `rememberSaveableStateHolder` per stack entry and per tab; list states above early returns |
+| B8 | Library folder/plan/task screens and the phone title page are lost on a tab switch, while the film stack survives | the same per-tab state holder |
+| B9 | Back drops typed text silently: search engine form, OpenSubtitles form, folder edit dialog, server name, add-server, ages/manual dialogs | "Discard changes?" when something changed; dialogs not dismissed by a tap outside while edited |
+| B10 | Magnet dialog: Back while sending cancels the send (a tap outside is already blocked) | ignore Back while sending, or send in a process-wide scope |
+| B11 | Library search with text, or Browse/Folders segment: Back leaves the app | Back clears the search, then returns to Discover |
+| B12 | "Open folder" from a title page: Back walks up every folder level | Back at the entry folder returns to the title page |
+| B13 | Settings › "Subtitle languages" opened from "Services and keys": Back skips to the main page | parent per Settings page |
+| B14 | Folder picker dialog: Back closes it instead of going up a folder | `BackHandler(path.isNotEmpty())` inside |
+| B15 | Task, access and after-download notifications open `MainActivity` without `CLEAR_TOP|SINGLE_TOP`: over the player a second `MainActivity` may start | add the flags (as the "Downloaded" notification does) |
+| B16 | The in-app browser stays on top after the magnet dialog's "Show title" | clear `InAppBrowser.url` and `ArchiveSearch.req` when opening a title or tab from an intent |
+| B17 | Predictive back is on by default (`targetSdk` 36) without saying so | `android:enableOnBackInvokedCallback="true"`; later `PredictiveBackHandler` on the film stack |
+
+B1-B5, B10, B11, B15, B16 need no decision and go with the first batch of fixes; B7-B8 are a larger refactor
+(state holders) done with step 2 of the order below.
 
 ## Order of work (after the decisions)
 
