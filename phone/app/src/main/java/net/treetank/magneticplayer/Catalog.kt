@@ -285,6 +285,22 @@ object CatalogCache {
         parseCatalog(JSONObject(f.readText())).also { data.putIfAbsent(srv, it); synced.putIfAbsent(srv, f.lastModified()) }
     }.getOrNull()
 
+    /** Whether [srv]'s library has nothing in it yet (no library at all, or a catalog with no titles and no scan
+     *  running): Downloads is then the app's start and where Back ends (the owner, 2026-12-06). Remembered per server
+     *  at each refresh, so it holds at app start before the catalog is read; it turns off by itself when the first
+     *  download lands in the library. Main-thread safe. */
+    fun libraryEmpty(ctx: Context, srv: Server): Boolean {
+        if (srv == Server.NONE || !srv.hasTorrent) return false
+        if (!srv.hasLibrary) return true
+        if (!srv.hasCatalog) return false
+        peek(srv.key)?.let { return it.items.isEmpty() && !it.scanning }
+        return ctx.getSharedPreferences("lib_empty", Context.MODE_PRIVATE).getBoolean(srv.key, false)
+    }
+
+    private fun noteEmpty(ctx: Context, key: String, d: CatalogData) {
+        ctx.getSharedPreferences("lib_empty", Context.MODE_PRIVATE).edit().putBoolean(key, d.items.isEmpty() && !d.scanning).apply()
+    }
+
     /** When the catalog of [srv] was last confirmed by the server (epoch ms, 0 = never). */
     fun syncedAt(srv: String): Long = synced[srv] ?: 0
 
@@ -318,10 +334,12 @@ object CatalogCache {
             CoverStore.sync(ctx, api, old!!)
             runCatching { OfflineSync.verify(ctx, api) }
             runCatching { OfflineSync.refreshSubs(ctx, api) }  // the server's newer subtitles for downloaded copies
+            noteEmpty(ctx, key, old)
             return old
         }
         val (fresh, raw) = got
         data[key] = fresh
+        noteEmpty(ctx, key, fresh)
         synced[key] = System.currentTimeMillis()
         runCatching {
             f.parentFile?.mkdirs()

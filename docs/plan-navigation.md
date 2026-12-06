@@ -230,7 +230,7 @@ problems are missing history, not wrong handlers):
 | B16 | The in-app browser stays on top after the magnet dialog's "Show title" | clear `InAppBrowser.url` and `ArchiveSearch.req` when opening a title or tab from an intent |
 | B17 | Predictive back is on by default (`targetSdk` 36) without saying so | `android:enableOnBackInvokedCallback="true"`; later `PredictiveBackHandler` on the film stack |
 
-B12, B13 and B14 built (next app). B1-B5, B10, B11, B15, B16 need no decision and go with the first batch of fixes; B7-B8 are a larger refactor
+B12, B13 and B14 built (next app). The owner's decision of 2026-12-06 on the home tab: while the active server's library is empty (only a torrent client, or a catalog with no titles), the app starts on Downloads and Back leaves it from there; once the first download lands in the library, Library is home again (remembered per server at each catalog refresh, `CatalogCache.libraryEmpty`). Built (next app). B1-B5, B10, B11, B15, B16 need no decision and go with the first batch of fixes; B7-B8 are a larger refactor
 (state holders) done with step 2 of the order below.
 
 ## Order of work (after the decisions)

@@ -153,7 +153,10 @@ class MainActivity : ComponentActivity() {
     /** The tabs the app jumped from (cast → Remote, a plan → Background work, "Open folder" from On the phone…): Back
      *  returns to them, newest last ([TabNav]). A tap on a bottom tab clears it. */
     private val tabHistory = androidx.compose.runtime.mutableStateListOf<Int>()
-    private val nav = TabNav(tab, tabHistory)
+    /** Library, or Downloads while the active server's library is empty (only a torrent client so far). */
+    private fun homeTab() =
+        if (!Servers.allMode(this) && CatalogCache.libraryEmpty(this, Servers.active(this))) TAB_TORRENTS else TAB_LIBRARY
+    private val nav = TabNav(tab, tabHistory) { homeTab() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -164,6 +167,7 @@ class MainActivity : ComponentActivity() {
             tab.intValue = savedInstanceState.getInt(STATE_TAB, TAB_LIBRARY)
             savedInstanceState.getIntArray(STATE_TAB_HISTORY)?.let { tabHistory.addAll(it.toList()) }
         } else if (Servers.all(this).isEmpty()) tab.intValue = TAB_SETTINGS
+        else tab.intValue = homeTab()
         // disk buffer: watched and old videos, also after the app is killed mid-watching
         Thread { MediaCache.sweep(this) }.start()
         // a DLNA TV that was playing before the app was killed: Remote and the notification come back
@@ -305,7 +309,9 @@ private const val STATE_TAB_HISTORY = "tab_history"
  * and remembers the one it came from (jumping back to that one is going back); [select]: the user taps a bottom tab,
  * the history starts over; [back]: the previous tab, else Library.
  */
-class TabNav(val tab: MutableIntState, val history: androidx.compose.runtime.snapshots.SnapshotStateList<Int>) {
+class TabNav(val tab: MutableIntState, val history: androidx.compose.runtime.snapshots.SnapshotStateList<Int>,
+             /** Where Back ends and the app starts: Library, or Downloads while the library is empty. */
+             val home: () -> Int = { TAB_LIBRARY }) {
     fun jump(t: Int) {
         val from = tab.intValue
         if (t == from) return
@@ -314,10 +320,10 @@ class TabNav(val tab: MutableIntState, val history: androidx.compose.runtime.sna
         tab.intValue = t
     }
     fun select(t: Int) { history.clear(); tab.intValue = t }
-    /** Whether Back has somewhere to go inside the app (else it leaves it, from the Library's start). */
-    val canBack get() = tab.intValue != TAB_LIBRARY || history.isNotEmpty()
+    /** Whether Back has somewhere to go inside the app (else it leaves it, from the home tab's start). */
+    val canBack get() = tab.intValue != home() || history.isNotEmpty()
     fun back() {
-        tab.intValue = if (history.isNotEmpty()) history.removeAt(history.lastIndex) else TAB_LIBRARY
+        tab.intValue = if (history.isNotEmpty()) history.removeAt(history.lastIndex) else home()
     }
 }
 

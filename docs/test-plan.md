@@ -1136,6 +1136,7 @@ Deluge, phone or browser:
       folders above it); the ↑ arrow still goes up a folder
 - [ ] Settings › Services and keys › Subtitle languages, Back: Services and keys; Back again: Settings
 - [ ] the folder picker (add a library folder, "Also copy to"): Back goes up a folder; at the top it closes
+- [ ] a server with an empty library (a fresh install, or a test server with no titles): the app starts on Downloads/Server, Back there leaves the app; after the first title appears in the library (catalog refreshed) the app starts on Library again and Back from Downloads goes to Library (the owner, 2026-12-06)
 
 ## One title page (`plan-title-screen.md`, agent 1.34.0 + the next app)
 - [ ] a title opened from a tile, the search, a person, "What next", the wishlist, a notification and the Downloads
