@@ -14,6 +14,8 @@ the phone as a remote. The human-facing description is in `README.md` and `docs/
   acceptance item, the order of work and the questions still open for the owner.
 - `docs/plan-title-screen.md`: one title page for every state (not on disk, downloading, on disk…), the magnet
   dialog's "For: <title>", "Downloaded" notifications; the owner's decisions of 2026-12-06, in progress.
+- `docs/plan-navigation.md`: the whole app's map of views today and the proposed one (server page, My list,
+  one Downloads stream, labelled title actions, Settings as preferences only); fixes first, owner decisions pending.
 - `docs/plan-after-download.md`: steps for every new video, any torrent client (move, subtitles, Chromecast, shrink,
   end seeding); stage 1 (server, `mp_afterdl.py`) shipped, stage 2 (app screens) next.
 - `docs/plan-streaming.md`: where to watch (the agent checks the services' public pages, no keys, no subscription

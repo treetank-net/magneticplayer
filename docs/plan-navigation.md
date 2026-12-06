@@ -1,0 +1,187 @@
+# Plan: a navigation map that makes sense
+
+Status: proposal (2026-12-06), waiting for the owner's decisions below. The HTML prototype (Polish, current map next
+to the proposed one) is kept outside the repo, like the other `ux-*.html` boards.
+
+## Why
+
+The owner (2026-12-06): it was hard to get to "Want to watch"; the views stopped being consistent; the screen with
+the server's running compression is almost impossible to reach for someone who doesn't know the menus. Wanted: a
+full map of the app's views, rearranged so it is logical; screen contents checked for things that belong elsewhere,
+information overload and too much scrolling.
+
+The goal is the same as in `plan-title-screen.md`: **intuitive** (the user always knows where they are and what
+happens next), **one thing = one place, one name**, no dead ends. This plan applies those rules to the whole app.
+
+## The map today (from the code, 2026-12-06)
+
+```
+Header: server name ▾ (ServerSheet) · status · Wake/Suspend · ⋮ (unlock screen, change server, servers and pairing)
+├─ Library
+│   ├─ Discover ── hero · Want-to-watch tile · mood chips · ~11 cover rows (≈5 screens)
+│   ├─ Browse ──── age · genres · topics · language · decades · folder tags · people (≈2.5 screens) → Results
+│   ├─ Folders ─── servers · "Disks and tidy-up" card · folder cards (✎ settings, 🗑 remove) → folder → files
+│   │                └─ Disks and tidy-up (A1, ≈2.5 screens, 15 rows) → job screen → preview → Background work
+│   ├─ title page (TitleScreen / MissingBody) → person, Results, What next, Optimise (E2) → job → preview
+│   └─ Want to watch (only from the Discover tile and the last Discover row)
+├─ Downloads ── uploads to file · torrents · "After download" runs (below the fold) · uploads filed this week
+│   └─ files of a torrent · after-download run (replaces the whole tab)
+├─ On the phone ── copies → phone title page (its own stack)
+├─ Remote ── target chips (2nd tap on a chip = server menu) · remote · mpv extras
+└─ Settings ── Servers (fills the first screen) · Search · On the phone · Other (Downloads, After download, Updates, About)
+    └─ server details: a 2-3 screen dialog (updates, encoder, devices, rename, remove)
+```
+
+Activities outside: the on-phone player, the magnet dialog, Google's Cast controller, the Internet Archive search
+and the in-app browser (full-screen dialogs).
+
+## What is wrong (grouped; file:line in the 2026-12-06 review notes)
+
+1. **Things you can't find.**
+   - Background work (running compression, its progress, errors) only via Library → Folders → "Disks and tidy-up"
+     card → "Background work"; the card hides when a tag filter or search is on. The task notification opens the
+     app on whatever tab was last open.
+   - Want to watch: one tile on Discover; nothing in Browse, Folders, the title page or the phone tab.
+   - Internet Archive search: only from a missing title or Settings › Search engines; not from Downloads.
+   - Search engines setup: Settings, or a missing title's page.
+   - "What next" opens by itself when a film ends; there is no button for it.
+2. **Admin mixed into browsing.** The Folders segment holds folder administration (add, ✎ settings dialog, 🗑 next
+   to the tap target, storage profile, replication) and the whole "Disks and tidy-up" area. Persistent server
+   automation (fix new files' sound, subtitles for new files, folder profiles, trash days) lives inside job screens
+   and dialogs, with no Settings page.
+3. **Too many doors to the same thing, with different words.**
+   - Making files smaller: Compression, Downscale, Re-encode, the folder's shrink icon and its storage profiles
+     ("Good / Compact / Small"), "Shrink now…" in the folder dialog, the after-download "Shrink" step: 8 doors,
+     5 option models, 3 names for the top quality ("Bez widocznej różnicy", "H.265 jakość", "jak oryginał").
+   - Subtitles: "Subtitles…" sheet, "Get missing subtitles" (4 forms), "Fit to the film", "Search subtitles" on the
+     Remote.
+   - Picking a server or a screen: about 10 places; two different "where to play" components (ScreenChooser and the
+     player's own dialog).
+   - "After download" means three things: the per-torrent stop/suspend choice, its default in Settings › Downloads,
+     and the server's step recipes.
+   - Wake appears in 6 places, pairing in 3, updates in 3.
+4. **The same state, different words.** Downloads tab vs title page: "pobiera" / "Pobieranie 42 %", "gotowe,
+   udostępnia" / "Pobrane", "w kolejce" / "Czeka", "100.0% z 4 GB" (raw double) / "99 %"; "No sources" only on the
+   title page. Delete: "Usuń razem z plikami" vs "Anuluj pobieranie", same action.
+5. **Long screens.** Discover ≈5 screens; a series title page ≈4 (8+ with seasons open); Settings' first screen is
+   only servers; "Disks and tidy-up" ≈2.5; the server dialog 2-3 screens inside an AlertDialog.
+6. **Overloaded spots.** Title page status block: up to 7 parts before "Want to watch" (series summary, play row with
+   4-5 unlabeled icons, download card, phone copies, after-download, servers, where + folder). The Downloads tab
+   mixes four streams (uploads, torrents, after-download runs, uploads again). Torrent status line: up to 7 tokens.
+7. **Dead ends and silent states.**
+   - Back on a tab's top screen closes the app; the Remote has no way back to the title.
+   - "Open the download to see why" leads to a file list with no reason (no error field on `Torrent`).
+   - A running task doesn't show the verify step (a full decode of the result, minutes on a long film): the bar
+     sits at 99 % with "0 s left".
+   - Six notification kinds open the app with no destination.
+   - Finished compression notifies "Moved N items" (`Tasks.kt` falls to `lib_notif_moved`).
+8. **Jargon.** zadanie, podgląd, zakres, zawęź, renowacja, H.265, sekwencyjne, seed/ratio, Deluge, mpv, sesja
+   graficzna, token, DLNA, metadane z magneta, agent, install.sh.
+
+## Proposed map
+
+Principle: **tabs are for what you do** (watch, get, carry, control), **the server is a place**, settings are only
+preferences. Everything about the machine (disks, running work, tidy-up, devices, updates) moves out of the browsing
+screens into one server page.
+
+```
+Header: server name ▾ · status · [activity pill: "⟳ Kompresja 51 %" / "↓ 2"] · ⋮
+│        tap the name → Server page; the pill → Background work (or Downloads)
+├─ Library
+│   ├─ Discover ── hero · rows capped at 6 ("More" opens Browse) · no duplicate kids/top-rated rows
+│   ├─ Browse ──── as today, + filters and sort on Results as a sheet (not a hidden cycle)
+│   ├─ My list ─── Want to watch (its own segment; also reachable from the title page heart's long-press)
+│   └─ Folders ─── folders and files only (browsing); admin moves to the Server page
+│   └─ title page: one layout (see below)
+├─ Downloads ── one list: each torrent card carries its after-download steps inline; "Paste magnet" and
+│               "Search Internet Archive" as two FAB actions; phone→server uploads as one banner ("3 to file") → own
+│               screen
+├─ On the phone ── unchanged
+├─ Remote ── + "Title page" link on the remote; Back returns to the tab you came from
+└─ Settings ── preferences only:
+    Playback (buffer, screen, Chromecast apps) · Subtitles (languages + OpenSubtitles, one page)
+    · Downloads (sequential, magnets go to, after-download default renamed "When a torrent finishes")
+    · On this phone (space, covers) · Search engines · About and updates (merged)
+Server page (new; from the header name, the ServerSheet, notifications):
+    status, wake/suspend · Background work (running, queued, recent with per-file errors) · Disks and tidy-up
+    (A1, with whole-disk tasks under their own heading) · Automation on the server (after-download recipes,
+    fix new files' sound, subtitles for new files, folder profiles, trash days) · Library folders (admin: add,
+    edit, profile, replication) · Devices and pairing · Updates of this server · Remove server
+```
+
+### Title page: one order for every state
+
+1. Cover, title, year/length/rating, chips.
+2. **Status card** (the one from `plan-title-screen.md`): on disk / downloading / not on disk / no sources / error,
+   always in the same place, same words as the Downloads tab.
+3. **Action row with labels**: Play (or Resume from 1:02:10) · On screen… · To phone · ♡ Want to watch · ⋮
+   (Optimise…, Subtitles…, Open in VLC, Open folder). No icon-only buttons in the main row.
+4. Watch on (services).
+5. Series: seasons and episodes.
+6. Description, details, cast, similar.
+7. **"Files and copies"** (collapsed by default): where it is (server, disk, size), copies on other servers, on this
+   phone, the after-download run. Today these are 4 separate cards above "Want to watch".
+
+### Downloads tab: one stream
+
+- Torrent card: name, bar, **one status line in title-page words** ("Pobieranie 42 % · zostało 12 min"), the
+  after-download steps as pills under it, ⋮ (Title page, Pause/Resume, When it finishes…, Remove…). Sequential moves
+  to ⋮ › "Watch while downloading". "No sources" shown here too. Delete wording the same as the title page.
+- The files screen gets the same ⋮; its tip stops pointing at a menu it doesn't have; a failed download says why
+  (agent: add the client's error message to the torrent list).
+
+### Making files smaller: one door
+
+Follows the owner's 2026-12-06 wish ("Encoding options for everyone", test-plan "Noted wishes"): one task
+**Encode** (Koduj) with codec (H.264 / H.265 / AV1), quality (three named levels, the same names everywhere),
+optional resolution, encoder (what the server has), and when it may run. Compression, Downscale and the folder
+shrink profiles become presets of it; Fix sound, For Chromecast and Modernise stay as simple tasks. The after-
+download "Shrink" step uses the same quality names.
+
+### Background work visible from anywhere
+
+- Header activity pill while anything runs; tapping it opens Background work.
+- Running card shows the phase: encoding / **checking the result** / replacing; errors counted while running;
+  recent tasks open into their per-file list.
+- Every notification opens its own place (task → Background work, after-download → the title or the run,
+  access request → devices).
+
+## Decisions needed from the owner
+
+1. **Server page** as the home of disks, background work, tidy-up, automation, folder admin, devices and updates,
+   reached from the header's server name. (Alternative: a sixth tab "Server".)
+2. **My list** as a fourth Library segment (Discover · Browse · My list · Folders), or keep it as the tile + a
+   heart on the title page only.
+3. **Compression and downscaling as one "Encode" task** — this reverses decision 3 of `plan-ux-tasks.md`
+   ("Downscale is its own task and appears nowhere else"). The owner's 2026-12-06 words suggest one task; confirm.
+4. **Discover capped at ~6 rows**; which rows stay (proposal: Continue watching, Recently added, Want to watch,
+   Similar to the last watched, one genre row rotating, Not on your disks).
+5. **Title page actions labelled** (Play · On screen… · To phone · ♡) instead of icons; Optimise moves into ⋮.
+
+## Fixes that need no decision (do first)
+
+- [ ] Finished compression/downscale/modernise/re-encode/fix-sound/Chromecast notifications say what was done, not
+  "Moved N items" (`Tasks.kt`).
+- [ ] Running task phase: agent exposes `phase` (encode / verify / replace); app shows "Sprawdzam wynik…" instead
+  of 99 % with 0 s left.
+- [ ] Downloads tab and files screen: percent formatted like the title page (no "100.0%").
+- [ ] Texts that name buttons that don't exist: "przyciskiem „Na ekran”", "przycisk ekranu", the subtitles snackbar
+  "(Biblioteka → Dyski → Zadania)", the files screen tip about the torrent menu, the empty wishlist text about the
+  actor page.
+- [ ] Untranslated content descriptions ("menu", "-60 s" and the other remote buttons).
+- [ ] First run: "requires a newer server" shown when there is no server at all; the Remote's mpv text with no
+  server.
+- [ ] Back on a tab's top screen goes to Library first (then closes), not straight out of the app.
+- [ ] Notifications with no destination open their place.
+
+## Order of work (after the decisions)
+
+1. The fixes above (one release).
+2. Header activity pill + Server page with Background work and Disks moved there; notifications deep-link.
+3. Settings reorganised (preferences only), server dialog → Server page sections.
+4. Title page action row and "Files and copies"; Downloads tab one stream with title-page words.
+5. My list segment; Discover rows capped; Results filter/sort sheet.
+6. Encode task (with the encoding-options wish).
+
+Each step: element list into `test-plan.md` first, phone screenshot after (the rules at the end of
+`plan-ux-tasks.md`).
