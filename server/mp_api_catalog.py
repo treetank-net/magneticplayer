@@ -1,6 +1,7 @@
 """Routes: the catalog (films and series instead of folders), people, what to watch next, the wishlist. Each function
 is a route of mp_routes.ROUTES: (req = the Handler, a = the App, method, p = path, q = query lists, qd = query
 values, path parameters)."""
+import mp_dlstate
 import mp_i18n
 import mp_platform
 from mp_power import wake_screen
@@ -10,16 +11,28 @@ from mp_i18n import T
 
 # ---- catalog: films and series instead of folders (mp_catalog.py)
 def catalog(req, a, qd, **_):
+    # agent 1.34+ (features.catalog_downloads): every answer carries the titles being downloaded, whole; they never
+    # change the catalog's version, so a progress change doesn't turn a "same" answer into a whole catalog
+    downloads = a.downloads.public()
     since = qd.get("since") or ""
     if since and since == str(a.catalog.version):  # apps before agent 1.18 send the bare version
-        return req.send_json({"version": a.catalog.version, "same": True})
+        return req.send_json({"version": a.catalog.version, "same": True, "downloads": downloads})
     if "." in since:  # agent 1.18+ (features.catalog_delta): the cursor of the phone's last answer
         lang = mp_i18n.lang()
         cursor = f"{a.catalog.epoch(lang)}.{a.catalog.version}"
         if since == cursor:
-            return req.send_json({"version": a.catalog.version, "cursor": cursor, "same": True})
-        return req.send_json(a.catalog.public(lang, since=since))
-    return req.send_json(a.catalog.public(mp_i18n.lang()))
+            return req.send_json({"version": a.catalog.version, "cursor": cursor, "same": True, "downloads": downloads})
+        return req.send_json(dict(a.catalog.public(lang, since=since), downloads=downloads))
+    return req.send_json(dict(a.catalog.public(mp_i18n.lang()), downloads=downloads))
+
+
+def downloads(req, a, qd, **_):
+    """GET /api/catalog/downloads[?imdb=tt…] (agent 1.34+): the same entries alone, for a title page that watches one
+    download more often than the library polls the catalog."""
+    imdb = qd.get("imdb") or None
+    if imdb and not mp_dlstate.valid_imdb(imdb):
+        raise ApiError(T("bad IMDb id", "zły numer IMDb"), 400)
+    return req.send_json({"items": a.downloads.public(imdb), "server": a.cfg.get("id")})
 
 
 def title(req, a, qd, **_):

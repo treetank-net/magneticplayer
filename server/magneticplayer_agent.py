@@ -53,6 +53,7 @@ DLNA_FEATURES = "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=0170000000000000000
 from mp_devices import Devices
 from mp_jobs import Jobs
 import mp_catalog
+import mp_dlstate
 import mp_ident
 import mp_episodes
 import mp_library
@@ -70,7 +71,7 @@ import mp_subfiles
 import mp_watch
 import mp_where
 
-VERSION = "1.33.4"
+VERSION = "1.34.1"
 API_LEVEL = 2  # /api/info: id, features, power; device tokens, tickets, player/open with a url
 
 
@@ -172,6 +173,9 @@ class App:
         self.subflow = mp_subflow.SubFlow(self, CONFIG_DIR, log)
         # after download (agent 1.23+, mp_afterdl.py): the owner's steps for every new video, any client
         self.afterdl = mp_afterdl.AfterDownload(self, CONFIG_DIR, log)
+        # downloads tied to titles (IMDb id) for the catalog's pages and tiles; a completed torrent wakes the catalog
+        # (agent 1.34+, mp_dlstate.py)
+        self.downloads = mp_dlstate.Downloads(self, log)
         mp_osdump.setup(cfg, CONFIG_DIR, log)  # the OpenSubtitles.org archive on archive.org (agent 1.22+)
         # discover Chromecasts from startup: the renderer registry knows the model before anyone opens the device picker
         threading.Thread(target=self._cast_warmup, daemon=True).start()
@@ -574,6 +578,10 @@ class App:
                 # agent 1.18+: GET /api/catalog?since=<cursor> answers with changes only; POST /api/watch/sync takes
                 # positions, "watched" marks and subtitle choices made on a phone without the server
                 "catalog_delta": True, "watch_sync": True,
+                # downloads tied to titles: "downloads" in GET /api/catalog, GET /api/catalog/downloads, POST /api/torrents
+                # takes "imdb" (+ "kind", "season", "episode"), POST /api/torrents/<id>/title changes it; a completed
+                # torrent appears in the catalog within seconds; /api/catalog/title has "about" for any title (1.34+)
+                "catalog_downloads": True,
                 "jobs": ["free", "dupes", "audio_fix", "modernize", "downscale", "compress", "subs_get", "subs", "tags", "trash",
                          "layout", "balance", "cast_ready",  # agent 1.17+: folder layout, balance, ready for Chromecast
                          "reencode"],  # agent 1.18.1+: re-encode (advanced), steps and saved sets
@@ -587,6 +595,8 @@ class App:
                 "afterdl": True,  # /api/config/afterdl, /api/afterdl (agent 1.23+)
                 "afterdl_file": True,  # /api/afterdl?root=&path=: one file's runs (agent 1.24+)
                 "afterdl_ask": True,  # questions to the downloader, /api/afterdl/mine, action "answer" (agent 1.25+)
+                # /api/afterdl/mine lists this device's completed downloads ("downloaded"): "Downloaded: <name>" (1.34+)
+                "downloaded_notify": True,
                 "subs_want": True,  # torrents take sub_langs, /api/subs/list takes want (agent 1.21.3+)
                 "search_engines": len(self.cfg.get("search_engines") or []),
                 # the built-in "Internet Archive" site: GET /api/archive/search, POST /api/torrents {"torrent_url"} (agent 1.19+)

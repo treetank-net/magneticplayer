@@ -182,6 +182,23 @@ class MainActivity : ComponentActivity() {
             }
             tab.intValue = TAB_LIBRARY
         }
+        // a title's page (plan-title-screen.md): "Downloaded: <name>", the magnet dialog's "Show title"
+        val openImdb = i.getStringExtra(EXTRA_OPEN_IMDB)
+        val openSrv = i.getStringExtra(EXTRA_OPEN_SRV)
+        if (openImdb != null && openSrv != null) {
+            i.removeExtra(EXTRA_OPEN_IMDB)
+            if (Servers.activeKey(this) != openSrv && Servers.get(this, openSrv) != null && !Servers.allMode(this)) {
+                Servers.setActive(this, openSrv); settingsVersion.intValue++
+            }
+            openTitlePage(openSrv, openImdb)
+            tab.intValue = TAB_LIBRARY
+        }
+        // a download without a title ("Downloaded: <name>"): its files on the Downloads tab
+        i.getStringExtra(EXTRA_OPEN_TORRENT)?.let { id ->
+            i.removeExtra(EXTRA_OPEN_TORRENT)
+            TorrentNav.open.value = id
+            tab.intValue = TAB_TORRENTS
+        }
         val data = i.data ?: return
         if (data.scheme != "magneticplayer") return
         val targets = Pairing.parse(data)
@@ -476,6 +493,13 @@ private fun MainScreen(tab: MutableIntState, settingsVersion: MutableIntState) {
               if (Servers.activeKey(ctx) != p.first && Servers.get(ctx, p.first) != null) { Servers.setActive(ctx, p.first); changed() }
               tab.intValue = TAB_LIBRARY
           }
+          // a tab asked from inside another one: a title's page from the Downloads tab, "Open download" from a title
+          val askedTab = MainNav.tab.value
+          LaunchedEffect(askedTab) {
+              val t = askedTab ?: return@LaunchedEffect
+              MainNav.tab.value = null
+              tab.intValue = t
+          }
           // Library comes first; a server known to have no library (only downloads) opens on Downloads instead
           LaunchedEffect(srv.key, srv.hasLibrary) { if (tab.intValue == TAB_LIBRARY && !srv.hasLibrary) tab.intValue = TAB_TORRENTS }
           Box(Modifier.weight(1f).fillMaxWidth()) {
@@ -556,13 +580,29 @@ private fun TorrentsTab(api: Api, srv: Server, online: Boolean, snack: SnackbarH
     var refresh by remember { mutableIntStateOf(0) }
     var onlyMine by rememberSaveable { mutableStateOf(false) }
     var jobs by remember { mutableStateOf<List<Job>>(emptyList()) }
+    // opened from a title's page ("Open download"): Back returns to that page
+    var fromTitle by rememberSaveable { mutableStateOf(false) }
+    val asked = TorrentNav.open.value
+    LaunchedEffect(asked) {
+        val id = asked ?: return@LaunchedEffect
+        TorrentNav.open.value = null
+        selected = id; fromTitle = true
+    }
+    fun closeFiles() {
+        selected = null
+        if (fromTitle) { fromTitle = false; MainNav.tab.value = TAB_LIBRARY }
+    }
+    val dver by CatDownloads.version  // which torrents have a title ("Title page" in the menu)
 
     val uploads = rememberUploads(api, online, srv.hasCatalog)
     LaunchedEffect(online, refresh, onlyMine) {
+        var n = 0
         while (online && srv.hasTorrent) {
             try {
                 torrents = withContext(Dispatchers.IO) { api.torrents() }
                 if (onlyMine) jobs = withContext(Dispatchers.IO) { api.jobs() }
+                // agent 1.34+: the titles of the downloads, now and then
+                if (srv.hasCatalogDownloads && n++ % 4 == 0) withContext(Dispatchers.IO) { runCatching { api.catalogDownloads(null) } }
                 error = null
             } catch (e: ApiException) {
                 error = e.message
@@ -581,8 +621,8 @@ private fun TorrentsTab(api: Api, srv: Server, online: Boolean, snack: SnackbarH
 
     val sel = torrents.firstOrNull { it.id == selected }
     if (selected != null) {
-        BackHandler { selected = null }
-        FilesScreen(api, selected!!, sel, snack, onBack = { selected = null }, onPlayingOnPc = onPlayingOnPc)
+        BackHandler { closeFiles() }
+        FilesScreen(api, selected!!, sel, snack, onBack = { closeFiles() }, onPlayingOnPc = onPlayingOnPc)
         return
     }
 
@@ -614,7 +654,9 @@ private fun TorrentsTab(api: Api, srv: Server, online: Boolean, snack: SnackbarH
                     }, Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
                 items(shown, key = { it.id }) { t ->
-                    TorrentCard(t, onClick = { selected = t.id }, onAfter = { after ->
+                    val titled = remember(dver, t.id) { CatDownloads.byTorrent(api.srv.key, t.id) }
+                    TorrentCard(t, onClick = { selected = t.id; fromTitle = false },
+                        onTitle = titled?.let { d -> { openTitlePage(api.srv.key, d.imdb) } }, onAfter = { after ->
                         scope.io(ctx, snack) { api.setAfter(t.id, after); refresh++ }
                     }) { action ->
                         scope.io(ctx, snack) { api.action(t.id, action); refresh++ }
@@ -687,7 +729,7 @@ private fun stateLabel(s: String) = when (s) {
 }
 
 @Composable
-private fun TorrentCard(t: Torrent, onClick: () -> Unit, onAfter: (String) -> Unit, onAction: (String) -> Unit) {
+private fun TorrentCard(t: Torrent, onClick: () -> Unit, onTitle: (() -> Unit)? = null, onAfter: (String) -> Unit, onAction: (String) -> Unit) {
     var menu by remember { mutableStateOf(false) }
     var afterDialog by remember { mutableStateOf(false) }
     var confirmRemove by remember { mutableStateOf(false) }
@@ -699,6 +741,8 @@ private fun TorrentCard(t: Torrent, onClick: () -> Unit, onAfter: (String) -> Un
                 Box {
                     IconButton({ menu = true }) { Icon(Icons.Filled.MoreVert, stringResource(R.string.main_actions)) }
                     DropdownMenu(menu, { menu = false }) {
+                        // the title this download is for (agent 1.34+): its page, as from anywhere else
+                        if (onTitle != null) DropdownMenuItem({ Text(stringResource(R.string.title_page)) }, { menu = false; onTitle() })
                         if (t.state == "Paused") DropdownMenuItem({ Text(stringResource(R.string.main_resume)) }, { menu = false; onAction("resume") })
                         else DropdownMenuItem({ Text(stringResource(R.string.main_pause)) }, { menu = false; onAction("pause") })
                         DropdownMenuItem({ Text(if (t.sequential) stringResource(R.string.main_sequential_off) else stringResource(R.string.main_sequential_on)) }, {

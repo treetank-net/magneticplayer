@@ -527,6 +527,9 @@ class AfterDownload:
             self._save()
         for old, new in moved:
             self.app.subflow.moved(old, new)
+        # the catalog walks now instead of at its next walk (agent 1.34+): a move by the torrent client ends no task,
+        # and a move task's own end comes before this
+        self.app.library.invalidate()
 
     # ---- tasks (move, shrink, cast_ready)
 
@@ -698,6 +701,18 @@ class AfterDownload:
                                f"Odpowiedź: {'tak' if ans == 'yes' else 'nie'} („{name[1]}”)"), step=n)
             self._save()
             return self._public(r, full=True)
+
+    def decided(self, tid):
+        """Whether the tick looked at this completed torrent (a run started, or none is due); off = decided."""
+        if not self.enabled():
+            return True
+        with self.lock:
+            return self.st["seen"] is not None and tid.lower() in self.st["seen"]
+
+    def has_runs(self, tid):
+        """Whether a run exists for this torrent (it ends with the "<name> ready" notification)."""
+        with self.lock:
+            return any(r.get("tid") == tid.lower() for r in self.st["runs"])
 
     def mine(self, device, since=0.0):
         """For one phone's notifications: its open questions, its runs finished after `since` (the summaries) and how

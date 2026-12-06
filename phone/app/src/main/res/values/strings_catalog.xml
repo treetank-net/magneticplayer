@@ -130,6 +130,7 @@
     <string name="cat_want_shared">Shared by everyone in the house</string>
     <string name="cat_want_tab_all">All %1$d</string>
     <string name="cat_want_tab_have">On disks %1$d</string>
+    <string name="cat_want_tab_downloading">Downloading %1$d</string>
     <string name="cat_want_tab_missing">To get %1$d</string>
     <string name="cat_want_empty">The list is empty. Add titles from \"What next?\" or from an actor\'s page.</string>
     <string name="cat_want_have">on disk · %1$s</string>

@@ -77,6 +77,9 @@ object AfterdlNotify {
         }
         // the first check on this server: runs finished before it don't notify (the agent's clock, not the phone's)
         if (!first) mine.done.filter { it.state == "done" || it.state == "error" }.forEach { notifyDone(ctx, srv, it) }
+        // agent 1.34+: "Downloaded: <name>" for every download this phone added, unless its after-download run says
+        // "ready" itself (owner, 2026-12-06); a tap opens the title's page, or Downloads without a title
+        if (!first && srv.hasDownloadedNotify) mine.downloaded.filter { !it.afterdl }.forEach { notifyDownloaded(ctx, srv, it) }
         p.edit().putStringSet(NOTIFIED, notified).putString(seenKey, mine.now.toString())
             .putInt("adl_running:${srv.key}", mine.running).apply()
         reschedule(ctx)
@@ -189,6 +192,24 @@ object AfterdlNotify {
             .apply { if (text.isNotEmpty()) setContentText(text).setStyle(NotificationCompat.BigTextStyle().bigText(text)) }
             .setSubText(srv.name)
             .setContentIntent(openApp(ctx, nid))
+            .setAutoCancel(true)
+            .setCategory(NotificationCompat.CATEGORY_STATUS)
+            .build()
+        nm.notify(TAG_DONE, nid, n)
+    }
+
+    private fun notifyDownloaded(ctx: Context, srv: Server, d: AdlDownloaded) {
+        if (!canNotify(ctx)) return
+        val nm = channel(ctx)
+        val nid = "${srv.key}/dl/${d.id}".hashCode()
+        val open = Intent(ctx, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .apply { if (d.imdb != null) putExtra(EXTRA_OPEN_SRV, srv.key).putExtra(EXTRA_OPEN_IMDB, d.imdb) else putExtra(EXTRA_OPEN_TORRENT, d.id) }
+        val n = NotificationCompat.Builder(ctx, CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle(ctx.getString(R.string.title_notif_downloaded, d.name))
+            .setContentText(ctx.getString(if (d.imdb != null) R.string.title_notif_open_title else R.string.title_notif_open_download))
+            .setSubText(srv.name)
+            .setContentIntent(PendingIntent.getActivity(ctx, nid, open, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE))
             .setAutoCancel(true)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
             .build()

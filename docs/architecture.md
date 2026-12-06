@@ -42,6 +42,7 @@ pipe instead of a unix socket.
 | `mp_install.py` | installing the agent on another computer: join code, the `/i/<code>` script (templates `join.sh`, `join.ps1`, shared with the phone), the bundle, registering the new server with a pairing code for the phone |
 | `mp_upload.py` | receiving videos from the phone (`/api/upload/<id>`): resumable chunks in `.mp-upload/`, free space, name collisions, the `upload_dir` folder or `Z telefonu` ("From phone") in the library; history of received files (`uploads.json`) with keep / move to a library folder |
 | `mp_catalog.py` | the library as films (agent 1.8+): `Catalog` groups library files into titles, recognises them (`mp_ident`), reads audio and subtitle languages, adds Wikidata details by IMDb id (cast, directors, topics, age) and answers title, person and "what next"; `Wishlist` is the shared want-to-watch list |
+| `mp_dlstate.py` | downloads tied to titles (agent 1.34+): the IMDb id a download was started for (or a sure recognition), its progress for the catalog's `downloads`; a completed torrent makes the catalog redo the items under it and walk at once; the "Downloaded" notification data for the phone that added it |
 | `mp_watch.py` | positions, "watched" marks and subtitle choices synced from phones (agent 1.18+, `watch.json`): per device, the newer change per video wins on the agent's clock; a subtitle choice made offline becomes the default unless the server's subtitles changed after it |
 | `mp_selfupdate.py` | the agent updates itself from signed GitHub releases (ECDSA P-256 verified in pure Python), at a quiet moment, through `self-update.sh` with a rollback |
 | `mp_tasks.py` | background file tasks with a preview: planners (free up a disk, tidy up by recognition, duplicates, shrinking by storage profiles, deleting to the trash; 1.16+: sound fix, modernize, downscale, compress, task counters from a background scan; 1.17+: folder layout, balance between disks, For Chromecast, pause, resume and queue order) and one worker; moving through the torrent client when the torrent is still in it; `.mp-trash/` per library folder |
@@ -559,8 +560,8 @@ black or half-faded one. The answer says `X-Cover-Kind: frame` or `picture`: the
 
 ### Catalog (agent 1.8+)
 `mp_catalog.py`, the API in [api.md](api.md#catalog-films-instead-of-folders-agent-18-featurescatalog).
-1. A scan (at start, every 30 min and after `mp_library.invalidate()`) walks the library folders. Every top-level
-   entry is one title; a folder with several big videos and no episodes is split into one title per file. Series
+1. A scan (at start, every 30 min, after `mp_library.invalidate()` and, agent 1.34+, when a torrent completes) walks
+   the library folders. Every top-level entry is one title; a folder with several big videos and no episodes is split into one title per file. Series
    are one title with an episode count; their main video is the first episode (agent 1.10+, `mp_ident.episodes`), not
    whatever sorts first (an "Extras" folder did).
 2. Each new or changed title: `mp_ident` guess (with `.nfo`), ffprobe for audio languages (cached by size and
@@ -582,6 +583,33 @@ generation, a relabelling of names, the IMDb index's build time, the asking devi
 visibility, exclusions) and the language. A phone sending its cursor back gets the changed items, the removed ids and
 the names those items need; another epoch, a cursor older than the tombstones, a catalog of 100 items or fewer, or
 more than half of it changed gets the whole catalog.
+
+Downloads in the catalog (agent 1.34+, `features.catalog_downloads`, `mp_dlstate.py`): a magnet or an Internet
+Archive item started from a title's page carries that page's IMDb id (`imdb`, with `kind`, `season`, `episode` for a
+series), kept with the job; without it the agent's recognition of the torrent's name is used when sure (confidence
+"high" and not only a folder remembered from an earlier choice), recognised once in the background. Every catalog
+answer carries the list of such downloads (`downloads`: state, progress, ETA, per-episode progress of a series)
+outside the versioned items, so progress never turns a `same` answer into a delta or a whole catalog; the app keys
+them by IMDb id onto missing titles, tiles and episode rows. A separate `GET /api/catalog/downloads` serves a page
+that polls one title more often. Every ~20 s (`SleepGuard`) the agent notices torrents that completed since the last
+tick (any torrent, not only the app's): `Catalog.redo()` marks the items under them to be redone (a file walked while
+it was downloading has its allocated size already, so the walk would skip it and keep a probe of a half file), and
+`Library.invalidate()` starts a walk at once. After download's move by the torrent client (`_relocate`) does the
+same; a move task already ends with `invalidate()`. A finished download stays in the list for 15 minutes as `done`
+with `in_catalog`, so the app can say "adding to the library" until the item arrives. Magnets mostly come from a
+browser outside the app (shared to it, no id): the app remembers the title pages a search was opened from and
+offers the matching one in the magnet dialog ("For: <title>"); a choice made there after the magnet was added goes
+to `POST /api/torrents/<id>/title`, which also takes "not a title" (then no recognition is used either).
+"Downloaded: <name>" (agent 1.34+, `features.downloaded_notify`): a completed torrent the app added gets
+`done_at` on its job; right after the after download tick (`Downloads.settle()`, so it is known whether a run
+started for it) the job gets `notify_at` and `afterdl_ready`. `GET /api/afterdl/mine` lists the device's downloads
+with `notify_at` in (`since`, `now`] as `downloaded`; the app notifies the ones without an after download run (a run
+ends with its own "ready") and opens the title's page from the notification when the download has a title. The
+title page itself is described in `docs/plan-title-screen.md`. In the app the page is one composable for every
+state (`TitlePage.kt`: a copy on the disks → `TitleScreen`, else the not-on-disk body, both with the same sections
+and one scroll state); downloads per title live in `CatDownloads` (`TitleState.kt`), filled from every catalog answer
+(also `same`), the page's own `?imdb=` polling and the Downloads tab, plus an optimistic entry from the magnet dialog
+until the server lists it.
 
 ### Series (agent 1.10+)
 `GET /api/library/episodes` walks a series folder (3 levels) and `mp_ident.episodes()` orders it:

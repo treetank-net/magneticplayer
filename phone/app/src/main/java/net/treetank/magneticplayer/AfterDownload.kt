@@ -161,7 +161,11 @@ data class AdlStep(val kind: String, val state: String, val note: String?, val a
 /** An open question of `GET /api/afterdl/mine`. */
 data class AdlQuestion(val run: String, val step: Int, val kind: String, val name: String, val ask: AdlAsk)
 /** `GET /api/afterdl/mine`: this device's open questions, its runs finished after `since`, how many still go on. */
-data class AdlMine(val now: Double, val running: Int, val questions: List<AdlQuestion>, val done: List<AdlRun>)
+data class AdlMine(val now: Double, val running: Int, val questions: List<AdlQuestion>, val done: List<AdlRun>,
+                   /** agent 1.34+ (`features.downloaded_notify`): this phone's downloads completed since the last check */
+                   val downloaded: List<AdlDownloaded> = emptyList())
+/** A download this phone added, completed: [afterdl] when an after-download run will send its own "ready". */
+data class AdlDownloaded(val id: String, val name: String, val imdb: String?, val at: Double, val afterdl: Boolean)
 data class AdlEvent(val at: Double, val text: String, val step: Int?, val auto: Boolean)
 data class AdlRun(
     val id: String, val torrent: String, val name: String, val source: String, val by: String?, val kind: String,
@@ -203,6 +207,10 @@ fun adlMine(o: JSONObject) = AdlMine(
         AdlQuestion(it.optString("run"), it.optInt("step"), it.optString("kind"), it.optString("name"), adlAsk(it))
     },
     adlObjects(o.optJSONArray("done")).map { adlRun(it) },
+    adlObjects(o.optJSONArray("downloaded")).map {
+        AdlDownloaded(it.optString("id"), it.optString("name"), it.optStr("imdb")?.takeIf { i -> i.startsWith("tt") },
+            it.optDouble("at", 0.0), it.optBoolean("afterdl"))
+    },
 )
 
 fun adlRun(o: JSONObject) = AdlRun(

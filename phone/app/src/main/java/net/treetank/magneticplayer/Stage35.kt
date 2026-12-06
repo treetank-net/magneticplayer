@@ -298,31 +298,6 @@ fun airDate(s: String?): String? = s?.takeIf { it.isNotBlank() }?.let {
     }.getOrDefault(it)
 }
 
-/**
- * Where a magnet found from a series page goes: the series' folder ([set] when the search sheet opens, for two hours).
- * MagnetActivity uses it when the magnet's name (or the agent's recognition) carries the series' title.
- */
-object MagnetHint {
-    private const val TTL = 2 * 3600_000L
-    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("magnet_hint", Context.MODE_PRIVATE)
-    private fun key(s: String) = norm(s).filter { it.isLetterOrDigit() }
-
-    fun set(ctx: Context, srv: String, root: Int, dir: String, title: String) {
-        prefs(ctx).edit().putString("srv", srv).putInt("root", root).putString("dir", dir).putString("title", title)
-            .putLong("at", System.currentTimeMillis()).apply()
-    }
-
-    fun target(ctx: Context, srv: String, magnet: String, guessTitle: String?): DlTarget? {
-        val p = prefs(ctx)
-        if (System.currentTimeMillis() - p.getLong("at", 0) > TTL || p.getString("srv", null) != srv) return null
-        val title = key(p.getString("title", null) ?: return null).takeIf { it.length >= 2 } ?: return null
-        val dir = p.getString("dir", null) ?: return null
-        if (listOfNotNull(magnetName(magnet), guessTitle).none { key(it).contains(title) }) return null
-        val root = p.getInt("root", -1).takeIf { it >= 0 } ?: return null
-        return DlTarget(root, RootNames.get(srv, root) ?: "", dir, 0, emptyList(), true)
-    }
-}
-
 // ---------------------------------------------------------------- episode rows
 
 /**
@@ -399,14 +374,23 @@ private fun Modifier.dashedBottom(color: Color) = drawBehind {
 
 /** A missing episode (grey, dashed, "Search") or one that isn't out yet (its air date instead of "Search"). */
 @Composable
-private fun MissingEpisodeRow(ep: CatEp, onSearch: () -> Unit) {
+private fun MissingEpisodeRow(ep: CatEp, dl: CatDownload? = null, onSearch: () -> Unit) {
     val grey = MaterialTheme.colorScheme.onSurfaceVariant
     Row(Modifier.fillMaxWidth().dashedBottom(grey.copy(alpha = 0.5f)).padding(start = 48.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically) {
-        Text(listOfNotNull(ep.episode?.let { String.format(Locale.ROOT, "E%02d", it) }, ep.title).joinToString(" · "),
-            Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = grey.copy(alpha = 0.75f),
-            maxLines = 2, overflow = TextOverflow.Ellipsis)
-        if (ep.upcoming) Text(airDate(ep.aired) ?: stringResource(R.string.s35_no_date), Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
+        Column(Modifier.weight(1f)) {
+            Text(listOfNotNull(ep.episode?.let { String.format(Locale.ROOT, "E%02d", it) }, ep.title).joinToString(" · "),
+                style = MaterialTheme.typography.bodyMedium, color = grey.copy(alpha = 0.75f),
+                maxLines = 2, overflow = TextOverflow.Ellipsis)
+            // being downloaded (agent 1.34+): the same word and bar as on the title's status card, updated in place
+            if (dl != null) {
+                Text(dlWord(dl), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                dlBar(dl)?.let { b -> androidx.compose.material3.LinearProgressIndicator(progress = { b },
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp, end = 8.dp).height(3.dp)) }
+            }
+        }
+        if (dl != null) Spacer(Modifier.width(8.dp))
+        else if (ep.upcoming) Text(airDate(ep.aired) ?: stringResource(R.string.s35_no_date), Modifier.padding(horizontal = 8.dp, vertical = 12.dp),
             style = MaterialTheme.typography.labelMedium, color = grey)
         else TextButton(onSearch) { Text(stringResource(R.string.cat_search)) }
     }
@@ -429,6 +413,19 @@ fun SeriesSeasonsList(c: CatCtx, x: CatItem, title: String, series: SeriesEpisod
                       onFocusY: (Int) -> Unit, onChanged: () -> Unit) {
     val ctx = LocalContext.current
     val srv = c.srvOf(x)
+    // agent 1.34+: this series' downloads in progress, per episode (a season download shows on each of its rows)
+    val dver by CatDownloads.version
+    val dls = remember(dver, x.imdb) {
+        x.imdb?.let { i -> c.servers.flatMap { CatDownloads.all(it) }.filter { it.imdb == i && !it.done } }.orEmpty()
+    }
+    fun epDl(ep: CatEp): CatDownload? {
+        val e = ep.episode ?: return null
+        dls.forEach { d ->
+            d.episodes.firstOrNull { it.episode == e && (it.season ?: d.season) == ep.season }?.let { p -> return d.copy(progress = p.progress) }
+            if (d.episodes.isEmpty() && d.season == ep.season && (d.episode == null || d.episode == e)) return d
+        }
+        return null
+    }
     val subsLang = remember { settings.subLanguages.split(',').map { it.trim() }.firstOrNull { it.isNotEmpty() } ?: "" }
     var sheet by remember { mutableStateOf<String?>(null) }
     var download by remember { mutableStateOf(false) }
@@ -518,7 +515,7 @@ fun SeriesSeasonsList(c: CatCtx, x: CatItem, title: String, series: SeriesEpisod
                     Text(stringResource(R.string.s35_search_season))
                 }
                 s.episodes.forEach { ep ->
-                    if (!ep.have) MissingEpisodeRow(ep) {
+                    if (!ep.have) MissingEpisodeRow(ep, epDl(ep)) {
                         sheet = listOf(title, ep.code).filter { it.isNotEmpty() }.joinToString(" ")
                     } else {
                         val e = mine.first { it.first === ep }.second
@@ -583,7 +580,11 @@ fun EpisodeSearchSheet(c: CatCtx, api: Api, x: CatItem, phrase0: String, onClose
     var phrase by remember(phrase0) { mutableStateOf(phrase0) }
     var engines by remember { mutableStateOf<List<SearchEngine>?>(null) }
     LaunchedEffect(Unit) {
-        x.dir?.let { MagnetHint.set(ctx, c.srvOf(x), x.root, it, x.title) }
+        // the magnet found next is most likely for this series (and goes to its folder): the dialog's "For:"
+        MagnetHint.remember(ctx, TitleHint(c.srvOf(x), x.imdb, x.title, x.year, "series",
+            Regex("""S(\d{1,3})""").find(phrase0)?.groupValues?.get(1)?.toIntOrNull(),
+            Regex("""E(\d{1,4})""").find(phrase0)?.groupValues?.get(1)?.toIntOrNull(), x.root.takeIf { x.dir != null }, x.dir,
+            System.currentTimeMillis()))
         engines = withContext(Dispatchers.IO) { runCatching { api.searchEngines() }.getOrDefault(emptyList()) }
     }
     ModalBottomSheet(onClose) {

@@ -107,7 +107,10 @@ def afterdl_mine(req, a, qd, **_):
         since = float(qd.get("since") or 0)
     except ValueError:
         since = 0.0
-    return req.send_json(a.afterdl.mine(req.device, since))
+    out = a.afterdl.mine(req.device, since)
+    # agent 1.34+ (`features.downloaded_notify`): this device's downloads completed since, for "Downloaded: <name>"
+    out["downloaded"] = a.downloads.mine(req.device, since, out["now"])
+    return req.send_json(out)
 
 
 def afterdl_run(req, a, method, rid, **_):

@@ -5,6 +5,7 @@ import os
 import time
 
 import mp_archive
+import mp_dlstate
 import mp_media
 from mp_core import ApiError, log
 from mp_i18n import T
@@ -48,7 +49,7 @@ def torrent_add(req, a, **_):
     b = req.body()
     if b.get("torrent_url"):
         res = add_archive(a, b)
-        a.jobs.set_meta(res["id"], by=req.device)
+        a.jobs.set_meta(res["id"], by=req.device, **title_meta(a, b))
         return req.send_json(res)
     uri = (b.get("magnet") or "").strip()
     if not uri.startswith("magnet:?"):
@@ -57,7 +58,8 @@ def torrent_add(req, a, **_):
     tid = a.backend.add_magnet(uri, b.get("sequential", True), dest)
     if tid:
         a.jobs.add(tid.lower(), uri, b.get("after", "none"))
-        a.jobs.set_meta(tid.lower(), by=req.device)  # who downloaded: after download asks only them (agent 1.23+)
+        # who downloaded: after download asks only them (agent 1.23+); the title page it came from (agent 1.34+)
+        a.jobs.set_meta(tid.lower(), by=req.device, **title_meta(a, b))
         a.subflow.asked_torrent(tid, b.get("sub_langs"))  # the downloader's subtitle languages (agent 1.21.3+)
         if dest:
             a.jobs.set_meta(tid.lower(), dest=dest, guess=b.get("guess"))
@@ -66,6 +68,51 @@ def torrent_add(req, a, **_):
             a.jobs.set_meta(tid.lower(), place_when_named=time.time())
     log("magnet added:", tid, "→", dest or "(client default folder)")
     return req.send_json({"id": tid, "path": dest})
+
+
+def title_meta(a, b):
+    """The title a download was started for (agent 1.34+, `features.catalog_downloads`): `imdb` of the page (a missing
+    title, a suggestion, the wishlist, a series' episode), optionally `kind` ("movie"/"series"), `season` and
+    `episode` (a series' episode or season searched from its page). Kept with the job; the catalog's `downloads` show
+    the title as downloading (mp_dlstate). A bad id is ignored: the download itself must not fail for it."""
+    imdb = mp_dlstate.valid_imdb(b.get("imdb"))
+    if not imdb:
+        return {}
+    out = {"imdb": imdb}
+    kind = b.get("kind")
+    if kind not in ("movie", "series"):
+        try:
+            row = a.ident.index.get(imdb) if a.ident.index.db else None
+        except Exception:  # noqa: BLE001 — the index being rebuilt
+            row = None
+        kind = (row or {}).get("kind")
+    if kind in ("movie", "series"):
+        out["kind"] = kind
+    for k in ("season", "episode"):
+        try:
+            n = int(b[k]) if b.get(k) is not None else None
+        except (TypeError, ValueError):
+            n = None
+        if n is not None and 0 <= n < 10000:
+            out[k] = n
+    return out
+
+
+def torrent_title(req, a, tid, **_):
+    """POST /api/torrents/<tid>/title (agent 1.34+, `features.catalog_downloads`): the title a download is for, set or
+    changed after it was added (the magnet dialog's "For: <title>" → "Change"): `{"imdb", "kind"?, "season"?,
+    "episode"?}`; `{"imdb": null}` clears it, and then not even a sure recognition ties it to a title."""
+    b, tid = req.body(), tid.lower()
+    if a.jobs.get(tid) is None:
+        raise ApiError(T("no such download", "nie ma takiego pobierania"), 404)
+    if b.get("imdb") is None:
+        a.jobs.set_meta(tid, imdb=None, kind=None, season=None, episode=None, imdb_off=True)
+        return req.send_json({"ok": True, "imdb": None})
+    meta = title_meta(a, b)
+    if not meta:
+        raise ApiError(T("bad IMDb id", "zły numer IMDb"), 400)
+    a.jobs.set_meta(tid, **dict({"kind": None, "season": None, "episode": None}, **meta, imdb_off=False))
+    return req.send_json({"ok": True, **meta})
 
 
 def add_archive(a, b):

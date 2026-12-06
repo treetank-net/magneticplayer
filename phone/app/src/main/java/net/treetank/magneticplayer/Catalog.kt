@@ -152,6 +152,7 @@ private fun objects(a: JSONArray?) = a?.let { List(it.length()) { i -> it.getJSO
 fun Api.catalog(since: String?): Pair<CatalogData, String>? {
     val raw = request("GET", "/api/catalog" + (since?.let { "?since=" + Uri.encode(it) } ?: ""), timeout = 30000)
     val o = JSONObject(raw)
+    CatDownloads.fromAnswer(srv.key, o)  // agent 1.34+: the titles being downloaded, in every answer ("same" too)
     if (o.optBoolean("same")) return null
     return parseCatalog(o) to raw
 }
@@ -162,6 +163,7 @@ private fun parseCatalog(o: JSONObject) = CatalogData(o.optString("version"), o.
 /** Agent 1.18+: the answer to `?since=<cursor>`, whole or only the changes (`delta`), null when nothing changed. */
 fun Api.catalogSince(cursor: String): JSONObject? {
     val o = JSONObject(request("GET", "/api/catalog?since=" + Uri.encode(cursor), timeout = 30000))
+    CatDownloads.fromAnswer(srv.key, o)
     return if (o.optBoolean("same")) null else o
 }
 

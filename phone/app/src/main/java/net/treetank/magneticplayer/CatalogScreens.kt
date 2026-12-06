@@ -14,6 +14,7 @@ import android.content.Context
 import android.content.Intent
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,6 +41,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Close
@@ -110,12 +112,16 @@ import java.util.Locale
 /** "What next" requested by the phone player after a film: server key and IMDb id (MainActivity → LibraryTab). */
 object CatalogNav {
     val pending = mutableStateOf<Pair<String, String>?>(null)
+    /** A title's page asked from outside the Library (server key, IMDb id): [openTitlePage]. */
+    val openTitle = mutableStateOf<Pair<String, String>?>(null)
 }
 
 /** Stack entries. */
 object Nav {
-    fun title(id: String) = JSONObject().put("k", "title").put("id", id)
-    fun missing(imdb: String, why: String? = null) = JSONObject().put("k", "missing").put("imdb", imdb).put("why", why.orEmpty())
+    /** One title page for every state (plan-title-screen.md): by the copy's id, else by the IMDb id. */
+    fun title(id: String, imdb: String? = null) = JSONObject().put("k", "title").put("id", id).apply { imdb?.let { put("imdb", it) } }
+    /** A title by its IMDb id (on the disks or not: the same page). */
+    fun missing(imdb: String, why: String? = null) = JSONObject().put("k", "title").put("imdb", imdb).put("why", why.orEmpty())
     fun person(q: String) = JSONObject().put("k", "person").put("q", q)
     fun next(imdb: String, ended: Boolean = false) = JSONObject().put("k", "next").put("imdb", imdb).put("ended", ended)
     fun results(conds: List<String>, sort: String = "rating") = JSONObject().put("k", "results").put("conds", JSONArray(conds)).put("sort", sort)
@@ -156,7 +162,9 @@ class CatCtx(
         }
     }
 
-    fun open(x: CatItem) = push(Nav.title(x.id))
+    fun open(x: CatItem) = push(Nav.title(x.id, x.imdb))
+    /** The servers whose downloads this Library shows. */
+    val servers get() = all ?: listOf(srv)
 }
 
 /**
@@ -207,7 +215,13 @@ private fun CatalogAreaBody(api: Api, snack: SnackbarHostState, onPlayingOnPc: (
             } catch (e: ApiException) {
                 error = e.message; null
             }
-            delay(if (c?.scanning == true) 10_000 else 60_000)  // while the agent walks the library, more often
+            // while the agent walks the library, or a download is on its way to it (agent 1.34+), every 10 s
+            var waited = 0L
+            val wait = if (c?.scanning == true) 10_000L else 60_000L
+            while (waited < wait) {
+                delay(10_000); waited += 10_000
+                if (CatDownloads.active(all ?: listOf(srvKey))) break
+            }
         }
     }
     var wish by remember(srvKey) { mutableStateOf<List<WishItem>?>(null) }
@@ -238,6 +252,18 @@ private fun CatalogAreaBody(api: Api, snack: SnackbarHostState, onPlayingOnPc: (
             CatalogNav.pending.value = null
             push(Nav.next(pending.second, ended = true))
         }
+    }
+    // a title's page from outside (a notification, the Downloads tab, the magnet dialog): on top of the stack, unless
+    // it is already the page shown
+    val askedTitle = CatalogNav.openTitle.value
+    LaunchedEffect(askedTitle) {
+        val (k, imdb) = askedTitle ?: return@LaunchedEffect
+        if (k != srvKey && all?.contains(k) != true) return@LaunchedEffect
+        CatalogNav.openTitle.value = null
+        val shown = entries.lastOrNull()
+        val already = shown?.optString("k") == "title" &&
+            (shown.optString("imdb") == imdb || cat?.byId(shown.optString("id"))?.imdb == imdb)
+        if (!already) push(Nav.missing(imdb))
     }
     val c = CatCtx(api, snack, onPlayingOnPc, cat, wish, rootTags, ::push, ::pop, onOpenFolder, scope, { wish = it }, all, apiFor)
     val top = entries.lastOrNull()
@@ -286,9 +312,9 @@ private fun CatalogAreaBody(api: Api, snack: SnackbarHostState, onPlayingOnPc: (
 private fun CatalogStackScreen(c: CatCtx, top: JSONObject, focusPath: String? = null, fromPhone: Boolean = false) {
     val cat = c.cat
     when (top.optString("k")) {
-        "title" -> cat?.byId(top.optString("id"))?.let { TitleScreen(c, it, focusPath, fromPhone) }
-            ?: if (cat == null) Hint(stringResource(R.string.media_loading)) else Hint(stringResource(R.string.cat_gone))
-        "missing" -> MissingScreen(c, top.optString("imdb"), top.optString("why").ifEmpty { null })
+        // one page for every state; "missing" is the entry of older app versions kept in a saved stack
+        "title", "missing" -> TitlePage(c, top.optString("id").ifEmpty { null }, top.optString("imdb").ifEmpty { null },
+            top.optString("why").ifEmpty { null }, focusPath, fromPhone)
         "person" -> PersonScreen(c, top.optString("q"))
         "next" -> NextScreen(c, top.optString("imdb"), top.optBoolean("ended"))
         "results" -> ResultsScreen(c, top.optJSONArray("conds")?.let { a -> List(a.length()) { a.getString(it) } } ?: emptyList(),
@@ -408,6 +434,8 @@ private fun DiscoverScreen(c: CatCtx, cat: CatalogData) {
             Spacer(Modifier.height(8.dp))
             HeroCarousel(c, slides)
         }
+        // the shared "Want to watch" list, at a fixed place under the hero (owner, 2026-12-06: variant 1)
+        if (c.wish != null) item(key = "want") { WantTile(c) }
         item {
             val moods = listOf(
                 stringResource(R.string.cat_mood_kids) to { c.push(Nav.results(listOf("age:7"))) },
@@ -415,7 +443,6 @@ private fun DiscoverScreen(c: CatCtx, cat: CatalogData) {
                 stringResource(R.string.cat_mood_pl_audio) to { c.push(Nav.results(listOf("lang:plaudio"))) },
                 stringResource(R.string.cat_mood_classics) to { c.push(Nav.results(listOf("classic"))) },
                 stringResource(R.string.cat_mood_top) to { c.push(Nav.results(listOf("rated"))) },
-                stringResource(R.string.cat_want_title) + (c.wish?.size?.takeIf { it > 0 }?.let { " ($it)" } ?: "") to { c.push(Nav.wishlist()) },
                 stringResource(R.string.cat_mood_random) to { c.open(cat.items.random()) },
             )
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -429,6 +456,24 @@ private fun DiscoverScreen(c: CatCtx, cat: CatalogData) {
                     else nextEp[r.item.id]?.label?.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.cat_next_ep, it) }
                     ?: cardMeta(r.item), progress = if (total > 0 && !r.item.series) r.posMs.toFloat() / total else null) {
                     c.open(r.item)  // the title's page: "Resume … from 1:02:10" on top, every other action below (owner's wish)
+                }
+            }
+        }
+        // "Recently added", right under "Continue watching": the downloads on their way first, with their bars (agent
+        // 1.34+), then the newest titles; stable keys, so a finished download turns into its title without the row jumping
+        item(key = "added") {
+            val dver by CatDownloads.version
+            val dls = remember(dver, cat) {
+                c.servers.flatMap { CatDownloads.all(it) }.filter { d -> !(d.done && cat.byImdb(d.imdb) != null) }
+                    .distinctBy { it.srv + "/" + it.id.ifEmpty { it.imdb } }
+            }
+            val list: List<Any> = dls + cat.items.sortedByDescending { it.added }.take(15)
+            CoverRow(stringResource(R.string.cat_row_added), stringResource(R.string.cat_all), list,
+                { c.push(Nav.results(listOf("added"), "added")) },
+                { when (it) { is CatDownload -> "dl/${it.srv}/${it.id.ifEmpty { it.imdb }}"; else -> (it as CatItem).id } }) { y ->
+                when (y) {
+                    is CatDownload -> DownloadTile(y) { c.push(Nav.missing(y.imdb)) }
+                    is CatItem -> CoverCard(y, agoText(y.added) + " · " + y.rootName) { c.open(y) }
                 }
             }
         }
@@ -460,13 +505,6 @@ private fun DiscoverScreen(c: CatCtx, cat: CatalogData) {
             val list = cat.items.filter { actor in it.cast }
             CoverRow(stringResource(R.string.cat_row_with, cat.person(actor)), stringResource(R.string.cat_person_more), list,
                 { c.push(Nav.person(actor)) }, { it.id }) { x -> CoverCard(x, cardMeta(x)) { c.open(x) } }
-        }
-        item {
-            val list = cat.items.sortedByDescending { it.added }.take(15)
-            CoverRow(stringResource(R.string.cat_row_added), stringResource(R.string.cat_all), list,
-                { c.push(Nav.results(listOf("added"), "added")) }, { it.id }) { x ->
-                CoverCard(x, agoText(x.added) + " · " + x.rootName) { c.open(x) }
-            }
         }
         val fromList = c.wish.orEmpty().filter { it.have }.mapNotNull { w -> w.id?.let { cat.byId(it) } }
         if (fromList.isNotEmpty()) item {
@@ -791,9 +829,17 @@ private fun CopiesOnServers(c: CatCtx, x: CatItem, plays: CatItem) {
     }
 }
 
+/**
+ * The one title page with a copy on the disks (plan-title-screen.md), in the fixed order: header, title and chips, the
+ * status card (play, the phone's copy, after download, copies, where, a download of this title in progress), "Want to
+ * watch" + "What next?", episodes, "Watch on", description, details, cast, the two "Similar" rows. [listState] is the
+ * page's, shared with the not-on-disk body ([MissingBody]): a state change keeps the scroll.
+ */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TitleScreen(c: CatCtx, x: CatItem, focusPath: String? = null, fromPhone: Boolean = false) {
+internal fun TitleScreen(c: CatCtx, x: CatItem, focusPath: String? = null, fromPhone: Boolean = false,
+                         listState: androidx.compose.foundation.lazy.LazyListState = androidx.compose.foundation.lazy.rememberLazyListState(),
+                         dl: CatDownload? = null) {
     val cat = c.cat ?: return
     val ctx = LocalContext.current
     // the copy that plays, with its server: this one, or in "All" the copy of the title watched last (positions are
@@ -806,15 +852,20 @@ private fun TitleScreen(c: CatCtx, x: CatItem, focusPath: String? = null, fromPh
     val xsSrv = Servers.get(ctx, xs) ?: xa.srv
     val canEps = x.series && px.dir != null && xsSrv.libraryEpisodes
     // E1 (agent 1.16+, plan stage 5): every season and episode from the catalog; both lists are read again when the
-    // app comes back (from a search site: a new episode shows up)
+    // app comes back (from a search site: a new episode shows up), and when a download of this series moves on
     val lists = x.series && x.imdb != null && xsSrv.hasEpisodeLists
     var eps by remember(x.id) { mutableStateOf<Episodes?>(null) }
-    if (canEps) LaunchedEffect(x.id, if (lists) back else 0) {
+    if (canEps) LaunchedEffect(x.id, if (lists) back else 0, dl?.done) {
         eps = withContext(Dispatchers.IO) { runCatching { xa.episodes(px.root, px.dir!!) }.getOrNull() } ?: eps
     }
     var seriesEps by remember(x.id) { mutableStateOf<SeriesEpisodes?>(null) }
-    if (lists) LaunchedEffect(x.id, back) {
+    if (lists) LaunchedEffect(x.id, back, dl?.done) {
         withContext(Dispatchers.IO) { runCatching { xa.catalogEpisodes(x.imdb!!) }.getOrNull() }?.let { seriesEps = it }
+    }
+    // agent 1.34+: the description for a title on the disks too (the Wikipedia lead, as on a missing title's page)
+    val about by produceState<TitleInfo?>(null, x.imdb) {
+        val imdb = x.imdb
+        if (imdb != null && xsSrv.hasCatalogDownloads) value = withContext(Dispatchers.IO) { runCatching { xa.catalogTitle(imdb) }.getOrNull() }
     }
     // "Optimise" (E2) for the title, a season, a file, a selection (plan stage 3)
     val jobs = canOptimise(ctx, xs)
@@ -826,18 +877,18 @@ private fun TitleScreen(c: CatCtx, x: CatItem, focusPath: String? = null, fromPh
     val list = eps?.episodes.orEmpty()
     val cont = remember(eps, back) { if (list.isEmpty()) -1 else continueIndex(settings, xs, px.root, list) }
     var phoneTick by remember { mutableStateOf(0) }  // a copy on the phone changed (the card, an episode's ⋮)
-    // D6: opened from "On the phone", scrolled to the tapped episode (item 2 = the episode list, then the row's offset)
-    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    // D6: opened from "On the phone", scrolled to the tapped episode (item 4 = the episode list, then the row's offset)
     var focusY by remember { mutableStateOf<Int?>(null) }
     var scrolled by remember(x.id) { mutableStateOf(false) }
     if (focusPath != null && list.isNotEmpty() && !scrolled) LaunchedEffect(list.size, focusY) {
         val y = focusY
-        if (y == null) listState.scrollToItem(2) else { listState.scrollToItem(2, (y - 120).coerceAtLeast(0)); scrolled = true }
+        if (y == null) listState.scrollToItem(4) else { listState.scrollToItem(4, (y - 120).coerceAtLeast(0)); scrolled = true }
     }
     val se = seriesEps?.takeIf { it.seasons.isNotEmpty() }
     Box(Modifier.fillMaxSize()) {
     LazyColumn(state = listState, contentPadding = PaddingValues(bottom = if (selecting) 88.dp else 24.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item {
+        // 1. header
+        item(key = "header") {
             Box(Modifier.fillMaxWidth().height(300.dp)) {
                 SyntheticCover(x.title, null, x.genres, Modifier.fillMaxSize(), titleSize = 34.sp, corner = 0.dp, padding = 20.dp, art = x.art(), wide = true, artSrv = x.srv)
                 // header (E1): back, breadcrumb, "Select" / "Done" for the episodes on the disk
@@ -859,7 +910,8 @@ private fun TitleScreen(c: CatCtx, x: CatItem, focusPath: String? = null, fromPh
                 }
             }
         }
-        item {
+        // 1. title, facts, chips
+        item(key = "head") {
             Column(Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(x.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 x.titlePl?.let { Text(stringResource(R.string.cat_title_pl, it), style = MaterialTheme.typography.bodyLarge,
@@ -873,10 +925,19 @@ private fun TitleScreen(c: CatCtx, x: CatItem, focusPath: String? = null, fromPh
                     if (x.series && seasons > 1) InfoBadge(pluralStringResource(R.plurals.st4_seasons, seasons, seasons))
                     if (x.series && episodes > 0) InfoBadge(pluralStringResource(R.plurals.cat_episodes, episodes, episodes))
                 }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    x.genres.forEach { g -> AssistChip({ c.push(Nav.results(listOf("genre:$g"))) }, { Text(genreLabel(g)) }) }
+                    x.topics.forEach { q -> cat.topics[q]?.let { t -> AssistChip({ c.push(Nav.results(listOf("topic:$q"))) }, { Text(t) }) } }
+                    c.tagsOf(x).forEach { t -> AssistChip({ c.push(Nav.results(listOf("tag:$t"))) }, { Text("#" + tagLabel(t)) }) }
+                }
+            }
+        }
+        // 2. the status card: on the disks
+        item(key = "status") {
+            Column(Modifier.padding(horizontal = 16.dp).animateContentSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 // "You have 5 of 12 · 9.8 GB · disk" (E1)
                 if (se != null) Text(listOfNotNull(stringResource(R.string.s35_have_of, se.have, se.total), humanBytes(x.size), px.rootName)
                     .joinToString(" · "), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(4.dp))
                 // ▶ and the Optimise button (→ E2 with the title as the scope)
                 WithOptimise(jobs, { JobsNav.openOptimise(xs, Scopes.title(px)) }) {
                     if (cont >= 0) {
@@ -896,6 +957,9 @@ private fun TitleScreen(c: CatCtx, x: CatItem, focusPath: String? = null, fromPh
                             oneChooser = fromPhone)
                     }
                 }
+                // a download of this title on its way (another episode or season, a better copy): the same card as on
+                // a missing title's page
+                if (dl != null && !dl.done) DownloadStatusCard(c, dl, compact = true)
                 // D6 "On this phone": shown whenever the phone holds copies of this title
                 OnThisPhoneCard(xs, px, list, cont, phoneTick + back) { phoneTick++ }
                 // what the server did with the file after it was downloaded (the episode the ▶ button plays for a series)
@@ -904,45 +968,44 @@ private fun TitleScreen(c: CatCtx, x: CatItem, focusPath: String? = null, fromPh
                 // "All": where the copies are; another copy plays from its server (it opens its own title screen)
                 // only with a choice to make: one copy says nothing ("Available" says where it is)
                 if (x.srv.isNotEmpty() && x.alsoOn.isNotEmpty()) CopiesOnServers(c, x, px)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    x.genres.forEach { g -> AssistChip({ c.push(Nav.results(listOf("genre:$g"))) }, { Text(genreLabel(g)) }) }
-                    x.topics.forEach { q -> cat.topics[q]?.let { t -> AssistChip({ c.push(Nav.results(listOf("topic:$q"))) }, { Text(t) }) } }
-                    c.tagsOf(x).forEach { t -> AssistChip({ c.push(Nav.results(listOf("tag:$t"))) }, { Text("#" + tagLabel(t)) }) }
-                }
-                if (x.audio.isNotEmpty()) MetaRow(stringResource(R.string.cat_audio)) { Text(x.audio.distinct().map { langName(it) }.joinToString()) }
-                if (x.subs.isNotEmpty()) MetaRow(stringResource(R.string.cat_subtitles)) { Text(x.subs.distinct().map { langName(it) }.joinToString()) }
-                if (x.directors.isNotEmpty()) MetaRow(stringResource(R.string.cat_directed)) { PeopleLinks(x.directors.map { it to cat.person(it) }, c) }
                 // which server and disk (D6)
                 MetaRow(stringResource(R.string.cat_where)) {
                     Text(listOfNotNull(Servers.get(ctx, xs)?.name, px.rootName, humanBytes(x.size)).joinToString(" · "))
                 }
-                // where to watch (agent 1.26+): also for a title on the disks (a better copy, another language)
-                if (x.imdb != null) WhereRow(xa, x.imdb, c.snack)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (x.dir != null) OutlinedButton({ c.onOpenFolder(x.root, x.dir) }) {
-                        Text(stringResource(if (x.series) R.string.cat_episodes_open else R.string.cat_open_folder))
-                    }
-                    if (x.imdb != null) OutlinedButton({ c.push(Nav.next(x.imdb)) }) { Text(stringResource(R.string.cat_what_next)) }
-                    // the shared "want to watch" list takes titles on the disks too (owner, 2026-12-01)
-                    if (x.imdb != null && c.wish != null) {
-                        val listed = c.listed(x.imdb)
-                        OutlinedButton({ c.toggleWish(ctx, x.imdb, x.title, x.year, x.genres, null) }) {
-                            if (listed) { Icon(Icons.Filled.Bookmark, null); Spacer(Modifier.width(6.dp)) }
-                            Text(stringResource(if (listed) R.string.cat_want_on else R.string.cat_want_add))
-                        }
-                    }
+                if (x.dir != null) OutlinedButton({ c.onOpenFolder(x.root, x.dir) }) {
+                    Text(stringResource(if (x.series) R.string.cat_episodes_open else R.string.cat_open_folder))
                 }
             }
         }
-        if (se != null) item {
+        // 3. "Want to watch" + "What next?", at the same place on every state
+        item(key = "want") {
+            WantNextRow(c, x.imdb, x.title, x.year, x.genres, null)
+        }
+        // 4. episodes
+        if (se != null) item(key = "episodes") {
             SeriesSeasonsList(c, px, x.title, se, list, eps?.extras.orEmpty(), cont, settings, back + phoneTick, focusPath, xa, jobs,
                 selecting, selected, onSelect, onFocusY = { if (focusY == null) focusY = it }) { phoneTick++ }
-        } else if (list.isNotEmpty()) item {
+        } else if (list.isNotEmpty()) item(key = "episodes") {
             EpisodeList(c, px, list, eps?.extras.orEmpty(), cont, settings, back + phoneTick, focusPath, xa, x.title,
                 onFocusY = { if (focusY == null) focusY = it }, onChanged = { phoneTick++ }, jobs = jobs, selecting = selecting,
                 selected = selected, onSelect = onSelect)
+        } else item(key = "episodes") { Spacer(Modifier.height(0.dp)) }
+        // 5. where to watch (agent 1.26+): also for a title on the disks (a better copy, another language)
+        if (x.imdb != null) item(key = "where") {
+            Box(Modifier.padding(horizontal = 16.dp)) { WhereRow(xa, x.imdb, c.snack) }
         }
-        if (x.cast.isNotEmpty()) item {
+        // 6. description (agent 1.34+ for a title on the disks)
+        about?.about?.let { text -> item(key = "about") { AboutBlock(text, about?.aboutSource) } }
+        // 7. details
+        if (x.audio.isNotEmpty() || x.subs.isNotEmpty() || x.directors.isNotEmpty()) item(key = "details") {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                if (x.audio.isNotEmpty()) MetaRow(stringResource(R.string.cat_audio)) { Text(x.audio.distinct().map { langName(it) }.joinToString()) }
+                if (x.subs.isNotEmpty()) MetaRow(stringResource(R.string.cat_subtitles)) { Text(x.subs.distinct().map { langName(it) }.joinToString()) }
+                if (x.directors.isNotEmpty()) MetaRow(stringResource(R.string.cat_directed)) { PeopleLinks(x.directors.map { it to cat.person(it) }, c) }
+            }
+        }
+        // 8. cast
+        if (x.cast.isNotEmpty()) item(key = "cast") {
             SectionTitle(stringResource(R.string.cat_cast))
             Spacer(Modifier.height(8.dp))
             LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -951,13 +1014,15 @@ private fun TitleScreen(c: CatCtx, x: CatItem, focusPath: String? = null, fromPh
                 }
             }
         }
-        if (similar.isNotEmpty()) item {
+        // (9. collection: reserved)
+        // 10. similar in your collection
+        if (similar.isNotEmpty()) item(key = "similar") {
             CoverRow(stringResource(R.string.cat_similar), null, similar, null, { it.first.id }) { (y, why) ->
                 CoverCard(y, why, width = 100.dp) { c.open(y) }
             }
         }
-        // the same, from the agent's IMDb index: titles like this one that aren't on the disks (agent 1.18+); asked only
-        // once the row is scrolled to, the first answer for a title takes 10-30 s
+        // 11. the same, from the agent's IMDb index: titles like this one that aren't on the disks (agent 1.18+); asked
+        // only once the row is scrolled to, the first answer for a title takes 10-30 s
         if (x.imdb != null) item(key = "similar-missing") {
             rememberSuggestMissing(c, cat, x)?.let { SuggestMissingRow(c, stringResource(R.string.cat_similar_missing), it) }
         }
@@ -990,13 +1055,13 @@ private fun similar(ctx: android.content.Context, cat: CatalogData, x: CatItem):
 private val GENERIC_GENRES = setOf("Drama")
 
 @Composable
-private fun ratingLine(year: Int?, minutes: Int?, rating: Double?, votes: Int?) = listOfNotNull(
+internal fun ratingLine(year: Int?, minutes: Int?, rating: Double?, votes: Int?) = listOfNotNull(
     yearMinutes(year, minutes).ifEmpty { null },
     rating?.let { ratingText(it) + (votes?.takeIf { v -> v > 0 }?.let { v -> " (${votesText(v)})" } ?: "") },
 ).joinToString(" · ")
 
 @Composable
-private fun BackOnCover(onBack: () -> Unit) {
+internal fun BackOnCover(onBack: () -> Unit) {
     IconButton(onBack, Modifier.padding(8.dp).clip(RoundedCornerShape(50)).background(Color.Black.copy(alpha = 0.35f))) {
         Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up), tint = Color.White)
     }
@@ -1079,7 +1144,7 @@ private fun EpisodeList(c: CatCtx, x: CatItem, list: List<Episode>, extras: List
 }
 
 @Composable
-private fun MetaRow(label: String, value: @Composable () -> Unit) {
+internal fun MetaRow(label: String, value: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
         Text(label, Modifier.width(110.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Box(Modifier.weight(1f)) { value() }
@@ -1088,135 +1153,10 @@ private fun MetaRow(label: String, value: @Composable () -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PeopleLinks(people: List<Pair<String, String>>, c: CatCtx) {
+internal fun PeopleLinks(people: List<Pair<String, String>>, c: CatCtx) {
     FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         people.forEach { (q, name) ->
             Text(name, Modifier.clickable { c.push(Nav.person(q)) }, color = MaterialTheme.colorScheme.primary)
-        }
-    }
-}
-
-// ---------------------------------------------------------------- Missing title
-
-/**
- * D2: a title that is not on the disks (opened from the library search, a person, "What next", the wishlist): cover and
- * facts, "SEARCH" with the household's search sites (phrase "Title Year"), "Want to watch" and "Paste magnet", the
- * description, similar titles marked "on disk" / "you don't have". A title that turns out to be on the disks offers
- * its page instead.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun MissingScreen(c: CatCtx, imdb: String, why: String?) {
-    val ctx = LocalContext.current
-    var info by remember(imdb) { mutableStateOf<TitleInfo?>(null) }
-    var error by remember(imdb) { mutableStateOf<String?>(null) }
-    var engines by remember { mutableStateOf<List<SearchEngine>>(emptyList()) }
-    var similar by remember(imdb) { mutableStateOf<List<CatCard>?>(null) }
-    LaunchedEffect(imdb) {
-        try { info = withContext(Dispatchers.IO) { c.api.catalogTitle(imdb) } } catch (e: ApiException) { error = e.message }
-    }
-    LaunchedEffect(Unit) { engines = withContext(Dispatchers.IO) { runCatching { c.api.searchEngines() }.getOrDefault(emptyList()) } }
-    // "What next" for this title: the ones on the disks first (Wikidata, the first answer may take ~10 s)
-    LaunchedEffect(imdb) { similar = withContext(Dispatchers.IO) { runCatching { c.api.catalogNext(imdb) }.getOrDefault(emptyList()) } }
-    val t = info
-    val cat = c.cat
-    Column(Modifier.fillMaxSize()) {
-        // header: ← and what this page is about
-        Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
-            IconButton(c.pop) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.media_cd_up)) }
-            if (t != null) Text(stringResource(if (t.have) R.string.cat_on_disks else R.string.d2_header_missing),
-                style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        if (t == null) {
-            Hint(error ?: stringResource(R.string.media_loading))
-            return@Column
-        }
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            // cover beside title, "2001 · 108 min · ★ 7.2", "animation · anime · 12+", "dir. …"
-            Row {
-                SyntheticCover(t.title, t.year, t.genres, Modifier.width(110.dp).height(160.dp), missing = !t.have, titleSize = 14.sp,
-                    corner = 10.dp, padding = 8.dp)
-                Spacer(Modifier.width(14.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(t.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text(ratingLine(t.year, t.minutes, t.rating, null), style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    val g = listOfNotNull(if (t.kind == "series") stringResource(R.string.srch_series) else null) +
-                        t.genres.map { genreLabel(ctx, it).lowercase(Locale.getDefault()) } + listOfNotNull(t.age?.let { "$it+" })
-                    if (g.isNotEmpty()) Text(g.joinToString(" · "), style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    if (t.directors.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        t.directors.forEachIndexed { i, (q, name) ->
-                            Text(if (i == 0) stringResource(R.string.d2_dir, name) else name, Modifier.clickable { c.push(Nav.person(q)) },
-                                style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-                        }
-                    }
-                }
-            }
-            if (t.have) {
-                val copy = t.copies.firstOrNull()
-                if (copy != null) Button({ c.open(cat?.byId(copy.id) ?: copy) }, Modifier.fillMaxWidth().height(48.dp)) {
-                    Text(stringResource(R.string.cat_open_title))
-                }
-            } else {
-                // SEARCH: one button per site and "Set up search sites ›" (D4, Back returns here); no site: only the link
-                val phrase = listOfNotNull(t.title, t.year?.toString()).joinToString(" ")
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.cat_search).uppercase(Locale.getDefault()), style = MaterialTheme.typography.labelLarge,
-                        fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    // the built-in Internet Archive site (agent 1.19+): films only, searched by this server
-                    val srv = Servers.get(ctx, c.api.srv.key) ?: c.api.srv
-                    EngineRow(engines, phrase, t.imdb, onSetUp = { c.push(Nav.engines()) },
-                        onArchive = if (srv.archiveSearch && !srv.isGuest && t.kind != "series") { { ArchiveSearch.open(srv.key, phrase) } } else null)
-                    if (engines.isNotEmpty() || (srv.archiveSearch && !srv.isGuest)) Text(stringResource(R.string.d2_phrase, phrase), style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    val listed = c.listed(imdb)
-                    val toggle = { c.toggleWish(ctx, imdb, t.title, t.year, t.genres, why) }
-                    if (listed) FilledTonalButton({ toggle() }, Modifier.weight(1f).height(48.dp)) {
-                        Icon(Icons.Filled.Bookmark, null); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.cat_want_on), maxLines = 1)
-                    } else Button({ toggle() }, Modifier.weight(1f).height(48.dp)) {
-                        Text(stringResource(R.string.cat_want_add), maxLines = 1)
-                    }
-                    OutlinedButton({
-                        if (!pasteMagnet(ctx)) c.scopeSnack(ctx.getString(R.string.main_no_magnet_in_clipboard))
-                    }, Modifier.weight(1f).height(48.dp)) { Text(stringResource(R.string.main_paste_magnet), maxLines = 1) }
-                }
-            }
-            // where to watch (agent 1.26+): streaming services that have the title here
-            WhereRow(c.api, t.imdb, c.snack)
-            // the description (agent 1.17+: the lead of the Wikipedia article)
-            t.about?.let { about ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(about, style = MaterialTheme.typography.bodyMedium)
-                    t.aboutSource?.let { Text(stringResource(R.string.d2_source, it), style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                }
-            }
-            // SIMILAR · YOU HAVE N: covers marked "on disk" / "you don't have"
-            val sim = similar.orEmpty().distinctBy { it.imdb }.sortedByDescending { it.have }.take(12)
-            if (sim.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.d2_similar, sim.count { it.have }), style = MaterialTheme.typography.labelLarge,
-                    fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(sim, key = { it.imdb }) { s ->
-                        val mine = s.id?.let { cat?.byId(it) }
-                        Column(Modifier.width(80.dp).clickable {
-                            if (mine != null) c.open(mine) else if (!s.have) c.push(Nav.missing(s.imdb, s.why.ifEmpty { null }))
-                        }) {
-                            SyntheticCover(s.title, null, s.genres, Modifier.width(80.dp).height(116.dp), missing = !s.have, titleSize = 10.sp,
-                                corner = 8.dp, padding = 6.dp, art = mine?.art(), artSrv = mine?.srv ?: "")
-                            Spacer(Modifier.height(4.dp))
-                            Text(listOfNotNull(s.title, s.year?.toString()).joinToString(" "), style = MaterialTheme.typography.labelMedium,
-                                maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(stringResource(if (s.have) R.string.d2_on_disk else R.string.d2_not_have), style = MaterialTheme.typography.labelSmall,
-                                color = if (s.have) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
-                }
-            }
         }
     }
 }
@@ -1230,7 +1170,7 @@ fun pasteMagnet(ctx: Context): Boolean {
     return true
 }
 
-private fun CatCtx.scopeSnack(msg: String) = kotlinx.coroutines.MainScope().launch { snack.showSnackbar(msg) }
+internal fun CatCtx.scopeSnack(msg: String) = kotlinx.coroutines.MainScope().launch { snack.showSnackbar(msg) }
 
 // ---------------------------------------------------------------- Person
 
@@ -1369,7 +1309,7 @@ private fun NextScreen(c: CatCtx, imdb: String, ended: Boolean) {
                 val item = m.id?.let { c.cat?.byId(it) }
                 val whyText = src?.let { s -> ctx.getString(R.string.cat_why_after, s.title, m.why) } ?: m.why
                 FilmRow(m.titlePl?.let { "${m.title} · $it" } ?: m.title, m.year, m.genres, !m.have, yearMinutes(m.year, m.minutes), m.why,
-                    onClick = { if (m.have && m.id != null) c.push(Nav.title(item?.id ?: m.id)) else c.push(Nav.missing(m.imdb, whyText)) }) {
+                    onClick = { if (m.have && m.id != null) c.push(Nav.title(item?.id ?: m.id, m.imdb)) else c.push(Nav.missing(m.imdb, whyText)) }) {
                     if (m.have && item != null) FilledTonalButton({ playItem(ctx, item, c.srvOf(item)) }) {
                         Text(stringResource(R.string.cat_play))
                     } else if (!m.have) OutlinedButton({ c.toggleWish(ctx, m.imdb, m.title, m.year, m.genres, whyText) }) {
@@ -1414,21 +1354,34 @@ private fun WishlistScreen(c: CatCtx) {
                 delay(5000)
             }
         }
-        val tabs = listOf(Triple("all", R.string.cat_want_tab_all, all.size), Triple("have", R.string.cat_want_tab_have, all.count { it.have }),
-            Triple("missing", R.string.cat_want_tab_missing, all.count { !it.have }))
+        // agent 1.34+: "Downloading" between "On disks" and "To get"; a title keeps its place on the list when it arrives
+        val dver by CatDownloads.version
+        val dlOf = remember(dver, all) { all.associate { w -> w.imdb to CatDownloads.forImdb(c.servers, w.imdb)?.takeIf { !w.have } } }
+        val tabs = listOfNotNull(Triple("all", R.string.cat_want_tab_all, all.size), Triple("have", R.string.cat_want_tab_have, all.count { it.have }),
+            Triple("downloading", R.string.cat_want_tab_downloading, all.count { dlOf[it.imdb] != null }).takeIf { it.third > 0 || tab == "downloading" },
+            Triple("missing", R.string.cat_want_tab_missing, all.count { !it.have && dlOf[it.imdb] == null }))
         LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(tabs, key = { it.first }) { (k, label, n) -> FilterChip(tab == k, { tab = k }, { Text(stringResource(label, n)) }) }
         }
-        val list = all.filter { tab == "all" || (tab == "have") == it.have }
+        val list = all.filter { w ->
+            when (tab) {
+                "have" -> w.have
+                "downloading" -> dlOf[w.imdb] != null
+                "missing" -> !w.have && dlOf[w.imdb] == null
+                else -> true
+            }
+        }
         if (list.isEmpty()) return@Column Hint(stringResource(if (all.isEmpty()) R.string.cat_want_empty else R.string.cat_results_none))
         LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             items(list, key = { it.imdb }) { w ->
+                val d = dlOf[w.imdb]
                 val state = if (w.have) stringResource(R.string.cat_want_have, w.where ?: "")
+                    else if (d != null) dlWord(d)
                     else listOfNotNull(stringResource(R.string.cat_not_on_disks).lowercase(Locale.getDefault()),
                         w.why.ifEmpty { null }, w.by?.let { stringResource(R.string.cat_want_by, it) }).joinToString(" · ")
                 FilmRow(w.title, w.year, w.genres, !w.have, w.year?.toString().orEmpty(), state,
-                    lineColor = if (w.have) OK_GREEN else MaterialTheme.colorScheme.onSurfaceVariant,
-                    onClick = { if (w.have && w.id != null) c.push(Nav.title(w.id)) else c.push(Nav.missing(w.imdb, w.why.ifEmpty { null })) }) {
+                    lineColor = if (w.have) OK_GREEN else if (d != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    onClick = { if (w.have && w.id != null) c.push(Nav.title(w.id, w.imdb)) else c.push(Nav.missing(w.imdb, w.why.ifEmpty { null })) }) {
                     WhereBadges(where[w.imdb])
                     IconButton({ c.toggleWish(ctx, w.imdb, w.title, w.year, w.genres, null) }) {
                         Icon(Icons.Filled.Delete, stringResource(R.string.cat_want_remove))
@@ -1447,3 +1400,28 @@ private fun WishlistScreen(c: CatCtx) {
  *  three or four times side by side. The copy with most episodes wins, then the sharper picture; order is kept. */
 private fun List<CatItem>.oneCopyEach(): List<CatItem> =
     groupBy { it.imdb ?: it.id }.values.map { g -> g.maxWith(compareBy<CatItem>({ it.episodes }, { it.height ?: 0 })) }
+
+/** The "Want to watch" tile under the hero: how many, on the disks / downloading / to get; a tap opens the list. */
+@Composable
+private fun WantTile(c: CatCtx) {
+    val all = c.wish.orEmpty()
+    val dver by CatDownloads.version
+    val downloading = remember(dver, all) { all.count { w -> !w.have && CatDownloads.forImdb(c.servers, w.imdb)?.let { !it.done } == true } }
+    val have = all.count { it.have }
+    androidx.compose.material3.Card(Modifier.padding(horizontal = 16.dp).fillMaxWidth().clickable { c.push(Nav.wishlist()) }) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.Bookmark, null, tint = MaterialTheme.colorScheme.primary)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.cat_want_title) + if (all.isNotEmpty()) " · ${all.size}" else "",
+                    style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(if (all.isEmpty()) stringResource(R.string.title_want_empty)
+                    else listOfNotNull(stringResource(R.string.title_want_have, have),
+                        downloading.takeIf { it > 0 }?.let { stringResource(R.string.title_want_downloading, it) },
+                        stringResource(R.string.title_want_toget, all.size - have - downloading)).joinToString(" · "),
+                    style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
+        }
+    }
+}

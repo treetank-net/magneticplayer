@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Teksty: jedna strona tytułu (docs/plan-title-screen.md): stany pobierania, „Dla:” w oknie magnetu, powiadomienia „Pobrano” (title_*). -->
+<resources>
+    <string name="title_st_downloading">Pobieranie %1$s</string>
+    <string name="title_st_waiting">Czeka</string>
+    <string name="title_st_paused">Wstrzymane</string>
+    <string name="title_st_checking">Sprawdzanie</string>
+    <string name="title_st_nosources">Brak źródeł</string>
+    <string name="title_st_error">Błąd pobierania</string>
+    <string name="title_st_done">Pobrane</string>
+    <string name="title_adding">Dodawanie do biblioteki…</string>
+    <string name="title_nosources_hint">Teraz nikt tego nie udostępnia; pobieranie ruszy, gdy ktoś się pojawi. Możesz też poszukać jeszcze raz poniżej.</string>
+    <string name="title_error_hint">Klient torrentów je zatrzymał. Otwórz pobieranie, żeby zobaczyć dlaczego, albo poszukaj jeszcze raz poniżej.</string>
+    <string name="title_paused_hint">Wstrzymane w kliencie torrentów.</string>
+    <string name="title_waiting_hint">Klient torrentów zacznie, gdy zwolni się miejsce.</string>
+    <string name="title_sent_hint">Wysłane do %1$s, startuje…</string>
+    <string name="title_open_download">Otwórz pobieranie</string>
+    <string name="title_cancel_download">Anuluj</string>
+    <string name="title_cancel_q">Anulować pobieranie?</string>
+    <string name="title_cancel_text">Torrent i to, co już się pobrało, zostaną usunięte.</string>
+    <string name="title_cancel_yes">Anuluj pobieranie</string>
+    <string name="title_cancel_no">Pobieraj dalej</string>
+    <string name="title_search_again">Szukaj jeszcze raz</string>
+    <string name="title_in_library">%1$s jest już w bibliotece</string>
+    <string name="title_page">Strona tytułu</string>
+    <string name="title_want_empty">Pusta: dodawaj tytuły z ich stron</string>
+    <string name="title_want_have">%1$d na dyskach</string>
+    <string name="title_want_downloading">%1$d w pobieraniu</string>
+    <string name="title_want_toget">%1$d do zdobycia</string>
+    <string name="title_for">Dla: %1$s</string>
+    <string name="title_for_none">Bez filmu ani serialu</string>
+    <string name="title_for_failed">Nie udało się ustawić tytułu: %1$s</string>
+    <string name="title_is_this">Czy to %1$s?</string>
+    <string name="title_other_name">Szukałeś ze strony %1$s, ale ta nazwa mówi coś innego.</string>
+    <string name="title_it_is">To %1$s</string>
+    <string name="title_yes">Tak</string>
+    <string name="title_other">Coś innego</string>
+    <string name="title_change">Co to za pobieranie?</string>
+    <string name="title_not_a_title">To nie film ani serial</string>
+    <string name="title_show">Pokaż tytuł</string>
+    <string name="title_notif_downloaded">Pobrano: %1$s</string>
+    <string name="title_notif_open_title">Dotknij, żeby otworzyć jego stronę</string>
+    <string name="title_notif_open_download">Dotknij, żeby zobaczyć w Pobieranych</string>
+</resources>

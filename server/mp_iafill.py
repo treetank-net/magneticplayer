@@ -122,6 +122,11 @@ class IAFill:
             except Exception:  # noqa: BLE001 — the client may be restarting
                 continue
             wanted = _wanted(raw_backend, tid, files)
+            if wanted and all(f["progress"] >= 100 for f in files if f["index"] in wanted):
+                # every wanted file is there (hash-checked by the client), yet the client's total stays below 100: it
+                # also counts the skipped neighbours' bytes inside the shared edge pieces (agent 1.34.1)
+                self._mark_complete(raw_backend, tid, rec, "every wanted file complete")
+                continue
             for f in files:
                 key = (tid, f["index"])
                 fr = rec.get("files", {}).get(str(f["index"]), {})
@@ -190,14 +195,23 @@ class IAFill:
                 left = [x for x in files if x["index"] in wanted and x["progress"] < 100
                         and not rec["files"].get(str(x["index"]), {}).get("ok")]
                 if not left and any(v.get("ok") for v in rec["files"].values()):
-                    rec["complete"] = True
-                    try:
-                        raw_backend.action(tid, "pause")  # it would keep fetching and rejecting the same pieces
-                    except Exception as e:  # noqa: BLE001
-                        self.log("archive.org fill: pause:", e)
-                    self.log(f"archive.org fill: torrent {tid} complete (paused)")
+                    self._mark_complete(raw_backend, tid, rec, "filled", save=False)
             except Exception as e:  # noqa: BLE001
                 self.log("archive.org fill: files:", e)
+            self._save()
+
+    def _mark_complete(self, raw_backend, tid, rec, why, save=True):
+        """The torrent counts as downloaded from now on (`Wrap.list`) and is paused: it would keep fetching and
+        rejecting the same edge pieces."""
+        rec.setdefault("files", {})
+        rec["complete"] = True
+        self.st[tid] = rec
+        try:
+            raw_backend.action(tid, "pause")
+        except Exception as e:  # noqa: BLE001
+            self.log("archive.org fill: pause:", e)
+        self.log(f"archive.org fill: torrent {tid} complete ({why}; paused)")
+        if save:
             self._save()
 
 

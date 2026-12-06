@@ -664,10 +664,11 @@ class Api(val s: Settings, srv: Server) {
     }
 
     fun addMagnet(uri: String, sequential: Boolean, after: String = s.afterDefault,
-                  dest: DlTarget? = null, guess: JSONObject? = null): String? {
+                  dest: DlTarget? = null, guess: JSONObject? = null, forTitle: ForTitle? = null): String? {
         val b = JSONObject().put("magnet", uri).put("sequential", sequential).put("after", after)
         if (dest != null) b.put("root", dest.root).put("sub", dest.sub).put("guess", guess)
         putSubLangs(b)
+        forTitle?.putInto(b)
         val r = JSONObject(call("POST", "/api/torrents", b, 20000))
         AfterdlNotify.added(ctx, srv)  // its after download steps may ask this phone: follow them in the background
         return r.optString("id").takeIf { it.isNotEmpty() && it != "null" }
@@ -685,11 +686,12 @@ class Api(val s: Settings, srv: Server) {
     /** Agent 1.19+: an Internet Archive item by its .torrent address (the agent fetches it, keeps only the film file
      *  and names it "[title] ([year])"). Slower than a magnet: the agent downloads the .torrent first. */
     fun addTorrentUrl(pick: ArchivePick, sequential: Boolean, after: String = s.afterDefault,
-                      dest: DlTarget? = null, guess: JSONObject? = null): String? {
+                      dest: DlTarget? = null, guess: JSONObject? = null, forTitle: ForTitle? = null): String? {
         val b = JSONObject().put("torrent_url", pick.torrentUrl).put("title", pick.title)
             .put("year", pick.year ?: JSONObject.NULL).put("sequential", sequential).put("after", after)
         if (dest != null) b.put("root", dest.root).put("sub", dest.sub).put("guess", guess)
         putSubLangs(b)
+        forTitle?.putInto(b)
         val r = JSONObject(call("POST", "/api/torrents", b, 60000))
         AfterdlNotify.added(ctx, srv)  // its after download steps may ask this phone: follow them in the background
         return r.optString("id").takeIf { it.isNotEmpty() && it != "null" }
@@ -1183,13 +1185,13 @@ class Api(val s: Settings, srv: Server) {
 
     /** Adding a magnet with retries: after waking, deluged/deluge-web need a moment. */
     suspend fun addMagnetRetrying(uri: String, sequential: Boolean, after: String, dest: DlTarget? = null,
-                                  guess: JSONObject? = null, onStatus: (String) -> Unit): String? =
-        retrying502(12, onStatus) { addMagnet(uri, sequential, after, dest, guess) }
+                                  guess: JSONObject? = null, forTitle: ForTitle? = null, onStatus: (String) -> Unit): String? =
+        retrying502(12, onStatus) { addMagnet(uri, sequential, after, dest, guess, forTitle) }
 
     /** The same for an Internet Archive item; fewer tries, as a 502 may also be archive.org not answering. */
     suspend fun addTorrentUrlRetrying(pick: ArchivePick, sequential: Boolean, after: String, dest: DlTarget? = null,
-                                      guess: JSONObject? = null, onStatus: (String) -> Unit): String? =
-        retrying502(4, onStatus) { addTorrentUrl(pick, sequential, after, dest, guess) }
+                                      guess: JSONObject? = null, forTitle: ForTitle? = null, onStatus: (String) -> Unit): String? =
+        retrying502(4, onStatus) { addTorrentUrl(pick, sequential, after, dest, guess, forTitle) }
 
     private suspend fun retrying502(tries: Int, onStatus: (String) -> Unit, add: () -> String?): String? =
         withContext(Dispatchers.IO) {

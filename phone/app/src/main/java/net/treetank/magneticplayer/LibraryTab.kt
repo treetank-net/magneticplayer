@@ -113,8 +113,11 @@ fun LibraryTab(api: Api, online: Boolean, snack: SnackbarHostState, onPlayingOnP
     var bgWork by rememberSaveable { mutableStateOf(false) }
     // the catalog (agent 1.8+): Discover / Browse / Folders and a stack of film screens on top of the folder view
     val srv = remember(online) { Servers.get(ctx, api.srv.key) ?: api.srv }
-    var mode by rememberSaveable { mutableStateOf("discover") }
-    var stack by rememberSaveable { mutableStateOf("[]") }
+    // kept across tabs too (a tab leaves the composition): Back from Downloads or a notification lands on the same page
+    val stackKey = if (all != null) "*" else api.srv.key
+    var mode by rememberSaveable { mutableStateOf(CatalogStacks.modes[stackKey] ?: "discover") }
+    var stack by rememberSaveable { mutableStateOf(CatalogStacks.stacks[stackKey] ?: "[]") }
+    androidx.compose.runtime.SideEffect { CatalogStacks.modes[stackKey] = mode; CatalogStacks.stacks[stackKey] = stack }
     // "All": the tab stays when another server becomes active (a folder of another server opened, a chip in
     // Downloads): the open folder belonged to the previous one, so start from that server's folder or the list
     var shownSrv by rememberSaveable { mutableStateOf(api.srv.key) }
@@ -135,6 +138,13 @@ fun LibraryTab(api: Api, online: Boolean, snack: SnackbarHostState, onPlayingOnP
     val pendingNext = CatalogNav.pending.value
     LaunchedEffect(pendingNext) {
         if (pendingNext != null && pendingNext.first == api.srv.key) { root = null; path = ""; disks = false; plan = null }
+    }
+    // a title's page asked from elsewhere (openTitlePage): the catalog, not a folder or a task on top
+    val pendingTitle = CatalogNav.openTitle.value
+    LaunchedEffect(pendingTitle) {
+        if (pendingTitle != null && (pendingTitle.first == api.srv.key || all?.contains(pendingTitle.first) == true)) {
+            root = null; path = ""; disks = false; plan = null
+        }
     }
     // without the server: the catalog from its last sync (downloaded videos play), nothing else
     val offlineCatalog = !online && srv.hasCatalog && CatalogCache.hasCopy(ctx, api.srv.key)

@@ -1039,6 +1039,15 @@ Wish (2026-11-29, not built): an archive profile in "low-power mode": SVT-AV1 p6
 `nice 19`, allowed at night (plan-library.md, storage profiles).
 - [ ] measure on jmpc with the cap: time per minute of 1080p, CPU temperature, whether the fan stays quiet
 
+Wish (2026-11-30, not built): every task profile that converts files (re-encode, shrink, after-download steps), the
+heavy ones above all, gets a load setting and a temperature kill switch:
+- [ ] max load: CPU (threads/cores, nice) and GPU (separately; the owner doesn't cap the GPU, it never overheated,
+      the CPU fan is the noisy part)
+- [ ] kill switch: pause (not lose) the encode when the CPU temperature passes X °C, resume after it cools down;
+      the same optionally for the GPU
+- [ ] optional "quiet hours" (e.g. turbo off / lower cap at night), as tested by hand on jmpc (2026-11-29 night: cores
+      2,3, nice, no turbo; 71 °C was already too loud)
+
 A1/E2:
 - [x] an "ADVANCED" label and a "Re-encode" row at the end of Renovation (only with agent 1.18.1+) (2026-11-22, Pixel, v1.261122.1956)
 - [ ] the counter "N sets" greyed out; the row opens B6; an E2 scope carries into B6
@@ -1122,7 +1131,116 @@ Deluge, phone or browser:
 - [ ] errors in plain words: no torrent client (409), item without a video file (422), archive.org down (502)
 - [ ] Transmission backend (if any server uses it): `files-unwanted` and the rename work
 
+## One title page (`plan-title-screen.md`, agent 1.34.0 + the next app)
+- [ ] a title opened from a tile, the search, a person, "What next", the wishlist, a notification and the Downloads
+      tab is the same page (same header, same section order)
+- [ ] a missing title: wide grey header, SEARCH card, Want to watch + What next?, Watch on, description, cast,
+      both Similar rows
+- [ ] a title on the disk: the same order; ▶ / Resume in the card; description (agent 1.34+)
+- [ ] paste a magnet on a missing title's page: back on the page it says "Waiting" / "Downloading" at once, then
+      progress every few seconds
+- [x] a magnet from Firefox after opening a site from a title page: the dialog says "For: <title>"; "Show title"
+      opens that page in its downloading state
+- [ ] a magnet whose name doesn't match the page: a suggestion, nothing attached until "It is <title>"
+- [ ] a magnet without a name: "Is this <title>?" + "Yes" only
+- [ ] "Change" → "Not a film or series": the download leaves the title page and the tiles, stays in Downloads
+- [x] an Internet Archive download from a title page: the page shows it downloading at once
+- [ ] "Cancel" asks, then the page is "not on disk" on the same scroll position
+- [ ] paused / waiting / no sources / error: the right words and a next action each
+- [ ] a download completes while the page is open: "Adding to the library…", then the on-disk card in place, a
+      snackbar, the scroll unchanged
+- [ ] "Recently added" is under "Continue watching", downloads first with bars; a finished one turns into the title
+      without the row jumping
+- [ ] the "Want to watch" tile under the hero: count, on disks / downloading / to get; opens the list
+- [ ] wishlist: "Downloading" tab; a downloaded title stays on the list (on disks)
+- [ ] a series: an episode being downloaded shows its progress in its row; a season download shows on each row
+- [ ] "Downloaded: <name>" on the phone that added it (none with after download "ready" for the same torrent); a tap
+      opens the title's page (or Downloads without a title)
+- [ ] Downloads tab: "Title page" in a titled torrent's menu; "Open download" from the page and Back return to the page
+- [ ] an agent before 1.34: the page, tiles and wishlist as before, no "For:" row, no notification
+- Seen (2026-12-06, emulator, debug build, agent 1.34.1 on the server): a missing title's page (SEARCH card) → Internet Archive → the page says "Downloading 14 %" with ETA and
+  speed, updating every few seconds → after completion the same page became the on-disk title (cover, Play, where);
+  a magnet sent as from a browser after opening a search site from the page: "For: <title> (year)" + Change + "Show
+  title", the page behind already "Downloading 0 %"; removing that torrent turned the page back into SEARCH.
+  The magnet test used a made-up hash (no sources), not a real swarm; "Show title" and "Change" not tapped.
+  Found and fixed during the test:
+  - an archive.org torrent whose wanted video was complete stayed at 99.8 % for good (the client also counts the
+    skipped neighbours' bytes in the shared edge pieces) and the fill never ran (it waits for a missing edge piece of
+    the video itself): agent 1.34.1 marks such a torrent complete and pauses it (`mp_iafill`, test in
+    `test_torrents.py`); the page showed "No sources · 99 %" meanwhile;
+  - the "completed" state lived only in memory: a download that completed during an agent restart showed SEARCH for a
+    while and sent no "Downloaded"; 1.34.1 catches up jobs it saw downloading (`dl_seen`) on its first look;
+  - "Download" in the Internet Archive list opened from a title page left the list on top: it now closes, so the user
+    is back on the title (seen working).
+  - a download completing showed SEARCH again for up to a minute: the server's list dropped a torrent that had just
+    reached 100 % until its next tick (≤ 20 s), and the phone stopped polling fast once the server said `in_catalog`
+    although its own catalog didn't have the title yet. 1.34.1 reports it "done" at once; the app polls every 10 s for
+    10 minutes after a completion (unit test for the server part; the app part not seen yet).
+  - "Downloaded: Dementia 13 (1963)" arrived on the emulator after an archive.org download; a tap opened the title's
+    page (seen).
+  - after both fixes (2026-12-06 02:26, emulator, agent 1.34.1): Night Tide (1961) from Internet Archive, the list
+    closed on "Download", the page went "Downloading N %" → (archive.org end filled by the agent) → "Adding to the
+    library…" → the on-disk title with Play 9 s later, never SEARCH in between; "Downloaded: Night Tide (1961)"
+    arrived within a minute. Not looked at: the snackbar and the scroll position. Last app change after this run, not
+    seen yet: no "No sources" for an archive.org item at ≥ 99 % (the agent finishes it from archive.org).
+
 ## Noted wishes
+- [todo] A title added from the library shows up in the library at once (the owner, 2026-12-06). A magnet or an
+  Internet Archive download started from a missing title's page (or a suggestion, the wishlist) should turn that page,
+  and the title's tile in the library, into "downloading 34 %, ~12 min" right away, then "on disk" when it finishes,
+  without leaving the screen or waiting for a refresh; the new title's details (cover, description, subtitles found
+  after the download) arrive the same way. From the code (not tried): the torrent job keeps its `guess` but not the
+  IMDb id of the page it came from, the catalog knows only files on disk, and a finished download does not call
+  `Library.invalidate()`, so the catalog sees it at its next walk (`RESCAN`, 30 min) unless something else changes.
+  - Agent side done, unit tests only (2026-12-06, not deployed, no version bump): `POST /api/torrents` takes `imdb`
+    (+ `kind`, `season`, `episode`); without it a sure recognition is used; every `/api/catalog` answer (also `same`)
+    carries `downloads` (state, progress, ETA, per-episode progress), plus `GET /api/catalog/downloads?imdb=`;
+    `features.catalog_downloads`; a completed torrent (any) makes the catalog redo the items under it and walk at once,
+    and after download's client move does the same (`mp_dlstate.py`, `tests/test_dlstate.py`).
+  - App: an HTML prototype (kept outside the repo) waited for the owner's approval (open questions at its bottom); no
+    Kotlin yet. To see on hardware after both: a magnet from a missing title's page shows "downloading" on the page
+    within seconds, the tile in "Downloading", then the normal title page within ~30 s of completion.
+  - The owner's decisions (2026-12-06): (1) "Want to watch" stays when the title is on disk and after watching it (a
+    wish stays a wish); maybe a server/phone setting to drop watched ones later (todo, not built). (2) Watching while
+    downloading is out of scope now; the status card keeps a slot for it. (3) Check what the "<name> ready"
+    notification covers (finding below). (4) No separate "Downloading" row: downloads go first in "Recently added"
+    with progress bars, then the recent titles. (5) Downloads without a sure IMDb id stay only on the Downloads tab.
+    (6) Most magnets come from an outside browser, so the remembered title page is the main path: the app remembers
+    the title pages a search was opened from (bounded in time), matches them with the magnet's name and shows
+    "For: <title>" in the magnet dialog, with Change / clear; a name that does not match only gets a suggestion.
+  - Prototype v2 (2026-12-06): one title page instead of `TitleScreen` + `MissingScreen`, fixed section order, only
+    the status card changes with the state (not on disk / downloading / added / on disk / partly / another server /
+    phone); every element of both screens mapped in a table in the prototype (outside the repo; the plan has the list). Agent additions for it,
+    unit tests only: `POST /api/torrents/<id>/title` (set, change or clear the title after the magnet was added;
+    clearing keeps the automatic recognition off) and `/api/catalog/title` gives `about` for titles on disk too.
+  - Found in the code (2026-12-06): watching while downloading exists only from Downloads → the torrent's files
+    (sequential download on by default, "watchable: about X of Y", playing an `InTorrent` file, the agent serves
+    downloaded pieces only); missing: an entry from the title page, a "enough buffered" start, and what happens at the
+    end of the downloaded part is not checked. The "<name> ready" notification (`AfterdlNotify`) comes only from an
+    after-download run: after download on (off by default), the source on, a video of 50 MB+, the run started by
+    this phone; it fires when the whole run ends (with seeding to the end that can be days), per video. So it does
+    not cover every download.
+  - Approved 2026-12-06 and built: the plan is `docs/plan-title-screen.md` (decisions 7–13 there: the "Want to
+    watch" tile, "Recently added" moved up, nameless magnets only suggested, 5 pages for 2 h, two Similar rows,
+    "Copy here" later, a "Downloaded" notification); acceptance items in "One title page" above.
+- [todo] Transcoding while playing (the owner, 2026-12-06; not a priority). Today a file the target can't play gets a
+  prepared version ahead of time ("Prepare", `.mp-cast/`). Where on-the-fly HLS would help: Chromecast with a file
+  nobody prepared (start at once instead of waiting for the whole encode), and phones whose decoders can't take the
+  file (HEVC 10-bit, AV1, the Pixel's XviD/DivX case); which phones those would be is not known yet. The servers
+  already have hardware encoders (NVENC, VAAPI).
+- [todo] Household profiles (the owner, 2026-12-06: "kinda"): separate watched marks and positions per person,
+  maybe a kids' profile using the folder tags. Makes most sense together with access from outside the home.
+- [todo] Access from outside the home (the owner, 2026-12-06), with profiles and SyncPlay (watching together in
+  sync, mainly useful away from home). Options: a tunnel the household already trusts (Tailscale / WireGuard, see
+  `network-and-security.md`) vs a Plex-like broker (the server registers with a public service that tells clients
+  its address, with a relay when no direct connection works). Needs its own security review before anything ships.
+- [todo] Collections at every level (the owner, 2026-12-06): what a household watches "by": a film series (a spy
+  series, a detective's mysteries), a franchise or shared universe (a comic-book universe), a person (an actor
+  people talk about), the owner's own folder groupings. One kind of page for all: "you have X of Y", the missing
+  ones greyed with search, order (release / story), "next in this collection". Already there: the person page with
+  missing films, topics (Wikidata P921), the film series id (P179, agent 1.17+) without the list of its parts, folders
+  of films treated as a collection. Missing: the parts of a series (Wikidata: films with P179 = X, ordered by P1545
+  or the date), franchise / universe (P8345, P1434), own groupings as named collections, collections in Discover.
 - [todo] Internet Archive: the owner picks the file (2026-11-26). An item often has no good copy: Duck and Cover's
   h.264 copies are 368x480 without the aspect ratio (shown narrow, should be 4:3), the 4:3 ones are old MPEG-4 Part 2
   or Ogg. So "Download" lists the item's video files (format, codec class, resolution, size; the automatic choice

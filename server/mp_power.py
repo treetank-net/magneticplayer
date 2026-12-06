@@ -62,9 +62,19 @@ class SleepGuard(threading.Thread):
                 self.app.refit_due()
                 self.app.iafill.tick(self.app.backend.raw)
                 torrents = self.app.backend.list()
+                try:  # titles being downloaded for the catalog; a completed torrent wakes the catalog (1.34+)
+                    self.app.downloads.tick(torrents)
+                except Exception as e:  # noqa: BLE001
+                    log("downloads:", e)
                 # after download (1.23+) queues subtitles by its own step; subflow then only marks torrents seen
                 self.app.subflow.tick(torrents, queue=not self.app.afterdl.enabled())
-                self.app.afterdl.tick(torrents)
+                try:
+                    self.app.afterdl.tick(torrents)
+                finally:  # completed downloads: "Downloaded" on the phone unless a run says "ready" (1.34+)
+                    try:
+                        self.app.downloads.settle()
+                    except Exception as e:  # noqa: BLE001
+                        log("downloads:", e)
             except Exception as e:  # noqa: BLE001 — a background thread must not die
                 log("SleepGuard:", e)
             time.sleep(20)

@@ -183,6 +183,41 @@ class Catalog:
         """Library changed (folder added, files moved): walk it again soon."""
         self.wake.set()
 
+    def redo(self, paths):
+        """Files that just changed in place (a torrent completed, agent 1.34+): the items they belong to are redone at
+        the next walk. A walk skips an item whose size and file count are the same, and a torrent's file is often
+        walked while still downloading with the size it was allocated with (a half file probes without its length).
+        Call `refresh()` (or `Library.invalidate()`) after it."""
+        if not paths:
+            return 0
+        rels = []
+        roots = self.library.roots()
+        for p in paths:
+            full = os.path.realpath(p)
+            for r in roots:
+                rp = os.path.realpath(r["path"])
+                if full == rp:
+                    rels.append((r["id"], ""))
+                elif full.startswith(rp + os.sep):
+                    rels.append((r["id"], os.path.relpath(full, rp).replace(os.sep, "/")))
+        n = 0
+        with self.lock:
+            for it in self.items.values():
+                for rid, rel in rels:
+                    if it["root_id"] != rid:
+                        continue
+                    # the torrent's top entry is the item, lies inside it (an episode of a series), or holds it
+                    if not rel or rel == it["rel"] or rel.startswith(it["rel"] + "/") or it["rel"].startswith(rel + "/"):
+                        it["v"] = 0
+                        n += 1
+                        break
+        return n
+
+    def has_imdb(self, imdb):
+        """Whether any library item has this IMDb id (agent 1.34+: a finished download is in the catalog)."""
+        with self.lock:
+            return any(it.get("imdb") == imdb for it in self.items.values())
+
     def _loop(self):
         time.sleep(30)
         while True:
@@ -733,8 +768,9 @@ class Catalog:
                    cast=[[q, self.label(q), self._role(r, lang)] for q, r in d.get("cast") or []],
                    directors=[[q, self.label(q)] for q in d.get("dir") or []],
                    topics=[[q, self.label(q, lang)] for q in self._topics(d)], age=d.get("age"))
-        if not have and d.get("qid"):
-            about = self._about(d["qid"], lang)  # agent 1.17+: a title you don't have gets its description
+        if d.get("qid"):
+            # agent 1.17+: a title you don't have gets its description; 1.34+ a title on the disks too (one title page)
+            about = self._about(d["qid"], lang)
             if about:
                 out["about"], out["about_source"] = about
         return out

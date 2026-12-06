@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts: the one title page (docs/plan-title-screen.md): download states, the magnet dialog's "For:", "Downloaded" notifications (title_*). -->
+<resources>
+    <string name="title_st_downloading">Downloading %1$s</string>
+    <string name="title_st_waiting">Waiting</string>
+    <string name="title_st_paused">Paused</string>
+    <string name="title_st_checking">Checking</string>
+    <string name="title_st_nosources">No sources</string>
+    <string name="title_st_error">Download error</string>
+    <string name="title_st_done">Downloaded</string>
+    <string name="title_adding">Adding to the library…</string>
+    <string name="title_nosources_hint">Nobody shares it right now; it goes on when someone does. You can also search again below.</string>
+    <string name="title_error_hint">The torrent client stopped it. Open the download to see why, or search again below.</string>
+    <string name="title_paused_hint">Paused in the torrent client.</string>
+    <string name="title_waiting_hint">The torrent client starts it when it has a free slot.</string>
+    <string name="title_sent_hint">Sent to %1$s, starting…</string>
+    <string name="title_open_download">Open download</string>
+    <string name="title_cancel_download">Cancel</string>
+    <string name="title_cancel_q">Cancel the download?</string>
+    <string name="title_cancel_text">The torrent and what was downloaded so far are deleted.</string>
+    <string name="title_cancel_yes">Cancel download</string>
+    <string name="title_cancel_no">Keep downloading</string>
+    <string name="title_search_again">Search again</string>
+    <string name="title_in_library">%1$s is in the library</string>
+    <string name="title_page">Title page</string>
+    <string name="title_want_empty">Empty: add titles from their pages</string>
+    <string name="title_want_have">%1$d on disks</string>
+    <string name="title_want_downloading">%1$d downloading</string>
+    <string name="title_want_toget">%1$d to get</string>
+    <string name="title_for">For: %1$s</string>
+    <string name="title_for_none">Not tied to a film or series</string>
+    <string name="title_for_failed">Couldn\'t set the title: %1$s</string>
+    <string name="title_is_this">Is this %1$s?</string>
+    <string name="title_other_name">You searched from %1$s, but this name says something else.</string>
+    <string name="title_it_is">It is %1$s</string>
+    <string name="title_yes">Yes</string>
+    <string name="title_other">Something else</string>
+    <string name="title_change">What is this download?</string>
+    <string name="title_not_a_title">Not a film or series</string>
+    <string name="title_show">Show title</string>
+    <string name="title_notif_downloaded">Downloaded: %1$s</string>
+    <string name="title_notif_open_title">Tap to open its page</string>
+    <string name="title_notif_open_download">Tap to see it in Downloads</string>
+</resources>

@@ -236,14 +236,16 @@ private fun MissingRow(c: CatCtx, m: DbTitle) {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun EngineRow(engines: List<SearchEngine>, phrase: String, imdb: String?, onSetUp: () -> Unit, onArchive: (() -> Unit)? = null) {
+fun EngineRow(engines: List<SearchEngine>, phrase: String, imdb: String?, onSetUp: () -> Unit, onArchive: (() -> Unit)? = null,
+              onOpen: () -> Unit = {}) {
     val ctx = LocalContext.current
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (onArchive != null) OutlinedButton(onArchive, Modifier.height(44.dp)) {
             Icon(Icons.Filled.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.ia_name))
         }
         engines.forEach { e ->
-            OutlinedButton({ openEngine(ctx, e, phrase, imdb) }, Modifier.height(44.dp)) {
+            // [onOpen]: the title page remembers it was searched from (the magnet dialog's "For: <title>")
+            OutlinedButton({ onOpen(); openEngine(ctx, e, phrase, imdb) }, Modifier.height(44.dp)) {
                 Icon(Icons.Filled.Search, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(e.name)
             }
         }

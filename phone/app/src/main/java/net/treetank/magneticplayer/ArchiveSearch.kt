@@ -102,16 +102,18 @@ fun Api.archiveSearch(q: String, anyLicence: Boolean): List<ArchiveHit> {
 
 /** Which search is open (shown by [ArchiveSearchHost] in MainActivity): the server that searches and the phrase. */
 object ArchiveSearch {
-    data class Req(val srv: String, val query: String)
+    /** [fromTitle]: opened from a title's page; "Download" then closes the list, so the user lands back on the title,
+     *  which shows the download (agent 1.34+ `catalog_downloads`). */
+    data class Req(val srv: String, val query: String, val fromTitle: Boolean = false)
 
     val req = mutableStateOf<Req?>(null)
-    fun open(srv: String, query: String) { req.value = Req(srv, query) }
+    fun open(srv: String, query: String, fromTitle: Boolean = false) { req.value = Req(srv, query, fromTitle) }
 }
 
 /**
  * The search as a full-screen dialog: the phrase (prefilled with "Title Year" from a missing title's page), "Also
  * without a stated licence", results with title (year), licence, item size, downloads, "Item page" and "Download".
- * "Download" opens MagnetActivity; the list stays open for another pick.
+ * "Download" opens MagnetActivity; the list stays open for another pick, except when opened from a title's page.
  */
 @Composable
 fun ArchiveSearchHost() {
@@ -178,6 +180,7 @@ fun ArchiveSearchHost() {
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp)) {
                         items(list, key = { it.id }) { hit -> ArchiveRow(hit) {
                             ctx.startActivity(ArchivePick(hit.torrentUrl, hit.title, hit.year).toIntent(ctx, req.srv))
+                            if (req.fromTitle) close()
                         } }
                     }
                 }

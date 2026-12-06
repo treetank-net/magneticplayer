@@ -59,6 +59,11 @@ class Library:
     def roots(self):
         return [dict(r, index=i, exists=True) for i, r in enumerate(self._roots)]
 
+    walks = 0  # Library.invalidate(): the catalog walks now
+
+    def invalidate(self):
+        self.walks += 1
+
     def targets(self, tag=None, title=None, kind=None):
         out = [{"root": i, "id": r["id"], "name": r["name"], "path": r["path"], "tags": r["tags"], "sub": ""}
                for i, r in enumerate(self._roots)]
@@ -202,6 +207,7 @@ class AfterDownloadTest(unittest.TestCase):
         run = self.ad.run(runs[0]["id"])
         self.assertEqual(run["steps"][2]["state"], "done")
         self.assertEqual(self.app.subflow.moves, [(path, os.path.join(self.app.films, "Sintel", "Sintel.mkv"))])
+        self.assertGreaterEqual(self.app.library.walks, 1)  # the catalog walks now, not at its next walk (1.34+)
         # seed_end waits for ratio 2.0 or 7 days, never before 1 day
         self.assertEqual(run["steps"][3]["state"], "running")
         self.app.backend.torrents["t1"].update(ratio=2.5, seeding_time=3600)
