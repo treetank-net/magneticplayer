@@ -1235,6 +1235,13 @@ with no reason (left out by `skip_seeding`).
   - Approved 2026-12-06 and built: the plan is `docs/plan-title-screen.md` (decisions 7–13 there: the "Want to
     watch" tile, "Recently added" moved up, nameless magnets only suggested, 5 pages for 2 h, two Similar rows,
     "Copy here" later, a "Downloaded" notification); acceptance items in "One title page" above.
+- [todo] Encoding options for everyone, not the owner's setup (the owner, 2026-12-06). Compression and downscaling are
+  one ffmpeg run, so one task: codec (H.264 / H.265 / AV1), quality preset, optional resolution, encoder (CPU / GPU,
+  whatever the server has), and when it may run (any time at low priority, at night, set hours). `nice` lowers only
+  CPU priority; a GPU encoder (NVENC, VAAPI) has no priority, so hours are the way to keep it out of the day. AV1 is
+  its own codec (AOMedia, royalty-free, ~20-30 % smaller than H.265 at the same quality), not a kind of H.265; it
+  needs a decoder on the playing device (old Chromecasts and older TVs have none), so the plan has to say where an
+  AV1 file won't play. The advanced re-encode (F3 + B6) already combines resolution + codec + sound; it is the base.
 - [todo] Transcoding while playing (the owner, 2026-12-06; not a priority). Today a file the target can't play gets a
   prepared version ahead of time ("Prepare", `.mp-cast/`). Where on-the-fly HLS would help: Chromecast with a file
   nobody prepared (start at once instead of waiting for the whole encode), and phones whose decoders can't take the
