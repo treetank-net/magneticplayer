@@ -1132,15 +1132,16 @@ Deluge, phone or browser:
 - [ ] Transmission backend (if any server uses it): `files-unwanted` and the rename work
 
 ## Back in folders and Settings (plan-navigation B12-B14, next app; compiled only)
-- [ ] a title page's "Open folder", one folder deeper, Back, Back: the entry folder, then the title page (not the
-      folders above it); the ↑ arrow still goes up a folder
-- [ ] Settings › Services and keys › Subtitle languages, Back: Services and keys; Back again: Settings
+- [x] a title page's "Open folder", Back: the title page, not the folders above it (2026-12-06, Pixel, v1.261206.2251); one folder
+      deeper first not tried (the film's folder had no subfolders)
+- [x] Settings › Services and keys › Subtitle languages, Back: Services and keys; Back again: Settings (2026-12-06, Pixel, v1.261206.2251)
 - [ ] the folder picker (add a library folder, "Also copy to"): Back goes up a folder; at the top it closes
 - [ ] Server tab tidy-up (the owner asked "are you happy with the UI?", 2026-12-06): Disks without the "Background
       work: nothing running" card (the segment says it); Downloads without the "Torrents" heading unless phone
       uploads are listed above, and without the All/From this phone chips while there are no torrents; Background
       starts with "Nothing running or waiting" when idle and has one "Clear" for the recent list instead of a ✕ on
-      every line
+      every line. Seen (2026-12-06, Pixel, v1.261206.2251): Disks, Background (Clear not pressed), header ⋮ tooltip "Więcej opcji";
+      Downloads still showed "Torrenty" with nothing above (finished uploads counted): fixed after, compiled only
 - [ ] a server with an empty library (a fresh install, or a test server with no titles): the app starts on Downloads/Server, Back there leaves the app; after the first title appears in the library (catalog refreshed) the app starts on Library again and Back from Downloads goes to Library (the owner, 2026-12-06)
 
 ## One title page (`plan-title-screen.md`, agent 1.34.0 + the next app)

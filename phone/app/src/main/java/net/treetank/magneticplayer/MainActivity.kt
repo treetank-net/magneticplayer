@@ -717,7 +717,8 @@ private fun TorrentsTab(api: Api, srv: Server, online: Boolean, snack: SnackbarH
                 uploadSections(api, uploads, snack, recent = false)
                 val hasUploads = uploads.data.value?.items.orEmpty().isNotEmpty()
                 // a heading only to set torrents apart from the phone's uploads above
-                if (srv.hasCatalog && srv.hasTorrent && hasUploads) item(key = "torrents/head") {
+                val uploadsAbove = uploads.data.value?.items.orEmpty().any { it.state == "new" || it.state == "moving" }
+                if (srv.hasCatalog && srv.hasTorrent && uploadsAbove) item(key = "torrents/head") {
                     Text(stringResource(R.string.up_torrents), style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.padding(top = 8.dp, start = 4.dp))
                 }
