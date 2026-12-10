@@ -129,6 +129,21 @@ routes, from the simplest:
    200931138 (troubleshooting remote access), "requirements for remote playback of personal media";
    words.filippo.io/how-plex-is-doing-https-for-all-its-users.
 
+**Home and remote address in a client: what JellyBox ran into** (checked 2026-12-10 from the issues of
+github.com/avdept/JellyBoxPlayer, a Jellyfin/Emby/Navidrome music client; its code was not read, and it is AGPL, so
+ideas only). JellyBox serves nothing itself: reaching the server is left to the user, and its users do it with
+Tailscale (option 1). A server keeps a local address and a "remote address" (the Tailscale IP), and the app uses
+whichever answers. Two bugs came from that, both fixed: adding the remote address failed with "That address answers
+as a different server" because the identity check compared the wrong field on Navidrome (#433, fixed in #435), and
+turning Wi-Fi off and Tailscale on while the app ran left it stuck on the home screen with a retry button that did
+nothing (#337). For us:
+- a second address belongs to the server entry, and it is accepted only when the agent there proves to be the same
+  agent (its id and the device's token), not merely because something answers;
+- the same choice comes back with WebRTC (4): the direct LAN address first, the WebRTC path when it doesn't answer.
+  With one "how to reach this agent" list per server (LAN, Tailscale, WebRTC) options 1 and 4 can live side by side;
+- the test that matters is switching networks while the app is open (Wi-Fi → mobile data and back, a VPN turned on
+  midway, a stream playing), not only a cold start on each network.
+
 ### Waking remotely
 
 A magic packet won't cross the internet. A sleeping computer doesn't answer over Tailscale either, and on a woken
