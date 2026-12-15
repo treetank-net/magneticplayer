@@ -26,6 +26,9 @@ Shrinking (`op: shrink`), storage profiles set per library folder or per subfold
   reads far less and runs on), a conversion for a TV pauses it, and a film that is being
   watched (or probed by a phone that plays its own copy) is swapped only once nobody has touched it for a minute;
   `pause` = the old behaviour, any stream pauses the encode;
+- only when idle (`shrink_when_idle`, 1.37+, mp_idle): an encode starts after the computer has been idle for
+  `shrink_idle_minutes`, stops at once when it gets busy (a pause file, other processes' processor load) and runs on at
+  most `shrink_max_cpus` processors;
 - the result is checked (duration, a full decode, really smaller) and only then replaces the original; the original
   goes to `<library folder>/.mp-trash/` for `trash_days` days (default 14, 0 = delete right away); a disk under its
   reserve sends it (and, before an encode, its older trash days) to the trash of another disk with room (1.14.2).
@@ -47,6 +50,7 @@ import time
 import mp_arrange
 import mp_detached
 import mp_i18n
+import mp_idle
 import mp_library
 from mp_i18n import T
 from mp_tasks_common import (
@@ -191,6 +195,8 @@ class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin
         threading.Thread(target=sweep, daemon=True).start()
         if any(t["state"] == "queued" for t in self.items):
             self.wake.set()  # an interrupted task goes on right away (its encode may have been running all along)
+        # background encodes only when the computer is otherwise idle (1.37+, `shrink_when_idle`): samples only while on
+        self.idlewatch = mp_idle.IdleWatch(self._idle_settings).start()
         threading.Thread(target=self._loop, daemon=True).start()
         threading.Thread(target=self._audio_scan, daemon=True).start()
         threading.Thread(target=self._facts_loop, daemon=True).start()
@@ -231,7 +237,7 @@ class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin
         if not isinstance(out.get("hours"), dict):  # agent 1.35 copied a plan's video hours here by mistake
             out.pop("hours", None)
         out["held"] = bool(t.get("held"))
-        out["paused"] = bool(t.get("paused") or t.get("held") or t.get("hold") == "hours")
+        out["paused"] = bool(t.get("paused") or t.get("held") or t.get("hold") in ("hours", "busy"))
         out["quick"] = bool(t.get("quick"))
         if t["state"] == "queued":
             q = [x for x in self.items if x["state"] == "queued"]
@@ -303,6 +309,9 @@ class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin
                 "in_use": T("Waiting to swap: this film is being watched", "Czeka z podmianą: ten film jest właśnie oglądany"),
                 "held": T("Paused", "Wstrzymane"),
                 "hours": T("Waiting for its hours", "Czeka na swoje godziny"),
+                # only when idle (1.37+): something else uses the computer, or it hasn't been idle long enough yet
+                "busy": T("Waiting: the computer is busy (goes on after it has been idle for a while)",
+                          "Czeka: komputer jest zajęty (ruszy, gdy przez chwilę będzie bezczynny)"),
                 }.get(hold, "")
 
     def list(self, brief=False):
@@ -649,6 +658,22 @@ class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin
                 t["hold"], t["current"], t["phase"] = "hours", None, None
                 while not in_hours(t.get("hours")) and not t.get("cancel") and not t.get("held"):
                     if self.cancel_ev.wait(20):
+                        break
+                    if not nested:
+                        self._run_quick(t)
+                t.pop("hold", None)
+                if t.get("cancel"):
+                    break
+                if t.get("held"):
+                    held = True
+                    break
+            if i["op"] == "shrink" and not self._idle_ready() \
+                    and not mp_detached.Detached.find(self.encodes, i.get("job")):
+                # 1.37+, only when idle: a new file starts only after the computer has been idle for a while (an
+                # encode already running from before a restart is attached to and governed instead)
+                t["hold"], t["current"], t["phase"] = "busy", None, None
+                while not self._idle_ready() and not t.get("cancel") and not t.get("held"):
+                    if self.cancel_ev.wait(5):
                         break
                     if not nested:
                         self._run_quick(t)

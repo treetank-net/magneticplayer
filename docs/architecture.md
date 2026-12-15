@@ -47,6 +47,7 @@ pipe instead of a unix socket.
 | `mp_selfupdate.py` | the agent updates itself from signed GitHub releases (ECDSA P-256 verified in pure Python), at a quiet moment, through `self-update.sh` with a rollback |
 | `mp_tasks.py` | background file tasks with a preview: planners (free up a disk, tidy up by recognition, duplicates, shrinking by storage profiles, deleting to the trash; 1.16+: sound fix, modernize, downscale, compress, task counters from a background scan; 1.17+: folder layout, balance between disks, For Chromecast, pause, resume and queue order) and one worker; moving through the torrent client when the torrent is still in it; `.mp-trash/` per library folder |
 | `mp_tasks_*.py` | mixins of `Tasks`, split by topic: `common` (constants, helpers, `TaskError`), `plan` (v1 planners), `jobs` (v2 planners, task counters), `layout` (folder layout, balance, For Chromecast), `facts` (background scan, played files, audio), `ops` (subtitles, replicate, move, trash), `shrink` (encoders and shrinking) |
+| `mp_idle.py` | agent 1.37+: whether the computer is idle for background encodes (pause files, other processes' processor load from /proc), the processors an encode may use (`taskset`) |
 | `mp_scope.py` | task scopes (agent 1.16+): parsing a scope, deciding which files it covers, its label |
 | `mp_arrange.py` | folder layout and balance between disks (agent 1.17+): whole-title units, hand-arranged folders, destinations by levels, moves for a balance goal |
 | `mp_mcp.py` | MCP server for an AI assistant in the LAN (Streamable HTTP, tools over the library and tasks) and the OAuth 2.1 endpoints whose approval is an access request on the phone |
@@ -474,7 +475,17 @@ allows downloading with just a key. That's why `_oscom_anonymous` calls `downloa
    next to x265); a conversion for a TV → stop. "Watching" = a GET of that file in the last 30 s, mpv playing it, or
    a conversion; HEAD-only requests (a phone playing its own copy probes the file every few seconds) don't slow
    anything down but do hold the swap: the result replaces a file only when nobody has touched it for a minute,
-   since a player asks for byte ranges of the original. The result must have the same duration (±0.5%), decode without errors and be at least 7.5%
+   since a player asks for byte ranges of the original. Only when idle (agent 1.37+, `shrink_when_idle`, off by
+   default; `mp_idle.py`): for a server that also runs other long or timed jobs. Busy = a pause file exists
+   (`shrink_pause_files`, created by the other job while it runs) or, on Linux, processes other than the encode's tree
+   and the agent's own used more than `shrink_busy_cores` (0.5) of a core over the last minute (/proc/stat minus their
+   utime+stime, one sample every 5 s, only while the setting is on). The governor stops the encode at once (hold
+   `busy`) and lets it go only after `shrink_idle_minutes` (15) of continuous idleness; a new file waits for the same
+   idle time, and so does an encode found stopped after an agent restart; the decode check of the result is governed
+   the same way. The encode and its check run under `taskset` on at most `shrink_max_cpus` processors (half by
+   default; whole cores first, cpu0's core last), with libsvtav1 `lp` and x265 `pools` to match. A distribution
+   ffmpeg without SVT-AV1 (Ubuntu 22.04's 4.4 has only the slow libaom) can be replaced for the agent alone
+   (install-and-maintenance.md, "AV1 with SVT-AV1"). The result must have the same duration (±0.5%), decode without errors and be at least 7.5%
    smaller; then the original goes to `<library folder>/.mp-trash/<date>/` and the `.mkv` result takes its place.
    The trash is purged after `trash_days` (default 14). Before encoding, the item needs room for the result next
    to the original (its estimate + 256 MB): the trash is on the same disk, so a big run frees nothing for 14 days.

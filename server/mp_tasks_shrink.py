@@ -3,12 +3,15 @@ the ffmpeg command line."""
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 
 import mp_detached
+import mp_idle
 import mp_library
 import mp_media
 from mp_i18n import T
@@ -97,6 +100,55 @@ def _item_profile(i):
     return pr
 
 
+MAX_PAUSE_FILES = 20
+
+
+def _idle_fields(b):
+    """The "only when idle" settings of a POST /api/config/shrink body, validated, as config keys (None = back to the
+    default); raises TaskError and changes nothing on a bad value."""
+    out = {}
+    if "when_idle" in b:
+        if not isinstance(b["when_idle"], bool):
+            raise TaskError(T("when_idle must be true or false", "when_idle to true albo false"))
+        out["shrink_when_idle"] = b["when_idle"] or None
+    if "idle_minutes" in b:
+        v = b["idle_minutes"]
+        if v is not None and (isinstance(v, bool) or not isinstance(v, int) or not 0 <= v <= 1440):
+            raise TaskError(T("idle_minutes must be a whole number from 0 to 1440",
+                              "idle_minutes to liczba całkowita od 0 do 1440"))
+        out["shrink_idle_minutes"] = v
+    if "max_cpus" in b:
+        v, n = b["max_cpus"], mp_idle.cpu_count()
+        if v is not None and (isinstance(v, bool) or not isinstance(v, int) or not 1 <= v <= n):
+            raise TaskError(T(f"max_cpus must be a whole number from 1 to {n}",
+                              f"max_cpus to liczba całkowita od 1 do {n}"))
+        out["shrink_max_cpus"] = v
+    if "busy_cores" in b:
+        v = b["busy_cores"]
+        if v is not None and (isinstance(v, bool) or not isinstance(v, (int, float)) or not 0.05 <= v <= 256):
+            raise TaskError(T("busy_cores must be a number from 0.05 to 256", "busy_cores to liczba od 0,05 do 256"))
+        out["shrink_busy_cores"] = v
+    if "pause_files" in b:
+        v = b["pause_files"]
+        if v is None:
+            v = []
+        if not isinstance(v, list) or len(v) > MAX_PAUSE_FILES:
+            raise TaskError(T(f"pause_files must be a list of up to {MAX_PAUSE_FILES} paths",
+                              f"pause_files to lista najwyżej {MAX_PAUSE_FILES} ścieżek"))
+        paths = []
+        for p in v:
+            if not isinstance(p, str) or not p.strip() or "\0" in p or len(p) > 4096:
+                raise TaskError(T("every pause file must be a path", "każdy plik pauzy musi być ścieżką"))
+            p = os.path.expanduser(p.strip())
+            if not os.path.isabs(p):
+                raise TaskError(T(f"a pause file needs a full path: {p}", f"plik pauzy wymaga pełnej ścieżki: {p}"))
+            p = os.path.normpath(p)
+            if p not in paths:
+                paths.append(p)
+        out["shrink_pause_files"] = paths or None
+    return out
+
+
 class ShrinkMixin:
 
     # ---- encoders (shrinking)
@@ -145,19 +197,58 @@ class ShrinkMixin:
         return "gpu" if choice == "gpu" and detected(codec).get("gpu") else "cpu"
 
     def shrink_config(self):
+        s = self._idle_settings()
         return {"encoder": self.cfg.get("shrink_encoder") or "auto", "auto": self.encoder_auto(),
                 "while_watching": self.cfg.get("shrink_while_watching") or "continue",
-                "detecting": mp_media.hevc_info() is None, "encoders": self.encoders()}
+                "detecting": mp_media.hevc_info() is None, "encoders": self.encoders(),
+                # agent 1.37+: background encodes only when the computer is otherwise idle (mp_idle)
+                "when_idle": s["on"], "idle_minutes": s["idle_minutes"], "pause_files": s["pause_files"],
+                "max_cpus": s["max_cpus"], "cpus": mp_idle.cpu_count(), "busy_cores": s["busy_cores"],
+                "cpu_check": bool(getattr(getattr(self, "idlewatch", None), "cpu", False))}
+
+    def _idle_settings(self):
+        n = mp_idle.cpu_count()
+        mc = self.cfg.get("shrink_max_cpus")
+        return {"on": bool(self.cfg.get("shrink_when_idle")),
+                "idle_minutes": self.cfg.get("shrink_idle_minutes", mp_idle.IDLE_MINUTES),
+                "pause_files": list(self.cfg.get("shrink_pause_files") or []),
+                "max_cpus": min(mc, n) if isinstance(mc, int) and mc > 0 else mp_idle.default_max_cpus(n),
+                "busy_cores": self.cfg.get("shrink_busy_cores") or mp_idle.BUSY_CORES}
+
+    def _cpu_cap(self):
+        """The processors a background encode may use when it runs only on an idle computer (a sorted list), or
+        None (no limit: the setting is off, or the limit covers every processor)."""
+        s = self._idle_settings()
+        if not s["on"] or not mp_idle.LINUX:
+            return None
+        try:
+            return mp_idle.pick_cpus(s["max_cpus"])
+        except OSError:
+            return None
+
+    def _idle_ready(self):
+        """A background encode may start now: the setting is off, or the computer has been idle long enough."""
+        w = getattr(self, "idlewatch", None)
+        s = self._idle_settings()
+        return not s["on"] or w is None or w.ready(s)
 
     def set_shrink_config(self, b):
         if "encoder" in b:
             if b["encoder"] not in ENCODERS:
                 raise TaskError(T("encoder must be auto, cpu or gpu", "koder to auto, cpu albo gpu"))
-            self.cfg["shrink_encoder"] = b["encoder"]
         if "while_watching" in b:
             if b["while_watching"] not in WATCH_MODES:
                 raise TaskError(T("while_watching must be continue or pause", "while_watching to continue albo pause"))
+        new = _idle_fields(b)
+        if "encoder" in b:
+            self.cfg["shrink_encoder"] = b["encoder"]
+        if "while_watching" in b:
             self.cfg["shrink_while_watching"] = b["while_watching"]
+        for k, v in new.items():
+            if v is None:
+                self.cfg.pop(k, None)
+            else:
+                self.cfg[k] = v
         self.save_cfg()
         return self.shrink_config()
 
@@ -293,6 +384,10 @@ class ShrinkMixin:
                                        aac=i.get("aac") or "standard")
             self.log("shrink:", os.path.basename(full), "sound only" if i.get("audio_fix") else
                      "re-encode: " + ",".join(i.get("steps") or []) if rp else i["profile"], enc)
+            cap = self._cpu_cap()
+            if cap:  # only when idle (1.37+): never more than `shrink_max_cpus` processors
+                cmd = mp_idle.limit_cmd(cmd, cap)
+                self.log("shrink: limited to processors", ",".join(map(str, cap)))
             os.makedirs(self.encodes, exist_ok=True)
             p = mp_detached.Detached.start(self.encodes, cmd, {"part": part, "full": full, "enc": enc}, "shrink")
             i["job"] = p.id
@@ -373,8 +468,8 @@ class ShrinkMixin:
             i["state"] = "skipped"
             i["error"] = T("the result wasn't much smaller, the original was kept", "wynik nie był wyraźnie mniejszy, oryginał został")
             return
-        dec = subprocess.run(_nice(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-i", part, "-map", "0:v:0",
-                                    "-f", "null", "-"]), capture_output=True, text=True)
+        dec = self._check_run(mp_idle.limit_cmd(_nice(["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-i", part,
+                                                       "-map", "0:v:0", "-f", "null", "-"]), self._cpu_cap()), t, part)
         bad = _video_decode_errors(dec.stderr, (ninfo.get("video") or {}).get("codec"))
         if dec.returncode != 0 or bad:
             _rm(part)
@@ -414,6 +509,39 @@ class ShrinkMixin:
             self._walked = time.time()
             self.library.invalidate()
 
+    def _check_run(self, cmd, t, part):
+        """The decode check of a result (minutes of processor time on a long film). With "only when idle" it is
+        stopped while the computer is busy and goes on after the idle time, like the encode; a cancel ends it."""
+        w = getattr(self, "idlewatch", None)
+        if not w or sys.platform == "win32" or not self._idle_settings()["on"]:
+            return subprocess.run(cmd, capture_output=True, text=True)
+        with tempfile.TemporaryFile("w+") as err:
+            p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err, text=True)
+            stopped = False
+            try:
+                while p.poll() is None:
+                    if self.cancel_ev.wait(2):
+                        raise _Cancelled()
+                    s = self._idle_settings()
+                    if not s["on"]:
+                        stopped = False
+                    elif stopped:
+                        stopped = not w.ready(s)
+                    else:
+                        stopped = bool(w.busy_now(s))
+                    t["hold"], t["paused"] = ("busy", True) if stopped else (None, False)
+                    p.send_signal(signal.SIGSTOP if stopped else signal.SIGCONT)
+            except _Cancelled:
+                p.send_signal(signal.SIGCONT)
+                p.kill()
+                p.wait()
+                _rm(part)
+                raise
+            finally:
+                t["hold"], t["paused"] = None, False
+            err.seek(0)
+            return subprocess.CompletedProcess(cmd, p.returncode, "", err.read())
+
     def _hold(self, full_dev):
         """Why an encode should not run at full speed now: None, watching / conversion (stop), same_disk (slower)."""
         w = [x for x in self.watching() if x["kind"] != "probe"]
@@ -434,46 +562,72 @@ class ShrinkMixin:
     def _govern(self, p, t, full, done, work):
         """Runs next to an encode: stops it, slows it down on a busy disk (SIGSTOP/SIGCONT) or lets it run.
         On the disk somebody watches from, only an encode that reads a lot (a graphics card on a big file) is slowed
-        down: x265 reads a few MB/s and a USB disk serves a stream next to it with plenty to spare."""
+        down: x265 reads a few MB/s and a USB disk serves a stream next to it with plenty to spare.
+        Only when idle (`shrink_when_idle`, 1.37+): stopped at once while the computer is busy (mp_idle), and let go
+        again only after `shrink_idle_minutes` of idleness."""
         try:
             dev = os.stat(full).st_dev
         except OSError:
             dev = None
         can = sys.platform != "win32"
         last, rate = _read_bytes(p.pid), None
-        while not done.is_set():
-            if t.get("held") and can:  # paused by the owner: _shrink stops the encode for good at its next check
-                _signal(p, "SIGSTOP")
-                done.wait(1)
-                continue
-            if can and not in_hours(t.get("hours")):  # outside the task's hours (1.35+): stopped until they come
-                t["hold"], t["paused"] = "hours", True
-                _signal(p, "SIGSTOP")
-                done.wait(20)
-                continue
-            hold = self._hold(dev) if can else None
-            if hold == "same_disk" and rate is not None and rate < SAME_DISK_FREE:
-                hold = None
-            t["hold"] = hold
-            t["paused"] = hold in ("watching", "conversion")
-            if hold in ("watching", "conversion"):
-                _signal(p, "SIGSTOP")
-                done.wait(2)
-                continue
-            run = SAME_DISK_DUTY[0] if hold == "same_disk" else 1.0
-            _signal(p, "SIGCONT")
-            done.wait(run)
-            work[0] += run
-            now = _read_bytes(p.pid)
-            if now is not None and last is not None:
-                rate = (now - last) / run  # bytes read while it was allowed to run
-            last = now
-            if hold == "same_disk" and not done.is_set():
-                _signal(p, "SIGSTOP")
-                done.wait(SAME_DISK_DUTY[1])
+        w = getattr(self, "idlewatch", None)
+        if w and p.pid:
+            w.exclude(p.pid)  # the encode's own processor time never makes the computer busy
+        # an encode found stopped (an agent restart while it was held) waits for the idle time too
+        idle_stop = bool(w and can and p.pid and mp_idle.stopped(p.pid))
+        try:
+            while not done.is_set():
+                if t.get("held") and can:  # paused by the owner: _shrink stops the encode for good at its next check
+                    _signal(p, "SIGSTOP")
+                    done.wait(1)
+                    continue
+                if can and not in_hours(t.get("hours")):  # outside the task's hours (1.35+): stopped until they come
+                    t["hold"], t["paused"] = "hours", True
+                    _signal(p, "SIGSTOP")
+                    done.wait(20)
+                    continue
+                s = self._idle_settings()
+                if w and can and s["on"]:
+                    why = None if idle_stop else w.busy_now(s)
+                    if why:
+                        self.log(f"shrink: the computer is busy ({why}), the encode is stopped until it has been idle "
+                                 f"for {s['idle_minutes']} min")
+                    idle_stop = not w.ready(s) if idle_stop else bool(why)
+                    if idle_stop:
+                        t["hold"], t["paused"] = "busy", True
+                        _signal(p, "SIGSTOP")
+                        done.wait(2)
+                        continue
+                else:
+                    idle_stop = False
+                hold = self._hold(dev) if can else None
+                if hold == "same_disk" and rate is not None and rate < SAME_DISK_FREE:
+                    hold = None
+                t["hold"] = hold
+                t["paused"] = hold in ("watching", "conversion")
+                if hold in ("watching", "conversion"):
+                    _signal(p, "SIGSTOP")
+                    done.wait(2)
+                    continue
+                run = SAME_DISK_DUTY[0] if hold == "same_disk" else 1.0
+                _signal(p, "SIGCONT")
+                done.wait(run)
+                work[0] += run
+                now = _read_bytes(p.pid)
+                if now is not None and last is not None:
+                    rate = (now - last) / run  # bytes read while it was allowed to run
+                last = now
+                if hold == "same_disk" and not done.is_set():
+                    _signal(p, "SIGSTOP")
+                    done.wait(SAME_DISK_DUTY[1])
+        finally:
+            if w and p.pid:
+                w.release(p.pid)
 
     def _shrink_cmd(self, full, out, info, pr, enc="cpu", broken=(), to_h=None, aac="standard"):
         v = info["video"]
+        cap = self._cpu_cap()  # only when idle (1.37+): the processors it may use, for the encoder's thread count
         h = to_h or min(v.get("height") or pr.get("height", 0), pr.get("height", 1 << 16))
         h -= h % 2
         # even dimensions: old AVIs can be 351 px wide, and 4:2:0 HEVC/H.264 needs both even
@@ -507,13 +661,15 @@ class ShrinkMixin:
             pre, vfx, vargs = mp_media.av1_cmd(e, pr["cq"] if e["hw"] else pr["crf"])
             cmd[6:6] = pre
             cmd += ["-vf", f"{vf},{vfx}", *vargs]
+            if e["encoder"] == "libsvtav1" and (lp := mp_idle.svt_lp(len(cap or ()))):
+                cmd += ["-svtav1-params", f"lp={lp}"]  # fewer threads on the processors it is limited to (1.37+)
         elif enc == "gpu":
             pre, vfx, vargs = mp_media.hevc_cmd(mp_media.detect_hevc()["gpu"], pr["cq"])
             cmd[6:6] = pre  # input options (e.g. the VAAPI device) go before -i
             cmd += ["-vf", f"{vf},{vfx}", *vargs]
         else:
             cmd += ["-vf", f"{vf},format=yuv420p", "-c:v", "libx265", "-preset", self.cfg.get("shrink_preset", "fast"),
-                    "-crf", str(pr["crf"]), "-x265-params", "log-level=error"]
+                    "-crf", str(pr["crf"]), "-x265-params", "log-level=error" + (f":pools={len(cap)}" if cap else "")]
         if not pr.get("copy") and (pr.get("codec") or "hevc") == "hevc":
             cmd += ["-tag:v", "hvc1"]
         for n, a in enumerate(keep):

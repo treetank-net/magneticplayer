@@ -149,6 +149,32 @@ encoder for "Prepare a Chromecast version" by itself at startup and the app show
 (GTX 970) it should be NVENC, as long as the NVIDIA driver with `libnvidia-encode` works. On Intel it's VAAPI, on a
 Mac VideoToolbox. The versions are stored in `.mp-cast/` next to the videos and can be deleted by hand.
 
+### AV1 with SVT-AV1 (optional)
+
+The Encode task writes AV1 with the first encoder the agent's ffmpeg has: SVT-AV1 (fast) or libaom (hours per film).
+Ubuntu 22.04 / Mint 21 ship ffmpeg 4.4 without SVT-AV1. A static build can serve the agent alone, without root and
+without touching the PATH of logins or other programs:
+
+```bash
+D=~/.local/opt/ffmpeg-svt; mkdir -p $D/dl && cd $D/dl
+B=https://github.com/BtbN/FFmpeg-Builds/releases/download/latest
+F=ffmpeg-n8.1-latest-linux64-gpl-8.1.tar.xz        # a release branch, not master
+curl -sSLO $B/checksums.sha256 && curl -sSLO $B/$F && grep " $F\$" checksums.sha256 | sha256sum -c -
+cd $D && tar -xJf dl/$F && ln -sfn ${F%.tar.xz}/bin bin
+bin/ffmpeg -hide_banner -encoders | grep -E "libsvtav1|nvenc"
+mkdir -p ~/.config/systemd/user/magneticplayer.service.d
+printf '[Service]\nEnvironment=PATH=%s:%s\n' "$D/bin" "$(systemctl --user show-environment | sed -n 's/^PATH=//p')" \
+  > ~/.config/systemd/user/magneticplayer.service.d/ffmpeg-svt.conf
+systemctl --user daemon-reload && systemctl --user restart magneticplayer
+```
+
+- Check the graphics card's encoders with the new build before switching ("Prepare" uses them too): a newer ffmpeg
+  needs a newer NVIDIA driver for NVENC (n9.1 asks for driver 610+, n8.1 works with 580), e.g.
+  `bin/ffmpeg -hwaccel cuda -f lavfi -i testsrc2=duration=2 -c:v hevc_nvenc -f null -`.
+- The agent looks for encoders once per start: restart it after changing the ffmpeg. Encodes already running keep the
+  ffmpeg they started with.
+- Back to the system ffmpeg: move the drop-in away, `daemon-reload`, restart.
+
 ### Whisper for subtitle timing (optional, agent 1.20+)
 
 Subtitles of a release cut differently from the film on disk are re-timed by Whisper (see architecture.md). It lives

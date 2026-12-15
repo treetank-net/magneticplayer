@@ -71,7 +71,7 @@ import mp_subfiles
 import mp_watch
 import mp_where
 
-VERSION = "1.36.0"
+VERSION = "1.37.0"
 API_LEVEL = 2  # /api/info: id, features, power; device tokens, tickets, player/open with a url
 
 
@@ -559,6 +559,7 @@ class App:
                 "library_tasks": True,
                 "shrink_encoder": self.cfg.get("shrink_encoder") or "auto",
                 "shrink_while_watching": self.cfg.get("shrink_while_watching") or "continue",
+                "shrink_when_idle": bool(self.cfg.get("shrink_when_idle")),  # agent 1.37+: the setting exists (and is on)
                 "library_episodes": True, "segments": mp_segments.available(), "subs_versions": True, "subs_shift": True, "subs_download_job": True, "player_sub_lang": True, "player_audio": True, "task_remove": True, "subs_get_task": True,  # intro / credits (agent 1.11+)
                 "library_covers": True,  # GET /api/library/cover (agent 1.6+)
                 # /api/catalog, /api/wishlist, /api/uploads, /api/config/search (agent 1.8+)

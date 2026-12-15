@@ -163,6 +163,12 @@ const T = {
     iaItem: size => "whole item " + size, iaDownloads: n => n.toLocaleString(LANG) + " downloads", iaPage: "Item page",
     iaAdded: name => "Added: " + name,
     libHelp: "Folders are added and removed in the phone app.", unavailable: " — unavailable", folders: "Folders",
+    idleTitle: "Background encodes (compress, encode)",
+    idleHelp: "Archive encodes can run only when nothing else uses the computer: they stop at once when another program needs the processor or a pause file exists, and go on only after the computer has been idle for the given time. Versions for a TV aren't affected.",
+    idleOn: "Only when the computer is idle", idleMinutes: "Idle for at least (minutes)",
+    idleCpus: n => `At most this many processors (of ${n})`,
+    idlePause: "Pause files (one full path per line): while any of them exists, the computer counts as busy",
+    idleNoCpu: "This system only checks the pause files, not the processor load.", save: "Save",
     subsList: " · subtitles: ", noVideos: "No videos in this folder.",
     fullscreen: "Fullscreen", exitFullscreen: "Exit fullscreen",
     idle: "Nothing is playing on the computer.", idleHelp: "Pick a video in Downloading or Library → “On computer”.",
@@ -249,6 +255,12 @@ const T = {
     iaItem: size => "cała pozycja " + size, iaDownloads: n => n.toLocaleString(LANG) + " pobrań", iaPage: "Strona pozycji",
     iaAdded: name => "Dodano: " + name,
     libHelp: "Katalogi dodajesz i usuwasz w apce na telefonie.", unavailable: " — niedostępny", folders: "Katalogi",
+    idleTitle: "Kodowanie w tle (kompresja, kodowanie)",
+    idleHelp: "Kodowanie archiwum może działać tylko wtedy, gdy nic innego nie używa komputera: staje od razu, gdy inny program potrzebuje procesora albo istnieje plik pauzy, i rusza dopiero, gdy komputer przez podany czas był bezczynny. Nie dotyczy wersji dla telewizora.",
+    idleOn: "Tylko gdy komputer jest bezczynny", idleMinutes: "Bezczynny co najmniej (minuty)",
+    idleCpus: n => `Najwyżej tyle procesorów (z ${n})`,
+    idlePause: "Pliki pauzy (pełna ścieżka w wierszu): gdy któryś istnieje, komputer liczy się jako zajęty",
+    idleNoCpu: "Ten system sprawdza tylko pliki pauzy, nie obciążenie procesora.", save: "Zapisz",
     subsList: " · napisy: ", noVideos: "Brak filmów w tym katalogu.",
     fullscreen: "Pełny ekran", exitFullscreen: "Wyjdź z pełnego ekranu",
     idle: "Na komputerze nic nie gra.", idleHelp: "Wybierz film w Pobieraniu albo Bibliotece → „Na komputerze”.",
@@ -684,10 +696,38 @@ const Library = (() => {
   let cur = null; // {root, path}
   async function roots() {
     const list = await api("/api/library");
+    const idle = h("details", { class: "card owner-only", hidden: true });
     put(root, h("div", { class: "card" },
       h("p", { class: "muted" }, tr("libHelp")),
       list.map(r => h("div", { class: "dir", onclick: () => r.exists && open(r.index, "") },
-        "📁 ", h("b", {}, r.name), h("span", { class: "muted" }, " " + r.path + (r.exists ? "" : tr("unavailable")))))));
+        "📁 ", h("b", {}, r.name), h("span", { class: "muted" }, " " + r.path + (r.exists ? "" : tr("unavailable")))))), idle);
+    idleCard(idle);
+  }
+  /** Background encodes only when the computer is idle (agent 1.37+; hidden on older agents and for guests). */
+  async function idleCard(box) {
+    let c;
+    try { c = await api("/api/config/shrink"); } catch { return; }
+    if (c.when_idle === undefined) return;
+    const on = h("input", { type: "checkbox", checked: c.when_idle });
+    const mins = h("input", { type: "number", min: 0, max: 1440, step: 1, value: c.idle_minutes, style: "width:6em" });
+    const cpus = h("input", { type: "number", min: 1, max: c.cpus, step: 1, value: c.max_cpus, style: "width:6em" });
+    const files = h("textarea", { rows: 3, spellcheck: "false",
+      style: "width:100%;box-sizing:border-box;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:7px 10px;font:inherit;color:inherit;font-size:13px" });
+    files.value = (c.pause_files || []).join("\n");
+    const save = () => act(async () => {
+      const r = await api("/api/config/shrink", { when_idle: on.checked, idle_minutes: parseInt(mins.value, 10),
+        max_cpus: parseInt(cpus.value, 10), pause_files: files.value.split("\n").map(x => x.trim()).filter(Boolean) });
+      files.value = (r.pause_files || []).join("\n");
+    }, tr("saved"));
+    box.hidden = false;
+    put(box, h("summary", {}, tr("idleTitle")),
+      h("p", { class: "muted" }, tr("idleHelp")),
+      h("label", { class: "row" }, on, tr("idleOn")),
+      h("label", { class: "row" }, h("span", { class: "grow" }, tr("idleMinutes")), mins),
+      h("label", { class: "row" }, h("span", { class: "grow" }, tr("idleCpus", c.cpus)), cpus),
+      h("p", { class: "muted", style: "margin-bottom:4px" }, tr("idlePause")), files,
+      c.cpu_check ? null : h("p", { class: "muted" }, tr("idleNoCpu")),
+      h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn primary", onclick: save }, tr("save"))));
   }
   async function open(r, path) {
     cur = { root: r, path };

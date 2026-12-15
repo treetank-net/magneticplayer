@@ -40,7 +40,7 @@ inside Films) are left out until cataloguing by collection is designed.
 | `move` | `Library.targets` (folder tag from the title, the disk with most free space, an existing series folder) and the client's `move` (seeding goes on) |
 | `subs` | `mp_subflow` (its queue; `subflow.auto` no longer queues torrents itself while after-download is on) |
 | `cast_ready` | a one-item `cast_ready` task (`Tasks._cast_need`) |
-| `shrink` | a one-item `compress` task (`Tasks._pick`) |
+| `shrink` | a one-item `compress` task (`Tasks._pick`); with "only when idle" (`shrink_when_idle`, agent 1.37+) it waits for an idle computer like any background encode |
 | `seed_end` | the client's `pause` / `remove` (files kept), from `ratio` and `seeding_time` in the torrent list |
 | `backup` | stage 3 (replication exists; a smaller copy with its own steps does not) |
 

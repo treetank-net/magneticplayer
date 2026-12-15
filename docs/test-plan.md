@@ -1241,6 +1241,26 @@ with "Waiting for its hours" → `POST …/hours null` → encode, check, swap (
   result…" instead of 99 % (agent 1.34.2's `phase`).
 - [ ] Same in Polish.
 
+## Background encodes only when the computer is idle (agent 1.37.0)
+
+For a server that also runs other long or timed jobs: `when_idle`, `idle_minutes`, `pause_files`, `max_cpus` (and
+API-only `busy_cores`) in `/api/config/shrink`, the web page's Library tab ("Background encodes"). Off by default.
+- [x] Unit tests: busy detection (pause file, other processes' load over a minute, the encode's and the agent's own
+  trees left out), the idle time before going on, processor choice (whole cores, cpu0's core last), `taskset`,
+  SVT-AV1 `lp` / x265 `pools`, validation (2026-12-15).
+- [x] Throwaway agent on the server with the deployed 1.37.0 code and the SVT-AV1 ffmpeg, a 2-minute public-domain
+  1080p clip in its own test library, `idle_minutes` 1, `busy_cores` 1.5 (a long research job was using a core):
+  the new file waited for a minute of idleness ("Waiting: the computer is busy…"), then `taskset -c 2,3,6,7 … libsvtav1
+  -preset 8 … lp=3` (Cpus_allowed_list 2-3,6-7, ~3.3 cores, ~35 fps); a pause file stopped it (SIGSTOP) within a
+  second; removing it resumed it 61 s later; two `yes` processes stopped it after ~10 s; it then stayed stopped while
+  other jobs kept the computer busy and went on once they were idle for a minute; the decode check and swap worked
+  (AV1, 164 → 45 MB) (2026-12-15).
+- [ ] Production on a real library file, with the research queue's own pause file.
+- [ ] An agent restart while an encode is stopped as busy: it stays stopped until the idle time has passed.
+- [ ] The web card in a browser (EN and PL): load, save, a bad value shows the agent's error.
+- [ ] Android app: the settings aren't in the app yet (out of scope for 1.37.0); the task card shows the agent's
+  `note` ("Waiting: the computer is busy…") as it does for other holds.
+
 ## Server tab (`plan-navigation.md` step 2, the next app; agent 1.16+ with `jobs_v2`)
 
 The owner's decision of 2026-12-06 ("maybe merge Downloads with the server"), variant A of the prototype
