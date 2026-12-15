@@ -103,7 +103,8 @@ def media_probe(req, a, qd, **_):
         "complete": a.ref_complete(qd),
         "variant": _variant_info(full, v, info, want) if v else None,
         "audio_want": want,
-        "job": a.convert.status(full), "encoder": mp_media.encoder_info()})
+        "job": a.convert.status(full), "encoder": mp_media.encoder_info(),
+        "live": a.live.for_file(full)})  # agent 1.38+: the live transcode of this file, if one runs
 
 
 def media_convert(req, a, **_):

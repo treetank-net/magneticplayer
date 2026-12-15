@@ -76,16 +76,39 @@ class MpvRemote(private val ctx: Context, val api: Api) : Remote {
     suspend fun raw(c: String, v: Any? = null) = cmd(c, v)
 }
 
+/**
+ * A note for the Remote while a Chromecast plays the server's on-the-fly transcode (agent 1.38+): how far the
+ * transcoded part reaches and how much of it is ahead of [pos]; null for anything else. `live` is the transcode's
+ * state from /api/media/live or `live` in /api/cast/status.
+ */
+fun liveNote(ctx: Context, live: JSONObject?, pos: Double): String? {
+    if (live == null || live.optString("state") == "none") return null
+    if (live.optString("state") == "error") return ctx.getString(R.string.main_note_live_error, live.optString("error").takeLast(120))
+    val to = live.optDouble("ready_to", 0.0)
+    return ctx.getString(R.string.main_note_live, clock(to), clock((to - pos).coerceAtLeast(0.0)))
+}
+
 /** Chromecast (Cast SDK session; the same one drives the notification and volume outside the app). */
 class CastRemote(private val ctx: Context) : Remote {
     override val kind = "cast"
     override val name: String get() = Cast.deviceName(ctx) ?: "Chromecast"
     private suspend fun <T> main(f: () -> T) = withContext(Dispatchers.Main) { f() }
+    // the server's live transcode state, asked at most every 2 s (the Remote reads status 4x a second)
+    @Volatile private var liveAt = 0L
+    @Volatile private var liveState: JSONObject? = null
 
-    override suspend fun status() = main {
-        Cast.state(ctx)?.let { s ->
+    override suspend fun status(): RemoteState? {
+        val (st, live) = main { Cast.state(ctx) to Cast.liveNow(ctx) }
+        if (live == null) liveState = null
+        else if (System.currentTimeMillis() - liveAt > 2_000) {
+            liveAt = System.currentTimeMillis()
+            liveState = withContext(Dispatchers.IO) { runCatching { Api.of(ctx, live.srv)?.liveStatus(live.id) }.getOrNull() } ?: liveState
+        }
+        return st?.let { s ->
+            val note = listOfNotNull(if (s.viaPhone) ctx.getString(R.string.main_note_from_phone) else null,
+                liveNote(ctx, liveState, s.pos / 1000.0)).joinToString(" · ").ifEmpty { null }
             RemoteState(s.title ?: "", s.pos / 1000.0, s.dur / 1000.0, s.playing, s.buffering,
-                volume = s.volume, muted = s.muted, note = if (s.viaPhone) ctx.getString(R.string.main_note_from_phone) else null)
+                volume = s.volume, muted = s.muted, note = note)
         }
     }
     override suspend fun setPlaying(play: Boolean) = main { Cast.setPlaying(ctx, play) }
@@ -118,7 +141,8 @@ class AgentCastRemote(private val ctx: Context, val api: Api, private val device
         RemoteState(o.optString("title"), d("pos"), d("duration"), o.optString("state") == "PLAYING",
             o.optString("state") == "BUFFERING",
             volume = if (o.optBoolean("volume_fixed")) null else o.optInt("volume"), muted = o.optBoolean("muted"),
-            note = app ?: if (!o.optBoolean("mine")) ctx.getString(R.string.main_note_other_device) else null, app = app).also { last = it }
+            note = app ?: listOfNotNull(if (!o.optBoolean("mine")) ctx.getString(R.string.main_note_other_device) else null,
+                liveNote(ctx, o.optJSONObject("live"), d("pos"))).joinToString(" · ").ifEmpty { null }, app = app).also { last = it }
     }
 
     private suspend fun cmd(c: String, v: Any? = null) = withContext(Dispatchers.IO) { api.castCmd(c, v, device) }

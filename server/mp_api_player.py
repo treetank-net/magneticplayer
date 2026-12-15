@@ -10,6 +10,9 @@ from mp_library import sidecar_subs
 
 def cast_play(req, a, **_):
     b = req.body()
+    if b.get("live"):  # agent 1.38+: transcoded while it plays (mp_live)
+        import mp_api_live
+        return req.send_json(mp_api_live.cast_live(req, a, b))
     port = req.server.server_address[1]
     t = a.ticket_urls(b, f"http://{lan_ip()}:{port}", "cast")
     subs = [{"url": x["vtt"], "lang": x["lang"]} for x in t["subs"]]
@@ -19,7 +22,12 @@ def cast_play(req, a, **_):
 
 def cast_cmd(req, a, **_):
     b = req.body()
-    return req.send_json(a.casts.control(b.get("cmd"), b.get("value"), b.get("device") or None))
+    dev = b.get("device") or None
+    sid = a.casts.hls_session(dev) if b.get("cmd") == "stop" else None
+    out = a.casts.control(b.get("cmd"), b.get("value"), dev)
+    if sid:  # stopping a live-transcoded film ends its transcode and frees its temp dir at once
+        a.live.stop(sid)
+    return req.send_json(out)
 
 
 def player_open(req, a, **_):

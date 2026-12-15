@@ -107,6 +107,50 @@ Plan and decisions: [plan-multi-server.md](plan-multi-server.md), mockups: `ux-w
   the default. Agent 1.18+ notes which of the film's tracks it took in `.mp-cast/<name>.cast.mp4.json`; the probe,
   given the phone's choice, answers whether the version still matches it (`variant.audio_match`), and the cast card
   says "Its sound: Polish · Lector" with "Prepare again with English · Original" when it doesn't (plan G3).
+- **Casting with on-the-fly transcoding** (agent 1.38+, `server/mp_live.py`, `mp_api_live.py`,
+  `features.live_transcode`): when a Chromecast can't play a file (AV1 on a Chromecast with Google TV), "Play now
+  (transcoding)" starts playing within seconds instead of waiting for "Prepare", which stays as the secondary choice
+  ("Prepare full version": a copy that later plays with no load).
+  - **HLS, VOD playlist of the whole film.** ffmpeg writes MPEG-TS segments (H.264 + AAC stereo) of fixed 4 s, but the
+    receiver gets the agent's own playlist with every segment of the film and `#EXT-X-ENDLIST`. Google's receiver
+    treats a playlist without ENDLIST as live (starts at the live edge, seeks only in the newest window); with a VOD
+    list it shows the film's real length and time, and the Remote and the cast card need no offset arithmetic.
+  - **Segment n always starts at n·4 s.** Keyframes are forced at every multiple of 4 s
+    (`-force_key_frames expr:gte(t,n_forced*4)`, plus `-forced-idr 1` on NVENC), and a run started at segment n uses
+    `-ss n·4 -start_number n -output_ts_offset n·4`. So segments from different runs fit one playlist. A run from
+    the start cuts at the source's first frame time + 4n (0.1 s in the test files) while a run started by a seek cuts
+    exactly at 4n: at most a ~0.1 s overlap where runs meet, invisible in playback.
+  - **Seeking.** A request for a segment that's already there is served at once (seeking back costs nothing). One that
+    ffmpeg will reach within 8 segments waits for it (up to 25 s, then 503 with `Retry-After`, the receiver retries).
+    One further away (a seek past the transcoded part) restarts ffmpeg at that segment; a late request for an older
+    segment doesn't pull ffmpeg back. Two failures at the same place within 30 s turn the session into `error`.
+    A seek back that leaves a gap ahead (the part between it and a later run isn't made) starts ffmpeg at the gap
+    before the receiver gets there (not within 15 s of a new run, so a request still in flight from before a seek
+    doesn't pull it back), and that run ends when it reaches the later run's segments. The playlist leaves out a
+    tail of under 0.5 s past the last full segment: a container's length often runs a few ms past the last frame
+    (420.008 s, last frame before 420) and ffmpeg makes no segment of it; a run that ends cleanly one or two
+    segments short of the list marks the film's real end there (no restart loop at the end).
+  - **Load and disk.** Video is always encoded with the best H.264 encoder mp_media found (NVENC on jmpc); decoding
+    a codec the card can't (AV1 on a GTX 970) runs on the processor. ffmpeg runs under `nice -n 10` and
+    `ionice -c2 -n7`, not the `nice 19` + idle I/O of background encodes: a live stream must not starve behind the
+    archive encoder, and mp_idle pauses that encoder anyway while the agent reports `busy() == "stream"`. ffmpeg
+    stops (SIGSTOP) 300 s ahead of what the receiver asks for and goes on under 200 s, so a paused film doesn't keep
+    cores busy; segments more than 900 s behind are deleted. Starting needs 2 GiB free in the cache.
+  - **Temp dir and cleanup.** One session per server (a new film or audio track ends the old one), each in its own
+    dir under `$XDG_CACHE_HOME/magneticplayer/live/<id>/` (Windows: `%LOCALAPPDATA%\magneticplayer\cache\live`),
+    never next to the film. The dir is removed on stop (also when the cast is stopped with `/api/cast/cmd stop`),
+    after 30 min without a request, and at agent start.
+  - **Agent restart.** ffmpeg runs detached in its own systemd scope (mp_detached, `magneticplayer-ffmpeg-*`), so a
+    restart doesn't cut the film. At start the agent adopts a session used in the last 10 min (its ticket URLs stay
+    valid: tickets are signed with the stored secret) and removes older ones. On Windows/macOS without systemd the
+    detached keeper is the same as for background encodes.
+  - **Tickets.** The Chromecast gets `/hls/<id>/<ticket>/index.m3u8`; the ticket sits in the path, so the relative
+    segment URIs in the playlist carry it too. Scope `h:<id>` (one session), 12 h. No bearer token reaches the device.
+  - **Audio and subtitles.** One audio track, picked by the same `pick_audio` as "Prepare" (the phone's remembered
+    choice, else Polish, else the default). Later: every track as an HLS audio rendition (`EXT-X-MEDIA`), so the
+    receiver can switch. Subtitles are the same WebVTT side tracks as a direct cast.
+  - Not yet: the phone's own player doesn't use the live stream (it plays the original itself), and the TV queue
+    ("Next episode" on a Chromecast) casts the next episode as is.
 - **DLNA TVs** (`Dlna.kt`): SSDP M-SEARCH (MediaRenderer), then SOAP AVTransport: SetAVTransportURI with DIDL,
   Play, Seek, Pause, Stop. Volume via RenderingControl. Subtitles for Samsung: `sec:CaptionInfoEx` in the DIDL plus
   the `CaptionInfo.sec` header in the video response (the agent with `&cap=`, the phone on its own). The TV gets

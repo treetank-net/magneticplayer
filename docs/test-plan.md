@@ -1261,6 +1261,41 @@ API-only `busy_cores`) in `/api/config/shrink`, the web page's Library tab ("Bac
 - [ ] Android app: the settings aren't in the app yet (out of scope for 1.37.0); the task card shows the agent's
   `note` ("Waiting: the computer is busy…") as it does for other holds.
 
+## Casting with on-the-fly transcoding (agent 1.38.0 + the next app)
+
+A Chromecast that can't play a file (AV1 on the Chromecast with Google TV) gets HLS made while it plays: "Play now
+(transcoding)" first, "Prepare full version" second (`docs/architecture.md`).
+- [x] Unit tests (`server/tests/test_live.py`, stub ffmpeg): start and buffer, reuse/replace, stop and idle cleanup,
+  VOD playlist (whole film, ENDLIST, a <0.5 s tail left out), waiting vs restarting at a far segment, a late request
+  not pulling ffmpeg back, throttle (SIGSTOP/SIGCONT), pruning, filling a gap after a seek back, the film's real end
+  short of the list, adoption at agent start, tickets in the path, stopping the cast ends the session (2026-12-15).
+- [x] Throwaway agent on jmpc (port 8799, own test folder, NVENC) with a 7-minute public-domain 1080p AV1 10-bit
+  cut (Sintel, made with the SVT-AV1 ffmpeg, English .srt sidecar) on the "Chromecast with Google TV 4K", via
+  `/api/cast/play` with `live: true` (2026-12-15):
+  - click to picture 10-14 s (the agent waits for 3 segments, ~1-2 s at 5-7× speed; the rest is the Cast app
+    launch), the receiver reports `application/x-mpegurl`, BUFFERED, the real length (7:00);
+  - smooth: the position advanced 10.0 s per 10 s in every sample over 3+ minutes, no 503 in the agent log;
+  - subtitles: the .srt as a WebVTT track, active (`current_subtitle_tracks [1]`);
+  - a seek past the transcoded part (0:20 → 5:40, ready to 3:00) restarted ffmpeg there, playing again in ~5 s;
+  - a seek back into the made part (→ 0:20 / 1:00) played again in 2-3 s with no restart; with a gap ahead the agent
+    started filling it within a second and stopped that run when it met the later run ("filled 192 - 340 s");
+  - the end of the film without a restart at the end (1.38.0 before the tail fix restarted ffmpeg at 420 s);
+  - "Stop" (`/api/cast/cmd stop`) ended the session: no session dir, no ffmpeg, no `magneticplayer-ffmpeg-*` unit;
+  - an agent restart during a transcode: the same ffmpeg (same PID) kept running, the session was adopted and the
+    same ticket URL served the playlist and further segments.
+- [x] Web page (EN and PL, Playwright against the throwaway agent): the cast dialog shows the device's verdict,
+  "Prepare full version" with the hint, and "▶ Play now (transcoding)" + "Play as is" per device; the Remote's
+  Chromecast card shows "Transcoding on the fly · ready up to 2:48 (2:38 ahead)" and a second bar (2026-12-15).
+- [x] Production jmpc on 1.38.0: `features.live_transcode` 4, NVENC; the Encode task untouched (2026-12-15).
+- [ ] Starting from the web page by a click (only the API call it makes was exercised) and stopping from the Remote.
+- [ ] Android app: "Play now (transcoding)" on the cast card for a Chromecast that can't play the file, the
+  "Transcoding…" status while it buffers, the Remote's note (ready up to, ahead), the Cast SDK notification, stop
+  ends the server's session (compiled only; the emulator sees no Chromecast, so it can only be tried on a phone).
+- [ ] A real archived film from the library (long, 5.1, several audio tracks: the remembered audio choice), and a
+  paused film: ffmpeg stops 300 s ahead, the session ends 30 min after the last request.
+- [ ] The archive encoder pauses while a live transcode runs (`busy() == "stream"`) and goes on after.
+- [ ] An agent restart while the Chromecast plays a live film (only checked without a Chromecast).
+
 ## Server tab (`plan-navigation.md` step 2, the next app; agent 1.16+ with `jobs_v2`)
 
 The owner's decision of 2026-12-06 ("maybe merge Downloads with the server"), variant A of the prototype
@@ -1360,6 +1395,10 @@ Remote's buttons, Play on "On the phone") shows its name in a tooltip when held 
   nobody prepared (start at once instead of waiting for the whole encode), and phones whose decoders can't take the
   file (HEVC 10-bit, AV1, the Pixel's XviD/DivX case); which phones those would be is not known yet. The servers
   already have hardware encoders (NVENC, VAAPI).
+  The owner again, 2026-12-15, now that the whole collection is being archived in AV1 (the household Chromecast
+  plays no AV1): casting an AV1 film should say it has to be prepared, and better still play at once while it is
+  transcoded, with a buffer (HLS written by ffmpeg as it goes; seeking past the transcoded part restarts it there).
+  Preparing every archived film ahead of time would eat the space the archive saves, so on-the-fly is the way.
 - [todo] Household profiles (the owner, 2026-12-06: "kinda"): separate watched marks and positions per person,
   maybe a kids' profile using the folder tags. Makes most sense together with access from outside the home.
 - [todo] Access from outside the home (the owner, 2026-12-06), with profiles and SyncPlay (watching together in

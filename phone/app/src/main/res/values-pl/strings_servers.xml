@@ -235,4 +235,13 @@
     <string name="srv_away_title">%1$s nie ma w tej sieci</string>
     <string name="srv_away_note">Nie odpowiada tu ani ten komputer, ani nic, co stoi obok niego (Chromecast, telewizor), więc aplikacja go nie odpytuje, dopóki telefon nie zmieni sieci.</string>
     <string name="srv_check_again">Sprawdź ponownie</string>
+    <!-- casting with on-the-fly transcoding (agent 1.38+) -->
+    <string name="srv_live_play">Odtwórz teraz (z przekodowaniem)</string>
+    <string name="srv_live_play_on">Odtwórz teraz na %1$s (z przekodowaniem)</string>
+    <string name="srv_live_hint">Rusza po kilku sekundach: komputer przekodowuje film w trakcie oglądania (w tym czasie zajmuje procesor i kartę graficzną).</string>
+    <string name="srv_prepare_full">Przygotuj pełną wersję (%1$s)</string>
+    <string name="srv_prepare_full_hint">Kopia obok filmu, gotowa po kilku minutach, potem gra bez obciążania komputera.</string>
+    <string name="srv_live_running">Przekodowanie na bieżąco · gotowe do %1$s</string>
+    <string name="srv_live_buffering">Przekodowuję dla telewizora, buforuję… gotowe %1$d s</string>
+    <string name="srv_live_failed">Przekodowanie nie wyszło: %1$s</string>
 </resources>

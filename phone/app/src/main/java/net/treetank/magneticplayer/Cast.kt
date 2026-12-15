@@ -57,6 +57,7 @@ import com.google.android.gms.cast.framework.media.RemoteMediaClient
 import com.google.android.gms.cast.framework.media.widget.ExpandedControllerActivity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -84,8 +85,9 @@ class MpCastOptions : OptionsProvider {
 /** Full-screen Chromecast controls from the Cast SDK (slider, subtitles, pause). */
 class CastControlsActivity : ExpandedControllerActivity()
 
-/** A Chromecast visible on the network (MediaRouter route). */
-data class CastTarget(val id: String, val name: String, val desc: String)
+/** A Chromecast visible on the network (MediaRouter route). [live]: send it the server's on-the-fly transcode (HLS,
+ *  agent 1.38+) instead of the file, for a Chromecast that can't play the file itself. */
+data class CastTarget(val id: String, val name: String, val desc: String, val live: Boolean = false)
 
 /** Subtitles for the screen: the original (mpv) and WebVTT (Chromecast reads only VTT). */
 data class SubSrc(val name: String, val lang: String, val url: String, val vtt: String?, val default: Boolean = true)
@@ -95,7 +97,9 @@ data class MediaSrc(val url: String, val title: String, val subs: List<SubSrc>, 
                     /** type forced by the server ("for Chromecast" version = video/mp4) */
                     val contentType: String? = null,
                     /** false = the subtitles go along but none is turned on (the user's last choice was "Off") */
-                    val subsOn: Boolean = true) {
+                    val subsOn: Boolean = true,
+                    /** the server's live transcode this URL plays (agent 1.38+), for its state on the Remote */
+                    val liveId: String? = null) {
     /**
      * The subtitles picked last in the player ([Settings.subChoice]) first, so the screen turns them on (it turns on the
      * first one): that language's version in use, then its others, then the rest as they were. "off": none on.
@@ -118,6 +122,21 @@ object Cast {
     private var currentUrl: String? = null
     private var viaPhone = false
     private var listening: RemoteMediaClient? = null
+    /** The live transcode we cast last: (server key, session id, playlist URL). */
+    data class Live(val srv: String, val id: String, val url: String)
+    @Volatile var live: Live? = null
+        private set
+
+    /** The live transcode the Chromecast plays now, or null (it plays something else). */
+    fun liveNow(ctx: Context): Live? = live?.takeIf { session(ctx)?.remoteMediaClient?.mediaInfo?.contentId == it.url }
+
+    /** Ends the server's transcode when nothing plays it any more (the server also ends it after 30 min idle). */
+    private fun endLive(ctx: Context, keep: String? = null) {
+        val l = live ?: return
+        if (l.id == keep) return
+        live = null
+        Screens.ui.launch(Dispatchers.IO) { runCatching { Api.of(ctx, l.srv)?.liveStop(l.id) } }
+    }
 
     private val selector: MediaRouteSelector by lazy {
         MediaRouteSelector.Builder()
@@ -232,6 +251,8 @@ object Cast {
         }
         // the previous phone sharing is no longer needed
         if (viaPhone && !src.viaPhone) ShareService.stop(ctx)
+        endLive(ctx, keep = src.liveId)
+        if (src.liveId != null) live = Live(ref.srv, src.liveId, src.url)
         current = ref; currentUrl = src.url; viaPhone = src.viaPhone
         if (listening !== client) {
             listening?.removeProgressListener(progress)
@@ -292,7 +313,7 @@ object Cast {
             listening?.removeProgressListener(progress)
             listening?.unregisterCallback(statusCb)
             listening = null
-            app?.let { if (viaPhone) ShareService.stop(it) }
+            app?.let { if (viaPhone) ShareService.stop(it); endLive(it) }
             current = null; currentUrl = null; viaPhone = false
         }
         override fun onSessionStarted(s: CastSession, id: String) {}

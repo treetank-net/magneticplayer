@@ -146,6 +146,11 @@ const T = {
     videoSame: "video unchanged", videoVia: enc => "video: " + enc, audioSame: "audio unchanged", audioAac: "audio → AAC",
     preparing: "Preparing", prepare: "Prepare a Chromecast version", downloadFirst: "It has to finish downloading first.",
     toCast: "To Chromecast: ", playingOn: name => "Playing on " + name, play: "▶ Play",
+    playLive: "▶ Play now (transcoding)", playAsIs: "Play as is", prepareFull: "Prepare full version",
+    liveHint: "Play now: the computer transcodes the film while it plays; it starts after a few seconds of buffer and keeps the processor and graphics card busy meanwhile. Prepare full version: a copy next to the film, ready in minutes, that later plays with no load.",
+    liveBuffering: "Starting the transcode, buffering…",
+    liveOn: (to, ahead) => `Transcoding on the fly · ready up to ${to}` + (ahead ? ` (${ahead} ahead)` : ""),
+    liveFailed: "Transcoding failed: ",
     noCasts: "No Chromecast found on this network.",
     notMagnet: "That's not a magnet link", added: "Added to downloads", download: "Download",
     sequential: " sequential download (watch while downloading)", afterLabel: "after download: ", afterTitle: "After download",
@@ -238,6 +243,11 @@ const T = {
     videoSame: "obraz bez zmian", videoVia: enc => "obraz: " + enc, audioSame: "dźwięk bez zmian", audioAac: "dźwięk → AAC",
     preparing: "Przygotowuję", prepare: "Przygotuj wersję dla Chromecasta", downloadFirst: "Najpierw musi się pobrać w całości.",
     toCast: "Na Chromecasta: ", playingOn: name => "Gra na " + name, play: "▶ Odtwórz",
+    playLive: "▶ Odtwórz teraz (z przekodowaniem)", playAsIs: "Odtwórz bez zmian", prepareFull: "Przygotuj pełną wersję",
+    liveHint: "Odtwórz teraz: komputer przekodowuje film w trakcie oglądania; rusza po kilku sekundach bufora i w tym czasie zajmuje procesor i kartę graficzną. Przygotuj pełną wersję: kopia obok filmu, gotowa po kilku minutach, potem gra bez obciążenia.",
+    liveBuffering: "Ruszam z przekodowaniem, buforuję…",
+    liveOn: (to, ahead) => `Przekodowanie na bieżąco · gotowe do ${to}` + (ahead ? ` (${ahead} zapasu)` : ""),
+    liveFailed: "Przekodowanie nie wyszło: ",
     noCasts: "Nie widzę żadnego Chromecasta w tej sieci.",
     notMagnet: "To nie jest magnet link", added: "Dodano do pobierania", download: "Pobierz",
     sequential: " pobieranie po kolei (można oglądać w trakcie)", afterLabel: "po pobraniu: ", afterTitle: "Po pobraniu",
@@ -520,10 +530,27 @@ const CastUi = (() => {
   function open(ref) {
     const devs = h("div", {}, h("p", { class: "muted" }, tr("findingCasts")));
     const fmt = h("div", { style: "margin-bottom:10px" }, h("p", { class: "muted" }, tr("checkingFormat")));
-    let timer = null;
+    let timer = null, pd = null, list = null;
+    // agent 1.38+: a Chromecast that can't play the file gets it transcoded on the fly (HLS) as the first choice
+    const live = () => !!info?.features?.live_transcode && pd?.ffmpeg && !pd.variant && pd.complete;
+    const needs = d => { const per = pd?.cast_devices || [];
+      const x = per.find(y => y.id === d.id); return x ? x.verdict !== "ok" : per.length ? false : pd?.cast?.verdict !== "ok"; };
+    const play = (d, body) => act(async () => { await api("/api/cast/play", { ...ref, device: d.id, ...body }); $("#dlg").close(); setTab("remote"); },
+      tr(body.live ? "liveBuffering" : "playingOn", d.name));
+    function drawDevs() {
+      if (!list) return;
+      put(devs, list.length ? list.map(d => h("div", { class: "row" },
+        h("span", { class: "grow", style: live() && needs(d) ? "flex-basis:100%" : "" }, d.name, h("span", { class: "muted" }, " · " + (d.label || d.model || ""))),
+        live() && needs(d)
+          ? [h("button", { class: "btn primary", onclick: () => play(d, { live: true }) }, tr("playLive")),
+             h("button", { class: "btn", onclick: () => play(d, {}) }, tr("playAsIs"))]
+          : h("button", { class: "btn primary", onclick: () => play(d, {}) }, tr("play"))))
+        : h("p", { class: "muted" }, tr("noCasts")));
+    }
     async function probe() {
       let d;
-      try { d = await api("/api/media/probe?" + refQuery(ref)); } catch (e) { put(fmt, h("p", { class: "err" }, e.message)); return; }
+      try { d = pd = await api("/api/media/probe?" + refQuery(ref)); } catch (e) { put(fmt, h("p", { class: "err" }, e.message)); return; }
+      drawDevs();
       if (!d.ffmpeg) { put(fmt, h("p", { class: "muted" }, tr("noFfmpeg"))); return; }
       const c = d.cast, j = d.job, rows = [], per = d.cast_devices || [];
       // the agent knows our Chromecasts' models: a rating for each, and "Prepare" only when one has trouble
@@ -542,9 +569,10 @@ const CastUi = (() => {
         } else if (need) {
           if (j && j.state === "error") rows.push(h("p", { class: "err" }, tr("failed") + j.error));
           const how = (c.video_copy ? tr("videoSame") : tr("videoVia", d.encoder?.label || "?")) + ", " + (c.audio_copy ? tr("audioSame") : tr("audioAac"));
-          rows.push(h("button", { class: "btn primary", disabled: !d.complete,
-            onclick: () => act(() => api("/api/media/convert", ref), tr("preparing")).then(probe) }, tr("prepare")),
+          rows.push(h("button", { class: live() ? "btn" : "btn primary", disabled: !d.complete,
+            onclick: () => act(() => api("/api/media/convert", ref), tr("preparing")).then(probe) }, tr(live() ? "prepareFull" : "prepare")),
             h("p", { class: "muted" }, d.complete ? how : tr("downloadFirst")));
+          if (live()) rows.push(h("p", { class: "muted" }, tr("liveHint")));
         }
       }
       put(fmt, rows);
@@ -553,10 +581,7 @@ const CastUi = (() => {
     }
     openDialog(tr("toCast") + (ref.title || ""), [fmt, devs], () => clearTimeout(timer));
     probe();
-    api("/api/cast/devices").then(list => put(devs, list.length ? list.map(d => h("div", { class: "row" },
-      h("span", { class: "grow" }, d.name, h("span", { class: "muted" }, " · " + (d.label || d.model || ""))),
-      h("button", { class: "btn primary", onclick: () => act(async () => { await api("/api/cast/play", { ...ref, device: d.id }); $("#dlg").close(); setTab("remote"); }, tr("playingOn", d.name)) }, tr("play"))))
-      : h("p", { class: "muted" }, tr("noCasts"))), e => put(devs, h("p", { class: "err" }, e.message)));
+    api("/api/cast/devices").then(l => { list = l; drawDevs(); }, e => put(devs, h("p", { class: "err" }, e.message)));
   }
   return { open };
 })();
@@ -798,11 +823,11 @@ const Remote = (() => {
     const ccmd = (c, value) => act(() => api("/api/cast/cmd", value === undefined ? { cmd: c } : { cmd: c, value })).then(poll);
     els.cast = h("div", { class: "card", hidden: true });
     els.castTitle = h("div", { class: "name" }); els.castPos = h("p", { class: "muted" });
-    els.castBar = h("div");
+    els.castBar = h("div"); els.castLive = h("p", { class: "muted" });
     els.castPlay = h("button", { class: "btn big primary", onclick: () => ccmd("toggle") }, "⏯");
     els.castVol = [h("button", { class: "btn", onclick: () => ccmd("volume", Math.max(0, (cst?.volume || 0) - 5)) }, "🔉"),
       h("button", { class: "btn", onclick: () => ccmd("volume", Math.min(100, (cst?.volume || 0) + 5)) }, "🔊")];
-    put(els.cast, h("p", { class: "muted" }, "Chromecast"), els.castTitle, els.castBar, els.castPos,
+    put(els.cast, h("p", { class: "muted" }, "Chromecast"), els.castTitle, els.castBar, els.castPos, els.castLive,
       h("div", { class: "row controls" },
         h("button", { class: "btn big", onclick: () => ccmd("seek_rel", -10) }, "↺10"), els.castPlay,
         h("button", { class: "btn big", onclick: () => ccmd("seek_rel", 30) }, "30↻"),
@@ -842,11 +867,18 @@ const Remote = (() => {
     els.cast.hidden = !cst?.active;
     if (cst?.active) {
       els.castTitle.textContent = (cst.title || "") + " · " + cst.device;
-      put(els.castBar, cst.duration ? bar(cst.pos / cst.duration) : null);
+      // a live transcode adds a second, thin bar: how far the transcoded part reaches
+      put(els.castBar, cst.duration ? bar(cst.pos / cst.duration) : null,
+        cst.live && cst.duration ? h("div", { style: "opacity:.5;margin-top:2px" }, bar(cst.live.ready_to / cst.duration, true)) : null);
       els.castPos.textContent = `${clock(cst.pos)} / ${clock(cst.duration || 0)} · ${cst.state} · ` +
         (cst.volume_fixed ? tr("volTv") : tr("vol", cst.volume));
       els.castVol.forEach(b => b.hidden = !!cst.volume_fixed);
       els.castPlay.textContent = cst.state === "PLAYING" ? "⏸" : "▶";
+      // agent 1.38+: transcoded on the fly; how far the transcoded part reaches past the Chromecast's position
+      const lv = cst.live;
+      els.castLive.hidden = !lv;
+      if (lv) els.castLive.textContent = lv.state === "error" ? tr("liveFailed") + (lv.error || "")
+        : tr("liveOn", clock(lv.ready_to), lv.ready_to > cst.pos ? clock(lv.ready_to - cst.pos) : "");
     }
     const running = st && st.running && !st.idle;
     els.idle.hidden = running; els.panel.hidden = !running;

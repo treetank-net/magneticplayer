@@ -26,6 +26,7 @@ import urllib.request
 from email.utils import formatdate
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import mp_live
 import mp_media
 import mp_platform as platform
 from mp_cast import Casts, CastError
@@ -71,7 +72,7 @@ import mp_subfiles
 import mp_watch
 import mp_where
 
-VERSION = "1.37.0"
+VERSION = "1.38.0"
 API_LEVEL = 2  # /api/info: id, features, power; device tokens, tickets, player/open with a url
 
 
@@ -79,12 +80,12 @@ API_LEVEL = 2  # /api/info: id, features, power; device tokens, tickets, player/
 # stay closed to guests until someone deliberately adds them here.
 GUEST_ALLOWED = {
     "GET": ("/api/info", "/api/announce", "/api/app/version", "/app/MagneticPlayer.apk", "/api/library",
-            "/api/library/browse", "/api/library/episodes", "/api/library/segments", "/api/library/search", "/api/library/cover", "/lib/", "/media/", "/sub", "/api/subs/list", "/api/subs/job", "/api/media/probe", "/api/media/title",
+            "/api/library/browse", "/api/library/episodes", "/api/library/segments", "/api/library/search", "/api/library/cover", "/lib/", "/media/", "/sub", "/api/subs/list", "/api/subs/job", "/api/media/probe", "/api/media/title", "/api/media/live",
             "/api/media/converts", "/api/jobs", "/api/player/status", "/api/cast/status", "/api/cast/devices",
             "/api/renderers", "/api/torrents"),
     "POST": ("/api/media/ticket", "/api/player/open", "/api/player/cmd", "/api/cast/play", "/api/cast/cmd",
              "/api/subs/search", "/api/subs/download", "/api/subs/job/stop", "/api/system/screen_on", "/api/wake",
-             "/api/media/convert"),
+             "/api/media/convert", "/api/media/live", "/api/media/live/stop"),
 }
 
 
@@ -124,6 +125,8 @@ class App:
         self.devices = Devices(os.path.join(CONFIG_DIR, "devices.json"), cfg["token"])
         self._subs_ok = None
         self.convert = mp_media.Converter(log, os.path.join(CONFIG_DIR, "encodes"))
+        # casting with on-the-fly transcoding (HLS, agent 1.38+): at most one; a fresh one survives a restart
+        self.live = mp_live.Live(log)
         self.renderers = mp_renderers.Renderers(os.path.join(CONFIG_DIR, "renderers.json"), log)
         self.casts = Casts(log, self.renderers)
         # announcing "what is playing" between remotes (LAN multicast): this server's mpv + a list from others for the page
@@ -493,6 +496,8 @@ class App:
         with self.stream_lock:
             if self.streams or time.time() - self.stream_last < 300:
                 return "stream"
+        if self.live.busy():
+            return "stream"
         if any(j["state"] == "queued" for j in self.convert.all()):
             return "conversion"
         if self.tasks.busy():
@@ -619,6 +624,9 @@ class App:
                 # the "for Chromecast" version: encoder name (hardware or CPU) or None (no ffmpeg)
                 "transcode": mp_media.encoder_label(mp_media.encoder_info()),
                 "transcode_hw": bool((mp_media.encoder_info() or {}).get("hw")),
+                # casting with on-the-fly transcoding: /api/media/live, /hls/…, "live" in /api/cast/play (agent 1.38+);
+                # the value is the segment length in seconds
+                "live_transcode": mp_live.SEG if mp_media.encoder_info() else 0,
                 "upload": self.uploads.available(),  # PUT /api/upload/<id> (mp_upload.py)
                 "install": self.installs.available(),  # /api/install/* and /i/<code> (mp_install.py)
                 "access_requests": True,  # /api/access/* (mp_access.py)
@@ -929,7 +937,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def end_headers(self):
         # files (video, subtitles) are also read by the Chromecast receiver from another origin; without CORS it skips subtitles
-        if urllib.parse.urlsplit(self.path).path.startswith(("/media/", "/lib/", "/sub")) or self.command == "OPTIONS":
+        if urllib.parse.urlsplit(self.path).path.startswith(("/media/", "/lib/", "/sub", "/hls/")) or self.command == "OPTIONS":
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Expose-Headers", "Content-Length, Content-Range, Accept-Ranges, X-Ready-End")
         for k, v in getattr(self, "extra_headers", ()):
@@ -951,7 +959,7 @@ class Handler(BaseHTTPRequestHandler):
         # streams and uploads: a self-update and library encodes wait until they have been quiet for a while (App.busy).
         # Only requests that carry data count: the app's HEAD probes (size, X-Ready-End) keep coming every few
         # seconds while it plays from its own buffer or a downloaded copy, and would pause tasks for nothing.
-        if method == "HEAD" or not urllib.parse.urlsplit(self.path).path.startswith(("/lib/", "/media/", "/api/upload/")):
+        if method == "HEAD" or not urllib.parse.urlsplit(self.path).path.startswith(("/lib/", "/media/", "/api/upload/", "/hls/")):
             return self._dispatch(method)
         a = self.app
         with a.stream_lock:

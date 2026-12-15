@@ -193,4 +193,6 @@
     <string name="srv_seg_work_n">W tle (%1$d)</string>
     <string name="srv_seg_disks">Dyski</string>
     <string name="srv_pill_cd">Praca w tle</string>
+    <string name="main_note_live">przekodowanie na bieżąco · gotowe do %1$s (%2$s zapasu)</string>
+    <string name="main_note_live_error">przekodowanie nie wyszło: %1$s</string>
 </resources>

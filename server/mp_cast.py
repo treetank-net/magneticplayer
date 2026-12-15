@@ -7,6 +7,7 @@ state of all Chromecasts.
 """
 import glob
 import os
+import re
 import sys
 import threading
 import time
@@ -153,6 +154,9 @@ class Casts:
             "app": st.display_name if st else None, "mine": u == self.uuid,
             "title": m.title, "state": m.player_state, "pos": m.adjusted_current_time or m.current_time or 0,
             "duration": m.duration, "volume": round((st.volume_level if st else 0) * 100),
+            # this server's live transcode (mp_live) by the session in the URL, without the ticket; mp_api_live
+            # replaces it with the session's state
+            "hls": (re.search(r"/hls/([0-9a-f]{16})/", m.content_id or "") or [None, None])[1],
             "muted": bool(st and st.volume_muted),
             # fixed volume (e.g. controlled by the TV over HDMI-CEC): the volume buttons do nothing
             "volume_fixed": bool(st and st.volume_control_type == "fixed"),
@@ -166,6 +170,12 @@ class Casts:
             return {"active": False, "all": []}
         playing.sort(key=lambda x: not x["mine"])
         return {**playing[0], "all": playing}
+
+    def hls_session(self, dev_id=None):
+        """The live session (mp_live id) the Chromecast `control` would act on is playing, or None."""
+        u, c = self._pick(dev_id)
+        x = c and self._one(u, c)
+        return x.get("hls") if x else None
 
     def control(self, cmd, value=None, dev_id=None):
         u, c = self._pick(dev_id)

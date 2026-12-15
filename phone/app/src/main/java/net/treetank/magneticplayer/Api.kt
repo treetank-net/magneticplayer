@@ -1052,6 +1052,23 @@ class Api(val s: Settings, srv: Server) {
             else if (srv.hasConvertAudio) audioPref(ref)?.let { put("audio", it) }
         }))
 
+    /**
+     * Casting with on-the-fly transcoding (agent 1.38+): starts (or reuses) the server's live transcode of `ref` from
+     * `startSec` with this phone's audio choice. The answer is its state (`id`, `state`, `startable`, `ready_to`…) plus
+     * `url` (an HLS playlist with a ticket in its path) and `subs` (as a ticket's).
+     */
+    fun liveStart(ref: MediaRef, startSec: Double): JSONObject =
+        JSONObject(call("POST", "/api/media/live", ref.json().apply {
+            put("start", startSec)
+            audioPref(ref)?.let { put("audio", it) }
+        }, timeout = 20000))
+
+    /** State of a live transcode: `{id, state: running|paused|done|idle|error, ready_to, position, startable, error…}`
+     *  (`state: "none"` once it has ended). */
+    fun liveStatus(id: String): JSONObject = JSONObject(call("GET", "/api/media/live?id=${Uri.encode(id)}", timeout = 4000))
+
+    fun liveStop(id: String) { call("POST", "/api/media/live/stop", JSONObject().put("id", id), 4000) }
+
     /** Chromecast seen by the agent (any sender): `{active, device, id, app, title, state, pos, …, all: [...]}`. */
     fun castStatus(): JSONObject = JSONObject(call("GET", "/api/cast/status", timeout = 3000))
 

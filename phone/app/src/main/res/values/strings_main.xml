@@ -191,4 +191,6 @@
     <string name="srv_seg_work_n">Background (%1$d)</string>
     <string name="srv_seg_disks">Disks</string>
     <string name="srv_pill_cd">Background work</string>
+    <string name="main_note_live">transcoding on the fly · ready up to %1$s (%2$s ahead)</string>
+    <string name="main_note_live_error">transcoding failed: %1$s</string>
 </resources>

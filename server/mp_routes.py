@@ -20,6 +20,7 @@ import mp_api_access as access
 import mp_api_catalog as catalog
 import mp_api_config as config
 import mp_api_library as library
+import mp_api_live as live
 import mp_api_media as media
 import mp_api_player as player
 import mp_api_subs as subs
@@ -29,7 +30,7 @@ import mp_api_torrents as torrents
 import mp_api_watch as watch
 
 TYPES = {"hex": "[0-9a-fA-F]+", "int": r"\d+", "id8": "[0-9a-f]{8}", "id16": "[0-9a-f]{16}",
-         "code": "[A-Za-z0-9-]{4,12}", "path": ".+", "rest": ".*", "tail": "(?:/.*)?"}
+         "code": "[A-Za-z0-9-]{4,12}", "ticket": r"[0-9]+\.[0-9a-f]+", "hlsname": r"index\.m3u8|s\d{5}\.ts", "path": ".+", "rest": ".*", "tail": "(?:/.*)?"}
 PUBLIC = {"public": True}
 
 
@@ -67,6 +68,8 @@ ROUTES = [
     ("*", "/.well-known/oauth-<rest:rest>", access.mcp, PUBLIC),
     ("*", "/oauth/<rest:rest>", access.mcp, PUBLIC),
     ("*", "/mcp", access.mcp, PUBLIC),
+    # live transcode for a Chromecast (agent 1.38+): the ticket is in the path, the handler checks it
+    (("GET", "HEAD"), "/hls/<sid:id16>/<tk:ticket>/<name:hlsname>", live.hls, PUBLIC),
     (("GET", "PUT"), "/api/upload/<rest:rest>", library.upload, {}),
     ("GET", "/api/info", system.info, {}),
     ("GET", "/api/access/requests", access.access_requests, {}),
@@ -87,7 +90,10 @@ ROUTES = [
     ("POST", "/api/cast/play", player.cast_play, {}),
     ("GET", "/api/announce", call("announce.list"), {}),
     ("GET", "/api/renderers", call("renderers.casts"), {}),
-    ("GET", "/api/cast/status", call("casts.status"), {}),
+    ("GET", "/api/cast/status", live.cast_status, {}),
+    ("POST", "/api/media/live", live.live_start, {}),
+    ("GET", "/api/media/live", live.live_status, {}),
+    ("POST", "/api/media/live/stop", live.live_stop, {}),
     ("POST", "/api/cast/cmd", player.cast_cmd, {}),
     ("GET", "/api/app/version", system.app_version, {}),
     (("GET", "HEAD"), "/app/MagneticPlayer.apk", system.app_apk, {}),

@@ -132,16 +132,52 @@ object Screens {
             TvQueue.sent(ctx, "screen", ref, TvQueue.Target.Screen(screenKey), next)
         }
 
-    /** Plays `ref` on a Chromecast (Google's default receiver, subtitles as WebVTT). */
+    /** Plays `ref` on a Chromecast (Google's default receiver, subtitles as WebVTT); [CastTarget.live]: the server's
+     *  on-the-fly transcode instead of the file. */
     suspend fun cast(ctx: Context, ref: MediaRef, target: CastTarget, startSec: Double?, ask: (suspend (String) -> Boolean)? = null,
                      next: List<MediaRef.InLibrary>? = null, onStatus: (String) -> Unit) {
-        val src = withContext(Dispatchers.IO) { source(ctx, ref, onStatus, variant = "cast", ask = ask) }
-        onStatus(ctx.getString(R.string.srv_connecting_to, target.name))
         val start = startSec ?: savedStart(ctx, ref)
+        val src = withContext(Dispatchers.IO) {
+            if (target.live) liveSource(ctx, ref, start ?: 0.0, onStatus, ask)
+            else source(ctx, ref, onStatus, variant = "cast", ask = ask)
+        }
+        onStatus(ctx.getString(R.string.srv_connecting_to, target.name))
         Cast.play(ctx, target, ref, src, ((start ?: 0.0) * 1000).toLong())
         Pilot.started(ctx, "cast")
         Settings(ctx).lastTv = target.name
-        TvQueue.sent(ctx, "cast", ref, TvQueue.Target.Chromecast(target), next)
+        TvQueue.sent(ctx, "cast", ref, TvQueue.Target.Chromecast(target.copy(live = false)), next)
+    }
+
+    /**
+     * The server transcodes `ref` while it plays (agent 1.38+): starts it from `startSec` and waits for a short buffer
+     * (the agent says `startable` at ~12 s of picture, at most a minute), then the playlist goes to the Chromecast.
+     * Subtitles as for a ticket (sidecar files as WebVTT).
+     */
+    private suspend fun liveSource(ctx: Context, ref: MediaRef, startSec: Double, onStatus: (String) -> Unit,
+                                   ask: (suspend (String) -> Boolean)?): MediaSrc {
+        val api = Api.of(ctx, ref.srv) ?: throw ApiException(ctx.getString(R.string.srv_file_server_gone))
+        api.ensureAwake(onStatus)
+        ensureChosenSubs(ctx, ref, ask, embeddedCounts = false, onStatus)
+        var o = api.liveStart(ref, startSec)
+        val id = o.getString("id")
+        val url = o.getString("url")
+        val subsJson = o.optJSONArray("subs")
+        val until = System.currentTimeMillis() + 60_000
+        while (!o.optBoolean("startable") && System.currentTimeMillis() < until) {
+            if (o.optString("state") == "error" || o.optString("state") == "none")
+                throw ApiException(ctx.getString(R.string.srv_live_failed, o.optString("error").takeLast(160)))
+            onStatus(ctx.getString(R.string.srv_live_buffering,
+                (o.optDouble("ready_to", startSec) - o.optDouble("start", startSec)).coerceAtLeast(0.0).toInt()))
+            delay(500)
+            o = api.liveStatus(id)
+        }
+        val subs = (0 until (subsJson?.length() ?: 0)).map { i ->
+            subsJson!!.getJSONObject(i).let { x ->
+                SubSrc(x.optString("name"), x.optString("lang"), x.getString("url"), x.optString("vtt").ifEmpty { null },
+                    x.optBoolean("default", '/' !in x.optString("name")))
+            }
+        }
+        return MediaSrc(url, ref.title, subs, false, "application/x-mpegURL", liveId = id).forChoice(Settings(ctx).subChoice)
     }
 
     /** Plays `ref` on a DLNA TV (Samsung and others): the original file, SRT subtitles in its own way. */
@@ -275,7 +311,7 @@ fun ScreenChooser(ref: MediaRef, onPhone: (() -> Unit)?, onPick: (String) -> Uni
                 }
                 if (casts.isEmpty()) SheetRow(Icons.Filled.Cast, "Chromecast",
                     if (searching) stringResource(R.string.srv_searching_network) else stringResource(R.string.srv_no_chromecast), null, false, enabled = false) {}
-                CastFormat(ref)
+                CastFormat(ref, casts, onCast)
             }
             dlnas.forEach { d ->
                 val sub = listOfNotNull("DLNA", d.model.ifBlank { null },
@@ -287,9 +323,13 @@ fun ScreenChooser(ref: MediaRef, onPhone: (() -> Unit)?, onPick: (String) -> Uni
     }
 }
 
-/** Under the Chromecasts: whether this file will play, and "Prepare version for Chromecast" (agent 1.2+ with ffmpeg). */
+/**
+ * Under the Chromecasts: whether this file will play, and "Prepare version for Chromecast" (agent 1.2+ with ffmpeg).
+ * Agent 1.38+: for a Chromecast that can't play it, "Play now (transcoding)" first (the server transcodes while it
+ * plays, [CastTarget.live]) and "Prepare full version" second.
+ */
 @Composable
-private fun CastFormat(ref: MediaRef) {
+private fun CastFormat(ref: MediaRef, casts: List<CastTarget>, onCast: (CastTarget) -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val api = remember { Api.of(ctx, ref.srv) } ?: return
@@ -390,9 +430,27 @@ private fun CastFormat(ref: MediaRef) {
                 val enc = p.optJSONObject("encoder")?.optString("label") ?: "?"
                 val how = (if (c.optBoolean("video_copy")) stringResource(R.string.srv_video_copy) else stringResource(R.string.srv_video_enc, enc)) +
                     ", " + (if (c.optBoolean("audio_copy")) stringResource(R.string.srv_audio_copy) else stringResource(R.string.srv_audio_aac))
-                TextButton({ op(null) }, enabled = p.optBoolean("complete")) {
-                    Text(if (p.optBoolean("complete")) stringResource(R.string.srv_prepare_for_cast, how) else stringResource(R.string.srv_prepare_when_complete))
+                // the Chromecasts in the list that can't play it as it is (by name: the agent's ids aren't MediaRouter's)
+                val bad = devs.filter { it.optString("verdict") != "ok" }.map { it.optString("name") }.toSet()
+                val liveTo = if (!api.srv.hasLiveTranscode || !p.optBoolean("complete")) emptyList()
+                    else if (devs.isEmpty()) casts else casts.filter { it.name in bad }
+                p.optJSONObject("live")?.let { l ->
+                    Text(if (l.optString("state") == "error") stringResource(R.string.srv_live_failed, l.optString("error").takeLast(160))
+                        else stringResource(R.string.srv_live_running, clock(l.optDouble("ready_to", 0.0))), style = small,
+                        color = if (l.optString("state") == "error") MaterialTheme.colorScheme.error else OK_GREEN)
                 }
+                liveTo.forEach { t ->
+                    Button({ onCast(t.copy(live = true)) }) {
+                        Text(if (liveTo.size == 1 && casts.size == 1) stringResource(R.string.srv_live_play) else stringResource(R.string.srv_live_play_on, t.name))
+                    }
+                }
+                if (liveTo.isNotEmpty()) Text(stringResource(R.string.srv_live_hint), style = small, color = muted)
+                TextButton({ op(null) }, enabled = p.optBoolean("complete")) {
+                    Text(if (!p.optBoolean("complete")) stringResource(R.string.srv_prepare_when_complete)
+                        else if (liveTo.isNotEmpty()) stringResource(R.string.srv_prepare_full, how)
+                        else stringResource(R.string.srv_prepare_for_cast, how))
+                }
+                if (liveTo.isNotEmpty()) Text(stringResource(R.string.srv_prepare_full_hint), style = small, color = muted)
             }
         }
         err?.let { Text(it, style = small, color = MaterialTheme.colorScheme.error) }
