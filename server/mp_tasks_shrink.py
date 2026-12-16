@@ -658,7 +658,7 @@ class ShrinkMixin:
             e = det.get(enc) or det.get("cpu")
             if not e:
                 raise TaskError(T("this server's ffmpeg has no AV1 encoder", "ffmpeg na tym serwerze nie ma kodera AV1"))
-            pre, vfx, vargs = mp_media.av1_cmd(e, pr["cq"] if e["hw"] else pr["crf"])
+            pre, vfx, vargs = mp_media.av1_cmd(e, pr["cq"] if e["hw"] else pr["crf"], self.cfg.get("av1_preset"))
             cmd[6:6] = mp_media.input_pre(pre, full)
             cmd += ["-vf", f"{vf},{vfx}", *vargs]
             if e["encoder"] == "libsvtav1" and (lp := mp_idle.svt_lp(len(cap or ()))):

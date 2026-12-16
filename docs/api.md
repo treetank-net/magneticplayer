@@ -228,7 +228,8 @@ kinds `shrink`, `tidy`, `trash` and `move` take a `scope` too, which filters the
   at the file's own size. Old formats are included (items with `old_format`, allowed to grow as in `modernize`), and
   so is a file going to an older codec on purpose (`compat`, e.g. HEVC → H.264 for a TV). The three quality names
   are the same for every codec: x265 CRF 20/24/27 (NVENC CQ 23/27/30), x264 CRF 18/21/24, AV1 CRF 26/32/38 (SVT-AV1
-  `-preset 8`, or libaom `-cpu-used 6 -row-mt 1` where SVT-AV1 is missing; `av1_nvenc` CQ 28/33/38 on RTX 40xx).
+  `-preset 8`, or `av1_preset` from config.json, agent 1.38.2+, until the time/quality/space choice of
+  `docs/plan-archive-tradeoff.md` replaces it; or libaom `-cpu-used 6 -row-mt 1` where SVT-AV1 is missing; `av1_nvenc` CQ 28/33/38 on RTX 40xx).
   AV1 encoders are looked for on the first `encode` plan with `codec: "av1"` (a trial of up to a minute), not at
   start; a server whose ffmpeg has no encoder for the codec fails the plan. Items carry `to_codec`, `to_height`,
   `q`; the result adds `codec` and `run_hours` (the window; `hours` stays the video's length, as in every encode

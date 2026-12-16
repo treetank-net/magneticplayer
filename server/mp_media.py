@@ -193,11 +193,14 @@ _av1 = None
 _av1_lock = threading.Lock()
 
 
-def _av1_args(name, q):
-    """Encoder arguments of an AV1 encoder for quality `q` (CRF 0-63 on the processor, CQ on the graphics card)."""
+def _av1_args(name, q, preset=None):
+    """Encoder arguments of an AV1 encoder for quality `q` (CRF 0-63 on the processor, CQ on the graphics card).
+    `preset`: SVT-AV1's speed (`av1_preset` in config.json, agent 1.38.2+; 8 when unset)."""
     if name == "av1_nvenc":
         return ["-c:v", name, "-preset", "p6", "-tune", "hq", "-rc", "vbr", "-cq", str(q), "-b:v", "0", *AV1_GOP]
-    extra = next((a for n, _, a in AV1_CPU if n == name), [])
+    extra = list(next((a for n, _, a in AV1_CPU if n == name), []))
+    if name == "libsvtav1" and preset is not None:
+        extra[extra.index("-preset") + 1] = str(int(preset))
     return ["-c:v", name, *extra, "-crf", str(q), *(["-b:v", "0"] if name == "libaom-av1" else []), *AV1_GOP]
 
 
@@ -230,9 +233,9 @@ def av1_info():
     return _av1
 
 
-def av1_cmd(enc, q):
+def av1_cmd(enc, q, preset=None):
     """(input options, filter suffix, video codec arguments) of a detected AV1 encoder for quality `q`."""
-    return enc["pre"], enc["vf"], _av1_args(enc["encoder"], q)
+    return enc["pre"], enc["vf"], _av1_args(enc["encoder"], q, preset)
 
 
 _probes = {}

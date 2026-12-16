@@ -151,3 +151,18 @@ class Command(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Av1PresetTest(unittest.TestCase):
+    """`av1_preset` in config.json sets SVT-AV1's speed for the Encode task (1.38.2+); unset keeps -preset 8."""
+
+    def test_preset(self):
+        import mp_media
+        enc = {"encoder": "libsvtav1", "pre": [], "vf": "format=yuv420p", "hw": False}
+        args = mp_media.av1_cmd(enc, 38)[2]
+        self.assertEqual(args[args.index("-preset") + 1], "8")
+        args = mp_media.av1_cmd(enc, 38, 6)[2]
+        self.assertEqual(args[args.index("-preset") + 1], "6")
+        self.assertEqual(mp_media.AV1_CPU[0][2], ["-preset", "8"])  # the table itself is not changed
+        aom = mp_media.av1_cmd({**enc, "encoder": "libaom-av1"}, 38, 6)[2]
+        self.assertNotIn("-preset", aom)
