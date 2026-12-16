@@ -1123,6 +1123,7 @@ const Encode = (() => {
       els["s_" + k].classList.toggle("res", k === res); els["s_" + k].classList.toggle("off", !!manual);
       els["l_" + k].textContent = k === lock ? "🔒" : "🔓"; els["l_" + k].classList.toggle("on", k === lock);
       els["r_" + k].value = st[k];
+      els["r_" + k].disabled = k === lock || !!manual;  // a locked line stays put
     }
     els.v_time.textContent = fmtH(t2h(st.time)); els.v_q.textContent = "VMAF " + st.q.toFixed(0); els.v_size.textContent = bytes(s2g(st.size));
     els.u_time.textContent = res === "time" ? tr("encFromQS") : tr("encAtMostT");

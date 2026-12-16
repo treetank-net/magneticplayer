@@ -422,7 +422,8 @@ private fun TradeSlider(s: EncState, k: String, title: Int, value: String, x: Do
                     tint = if (locked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
-        Slider(x.toFloat(), { s.move(k, it.toDouble()) }, enabled = !manual,
+        // a locked line stays put: unlock it (lock another) to move it
+        Slider(x.toFloat(), { s.move(k, it.toDouble()) }, enabled = !manual && !locked,
             valueRange = range.start.toFloat()..range.endInclusive.toFloat())
         Row {
             Note(stringResource(ends.first))
