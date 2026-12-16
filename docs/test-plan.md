@@ -1953,6 +1953,7 @@ encode, the goal is no processor noise; underclocked processors (the profile fol
       sub-page (pick by hand → sliders show its result, "Back to the sliders"), "Measurements" sub-page (polls every
       5 s, pause/measure/measure again), system Back leaves a sub-page first; Preview → the plan screen without the
       processor/graphics card switch (a plan with `setting`), Start queues the task with that point and CRF
+      — owner on their phone: "looks pretty good" (2026-12-16, v1.261216.1152); the parts above not checked one by one yet
 - [ ] ETA of an AV1 p6 task no longer ~2.2× too short
 - [ ] encode with `setting` (point + CRF), `audio_fix`, `loudness`, height from `options.heights` (240/144 for a
       360p selection)
