@@ -236,6 +236,15 @@ kinds `shrink`, `tidy`, `trash` and `move` take a `scope` too, which filters the
   plan), and `encoders` lists the codec's own encoders. `run_hours` becomes the task's `hours` (agent 1.36.0: 1.35.0
   copied the video length there too, which stopped other encode tasks; such a number now counts as no window): outside them the next file waits (`note` "Waiting for its hours", `paused` true) and a running encode is
   suspended (SIGSTOP, Linux/macOS); `"to"` before `"from"` runs over midnight (22-7 = 22:00-6:59).
+  Agent 1.39+ (`features.encode_tradeoff`): `height` also takes 2160, 240 and 144; `"setting": {"point":
+  "svt:6", "q": 38}` (a point and its CRF/CQ from `/api/encode/tradeoff`) overrides `codec`, `encoder` and `quality`
+  (a point the server can't run is a 400); `"audio_fix"?: true` (`false` leaves damaged MP3/AC3 sound as it is);
+  `"loudness"?: false` (every audio track → AAC with loudness normalisation, as in Re-encode). Items add `point`,
+  `loudness`, `no_audio_fix`. The SVT-AV1 work estimate follows `av1_preset` (learned per preset, else the p8 speed
+  divided by the research ratio: before 1.39 every preset counted at p8's speed, so p6 ETAs were too short).
+  `GET /api/library/jobs`: `encode.options` adds `heights` (choices for the scope: 0 plus up to four heights below
+  its tallest file, down to 144) and `tallest`.
+
 - `{"kind": "dupes", "what": "same_files"|"same_title", "keep": "folder"|"quality"|"space"|"manual"}`: `same_files` are
   identical files (sampled hashes, hard links not counted), `same_title` the files of one catalog title (one film,
   one episode) in several copies. The result is kind `dupes` with `groups` (`files` carry `keep: true` on the copy that
@@ -341,6 +350,17 @@ trash) and `disk`. `POST /api/tasks/<id>/remove` also takes a queued task (it le
 The catalog (`/api/catalog/*` entries) adds `series` (up to two film-series Wikidata ids, P179) and their labels;
 entries cached before are fetched again once. Folders named like the layout's own (`Films/`, `Kids/`, `Teens/`, a
 decade) are looked into: their subfolders are titles, as at the top of a library folder.
+
+### Archive trade-off (agent 1.39+, `features.encode_tradeoff`)
+
+The server measures its own encoders on short pieces of the owner's films (`docs/plan-archive-tradeoff.md`) and gives
+the screen a curve of size and time per encoder point.
+
+| endpoint | what |
+|---|---|
+| `GET /api/encode/profile` | `{state: idle\|running\|waiting\|paused\|done, current, error, done_points, total_points, complete, stale: none\|hardware\|clock\|incomplete, hardware: {cpu, threads, max_cpus, clock_cap_mhz, gpu, ffmpeg, vmaf, encoders}, measured_at: {clock_cap_mhz}, families: [{id, label, hw, codec, status: measured\|calibrated\|borrowed\|research\|queued, points}], updated}`. Measuring starts 2 min after the agent starts, waits while somebody watches, and suspends a running encode for each point (task `note` "Paused for a moment: the server measures its encoders") |
+| `POST /api/encode/profile` | `{"action": "start"\|"pause"\|"reset"}` → the status above; `reset` forgets every measurement and measures again |
+| `GET /api/encode/tradeoff?scope=&height=0&only_high_bitrate=false&skip_efficient=true&skip_seeding=true` | for the files an `encode` plan would take: `files`, `size`, `hours` (video length), `px_seconds`, `threads`, `default` (`{"point": "svt:6", "vmaf": 93}`), `scope_label`, `profile` (`state`, `done_points`, `total_points`, `complete`, `stale`) and `points` `[{id, family, codec, encoder, hw, label, speed, qflag, work_s (seconds of work at this server's clock cap for the files encoded at VMAF 93), files (how many of them), status, curve: [{vmaf: 80…98, q, bytes, files}]}]`; `bytes` is counted file by file as the plan does: the picture from the model plus the sound that stays, and a file that would shrink by less than 15 % (old formats: grow by more than 25 %) at its size now. `files` at the top counts every candidate |
 
 ### Re-encode, advanced (agent 1.18.1+)
 

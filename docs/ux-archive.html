@@ -155,11 +155,13 @@
       <span class="chip" data-r="360">360p</span>
     </div>
     <div class="sub" id="ressub"></div>
+    <div class="small">Wybór zależy od plików w zakresie: „Bez zmian” i cztery wysokości poniżej najwyższego pliku (tu są pliki 4K).
+      Zakres samych seriali 360p pokaże „Bez zmian · 240p · 144p”. Niżej niż 144p nie schodzimy.</div>
 
     <div class="new">
     <div class="sec">Dźwięk</div>
     <div class="sw on" id="afix"><span>Napraw uszkodzony dźwięk<div class="sub">12 plików ma błędy w MP3/AC3: te ścieżki dostają AAC, reszta zostaje.</div></span><i></i></div>
-    <div class="sw" id="loud"><span>Wyrównaj głośność<div class="sub">Ciche dialogi, głośne wybuchy: dodatkowa ścieżka AAC obok oryginału.</div></span><i></i></div>
+    <div class="sw" id="loud"><span>Wyrównaj głośność<div class="sub">Ciche dialogi, głośne wybuchy: każda ścieżka przechodzi na AAC z wyrównaną głośnością (jak w Re-encode).</div></span><i></i></div>
     </div>
 
     <div class="new">
@@ -267,8 +269,9 @@
       przeszkodą, bo serwer przekodowuje w locie / przygotowuje wersję w tle (sprawdzone na Chromecaście z serwerem GTX 970,
       agent 1.38.1). Kto chce konkretny kodek, ma „Wybierz koder ręcznie”.</li>
     <li>„Koder: karta / procesor” też znika jako osobny wybór: karta (NVENC) to po prostu punkty na krzywej, szybkie i większe.</li>
-    <li>Rozmiar obrazu: te same pięć opcji i podpowiedzi co dziś. 4K jako granica miałoby sens tylko dla plików większych niż 4K;
-      w bibliotece takich nie ma, więc proponuję pokazać „4K” dopiero, gdy w zakresie są pliki powyżej 4K.</li>
+    <li>Rozmiar obrazu (decyzja 2026-12-16): „Bez zmian” to w praktyce sufit 4K (8K prawie się nie zdarza), a do tego cztery
+      wysokości poniżej najwyższego pliku w zakresie, z listy 2160/1080/720/480/360/240/144. Biblioteka 1080p: 720p…240p;
+      same pliki 360p: 240p i 144p. Najniżej 144p („jakość gifów” zaczyna się około 125p).</li>
     <li>Dźwięk: naprawa uszkodzonego dźwięku to dziś osobne zadanie „Napraw dźwięk”, wyrównanie głośności jest tylko w Re-encode;
       tu dochodzą do tego samego przebiegu ffmpeg (bez dodatkowego kodowania pliku).</li>
     <li>Kiedy: suwak czasu to godziny pracy; okno godzin przelicza je na dni w kalendarzu.</li>

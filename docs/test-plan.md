@@ -1934,10 +1934,20 @@ Screens approved as the prototype `docs/ux-archive.html` (2026-12-16). Owner wis
 offers only heights below the tallest file of the selection (down to 144p, "unchanged" is in practice a 4K ceiling);
 no "must play on" filter (background/live transcoding covers TVs without AV1); measuring may pause the running
 encode, the goal is no processor noise; underclocked processors (the profile follows the clock cap).
-- [ ] profile on jmpc: ~7 points × 4 samples, the running encode paused only for each point and resumed after;
-      `GET /api/encode/profile` shows hardware, clock cap, encoders measured / from research
+- [x] profile on jmpc: 6 points × 4 samples, the running encode paused only for each point and resumed after
+      (ffmpeg state `T` during a point, task note "Paused for a moment…"); `GET /api/encode/profile` shows hardware,
+      clock cap 3000 MHz, encoders measured / from research (2026-12-16, jmpc, agent 1.39.0). Found on the way:
+      VMAF paired frames by time (Matroska's 1 ms timestamps: 64 instead of 94), NVENC first measured outside
+      VMAF 93 (extrapolated to smaller than SVT p8; now CQ 30/38 bracket it), "complete" ignored sample numbers
+- [ ] the agent restarted in the very second a task starts its next file: the new agent stopped the fresh ffmpeg as
+      "no task owns" it and the file began again a minute later (seen 2026-12-16 11:33, older than 1.39; harmless,
+      a minute lost)
 - [ ] tradeoff for a scope: SVT-AV1 p6 default; numbers close to a real encode of the same files (size ± 15%,
-      time ± 25%)
+      time ± 25%). Sliders vs the plan's preview of the same setting agree (1748 vs 1749 files, 610 vs 613 GB freed,
+      jmpc, 2026-12-16); a real encode not compared yet
+- [x] web page Encode screen (Library › "Encode…", folder › "Encode this folder"): sliders with locks, picture heights
+      of the scope, sound, encoder by hand, measurements page, hours, preview → plan; in a browser against jmpc,
+      PL and EN, no JS errors (2026-12-16, headless Chrome, agent 1.39.0). "Start" not pressed (it queues a real task)
 - [ ] ETA of an AV1 p6 task no longer ~2.2× too short
 - [ ] encode with `setting` (point + CRF), `audio_fix`, `loudness`, height from `options.heights` (240/144 for a
       360p selection)

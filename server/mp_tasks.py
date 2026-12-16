@@ -63,6 +63,7 @@ from mp_tasks_facts import FactsMixin
 from mp_tasks_ops import OpsMixin
 from mp_tasks_shrink import ShrinkMixin
 from mp_tasks_reencode import ReencodeMixin
+from mp_tasks_tradeoff import TradeoffMixin
 from mp_tasks_common import (  # noqa: F401 (re-exported)
     AUDIO_CHECK_BUDGET, AUDIO_SUSPECT, ENCODERS, GPU_SIZE, LOSSLESS_AUDIO, MIN_SAVING, MIN_SIZE, MODERN, OLD_GROWTH,
     OLD_VIDEO, PLAYABLE_AUDIO, PROFILES, RESERVE, WATCHING_DAYS, companions, is_old, tree_size
@@ -128,7 +129,7 @@ def _scope_filter(res, m, roots):
             res["wasted"] = 0
 
 
-class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin, ReencodeMixin):
+class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin, ReencodeMixin, TradeoffMixin):
     def __init__(self, path, cfg, save_cfg, library, backend, watching, renderers, log):
         """watching(): files in use now, [{"path", "kind"}] with kind stream (a GET from the library or a torrent),
         probe (HEAD only: a phone playing its own copy), mpv (the computer's screen) or convert (a version for a TV);
@@ -310,6 +311,8 @@ class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin
                 "held": T("Paused", "Wstrzymane"),
                 "hours": T("Waiting for its hours", "Czeka na swoje godziny"),
                 # only when idle (1.37+): something else uses the computer, or it hasn't been idle long enough yet
+                "profiling": T("Paused for a moment: the server measures its encoders",
+                               "Chwila przerwy: serwer mierzy swoje kodery"),
                 "busy": T("Waiting: the computer is busy (goes on after it has been idle for a while)",
                           "Czeka: komputer jest zajęty (ruszy, gdy przez chwilę będzie bezczynny)"),
                 }.get(hold, "")

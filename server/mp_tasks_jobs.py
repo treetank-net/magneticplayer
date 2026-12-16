@@ -34,7 +34,10 @@ ENCODE_Q = {"hevc": {q: {"crf": v["crf"], "cq": v["cq"]} for q, v in QUALITIES.i
 CODEC_SIZE = {"hevc": 1.0, "h264": 1.5, "av1": 0.75}  # video size vs HEVC at the same quality (rough, as GPU_SIZE)
 CODEC_RANK = {"mpeg2video": 0, "h264": 1, "vp8": 1, "hevc": 2, "vp9": 2, "av1": 3}  # newer = smaller at the same quality
 CODEC_LABEL = {"hevc": "HEVC (H.265)", "av1": "AV1", "h264": "H.264"}
-HEIGHTS = (0, 1080, 720, 480, 360)  # 0 = the file's own
+HEIGHTS = (0, 1080, 720, 480, 360)  # 0 = the file's own; the counters' `by` keys (agent 1.35+)
+# every height an encode may cap the picture at (agent 1.39+): 2160 only matters for 8K files, 240 and 144 for a
+# selection of small files; `options.heights` offers those below the tallest file of the scope
+ENCODE_HEIGHTS = (0, 2160, 1080, 720, 480, 360, 240, 144)
 AUDIO_MODES = {"keep_if_ok": "keep", "always_aac": "aac"}
 AAC_QUALITIES = ("standard", "high")
 
@@ -61,6 +64,13 @@ def _subs_langs(f):
     emb = [_lang2(s.get("lang")) for s in ((f.get("info") or {}).get("subs") or [])]
     got |= {x for x in emb if x}
     return got, bool(f.get("side") or emb)
+
+
+def offered_heights(tallest):
+    """Picture-size choices for a selection whose tallest file has resolution class `tallest`: 0 (unchanged, in
+    practice a 4K ceiling) and the four largest caps below it, down to 144p (owner, 2026-12-16): a 1080p library gets
+    720p…240p, one of 360p files only 240p and 144p."""
+    return [0] + [h for h in ENCODE_HEIGHTS[1:] if h < tallest * 0.95][:4]
 
 
 def _res_class(v):
@@ -142,7 +152,7 @@ class JobsMixin:
             vk *= {"h264": 1.2, "av1": 1.15}.get(codec) or GPU_SIZE[((mp_media.hevc_info() or {}).get("gpu") or {}).get("bframes", False)]
         ak = sum(_audio_kbps(a, pr["audio"]) for a in _audio_keep(info, pr["audio"]))
         est = int(dur * (vk + ak) * 1000 / 8 * 1.02)
-        sp = self._speed(enc, codec)  # H.264 on the processor: x264 is quicker than x265 (in _speed)
+        sp = self._speed(enc, codec, self._av1_speed(enc, codec))  # H.264 on the processor: x264 is quicker (in _speed)
         work = dur * to_h * to_h * 16 / 9 / sp if sp else None
         return est, work
 
@@ -256,17 +266,28 @@ class JobsMixin:
                 return {"skip": _seeding_text()}
         quality = o.get("quality") or "balanced"
         q, k = ENCODE_Q[codec][quality], QUALITIES[quality]["k"]
-        prof = TARGETS[target] if down else "same"
+        point = o.get("_point")  # 1.39+: [point id, CRF/CQ] chosen with the sliders
+        if point:
+            q = {"crf": int(point[1]), "cq": int(point[1])}
+        prof = (TARGETS.get(target) or ("good" if target > 1080 else "mini")) if down else "same"  # kbps scale with the height
         h = int(round((v.get("height") or cls) * target / cls)) if down else (v.get("height") or 1080)
         h -= h % 2
-        pr = dict(PROFILES[prof], crf=q["crf"], cq=q["cq"], codec=codec, encode=True)
+        pr = dict(PROFILES[prof], crf=q["crf"], cq=q["cq"], codec=codec, encode=True,
+                  **({"loudness": True} if o.get("loudness") else {}))
         cost = lambda e: self._cost(info, pr, h, e, k)  # noqa: E731
+        if point:
+            abps = sum(_audio_kbps(a, pr["audio"]) for a in _audio_keep(info, pr["audio"])) * 1000 / 8
+            cost = lambda e: self.setting_cost(point[0], point[1], info, h, abps)  # noqa: E731
         est = cost(ctx["enc"])[0]
-        if (old or compat) and est > size * OLD_GROWTH:
+        if (old or compat) and est > size * OLD_GROWTH and not o.get("_all"):
             return {"skip": T("the result would be much bigger", "wynik byłby dużo większy"), "est": est}
-        if not (old or compat) and est > size * (1 - MIN_SAVING):
+        if not (old or compat) and est > size * (1 - MIN_SAVING) and not o.get("_all"):  # _all: the trade-off's count
             return {"skip": T("already small, little to gain", "już mały, niewiele do zyskania"), "est": est}
         return {"item": {"profile": prof, "q": dict(q), "to_height": h, "to_codec": codec,
+                         **({"point": point[0]} if point else {}),
+                         # agent 1.39+: sound in the same run (damaged tracks are fixed unless switched off)
+                         **({"loudness": True} if o.get("loudness") else {}),
+                         **({"no_audio_fix": True} if o.get("audio_fix") is False else {}),
                          **({"old_format": True} if old else {}), **({"compat": True} if compat else {}),
                          **({"end_seeding": end} if end else {})}, "cost": cost}
 
@@ -353,6 +374,9 @@ class JobsMixin:
                               "quality to transparent, balanced albo saving"))
         codec, hours = "hevc", None
         if kind == "encode":  # agent 1.35+
+            if o.get("setting") is not None:  # 1.39+: an encoder point and quality from the time/quality/space choice
+                pid, sq, o["codec"], o["encoder"] = self.encode_setting(o["setting"])
+                o["_point"] = [pid, sq]
             codec = o.get("codec") or "hevc"
             if codec not in CODECS:
                 raise TaskError(T("codec must be hevc, av1 or h264", "codec to hevc, av1 albo h264"))
@@ -360,8 +384,9 @@ class JobsMixin:
                 o["height"] = int(o.get("height") or 0)
             except (TypeError, ValueError):
                 o["height"] = None
-            if o["height"] not in HEIGHTS:
-                raise TaskError(T("height must be 0, 1080, 720, 480 or 360", "height to 0, 1080, 720, 480 albo 360"))
+            if o["height"] not in ENCODE_HEIGHTS:
+                raise TaskError(T("height must be 0, 2160, 1080, 720, 480, 360, 240 or 144",
+                                  "height to 0, 2160, 1080, 720, 480, 360, 240 albo 144"))
             hours = parse_hours(o.get("hours"))
         m = self._matcher(scope)
 
@@ -901,9 +926,12 @@ class JobsMixin:
                 by_enc[f"{codec}/{hh}"] = {"count": c["count"], "size": c["size"], "saving": c["saving"],
                                            "eta": c["eta"] if c["count"] else 0}
         e0 = by_enc["hevc/0"]
+        tallest = max((_res_class((f.get("info") or {}).get("video") or {}) for _, _, f in inscope), default=0)
         jobs["encode"] = job(count=e0["count"], size=e0["size"], saving=e0["saving"], eta=e0["eta"], pending=pending,
                              options={"by": by_enc, "by_quality": by_q, "need_free": need_free,
-                                      "av1": {e: v["label"] for e, v in (mp_media.av1_info() or {}).items()}})
+                                      "av1": {e: v["label"] for e, v in (mp_media.av1_info() or {}).items()},
+                                      # agent 1.39+: picture caps worth offering (0 = unchanged comes first)
+                                      "heights": offered_heights(tallest), "tallest": tallest})
 
         # download subtitles
         langs = _langs(languages) or ["pl", "en"]

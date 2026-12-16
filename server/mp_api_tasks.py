@@ -40,7 +40,8 @@ def plan(req, a, **_):
     if kind in ("audio_fix", "downscale", "compress", "encode") or (kind == "modernize" and "audio" in b):
         opts = {k: b[k] for k in ("encoder", "quality", "audio", "target", "remember", "only_high_bitrate",
                                   "skip_hevc_av1", "skip_seeding", "end_seeding",
-                                  "codec", "height", "hours", "skip_efficient") if k in b}  # encode: agent 1.35+
+                                  "codec", "height", "hours", "skip_efficient",  # encode: agent 1.35+
+                                  "setting", "audio_fix", "loudness") if k in b}  # encode: agent 1.39+
         return req.send_json(a.tasks.plan_job(kind, opts, scope))
     if kind == "shrink":
         if b.get("profile"):  # choosing a profile for this folder/file is remembered (new files follow it)
@@ -100,6 +101,23 @@ def job_counters(req, a, q, **_):
             raise ApiError(T("reencode must be JSON", "reencode to JSON"), 400) from None
     return req.send_json(a.tasks.jobs(scope, (q.get("languages") or ["pl,en"])[0], None if lv is None else lv[0],
                                       reencode=rs, only=(q.get("only") or [None])[0]))
+
+
+def tradeoff(req, a, q, **_):
+    """GET /api/encode/tradeoff?scope=&height=&only_high_bitrate=&skip_efficient=&skip_seeding= (agent 1.39+)."""
+    try:
+        scope = mp_scope.parse((q.get("scope") or [""])[0])
+    except mp_scope.ScopeError as e:
+        raise ApiError(str(e), 400) from None
+    one = lambda k, d: (q.get(k) or [d])[0]  # noqa: E731
+    try:
+        height = int(one("height", "0"))
+    except ValueError:
+        raise ApiError(T("height must be a number", "height to liczba"), 400) from None
+    flag = lambda k, d: one(k, "1" if d else "0") not in ("0", "false", "")  # noqa: E731
+    o = {"height": height, "only_high_bitrate": flag("only_high_bitrate", False), "skip_efficient": flag("skip_efficient", True),
+         "skip_seeding": flag("skip_seeding", True)}
+    return req.send_json(a.tasks.tradeoff(scope, o))
 
 
 def profile(req, a, **_):

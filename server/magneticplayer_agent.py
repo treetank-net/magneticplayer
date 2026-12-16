@@ -72,7 +72,7 @@ import mp_subfiles
 import mp_watch
 import mp_where
 
-VERSION = "1.38.2"
+VERSION = "1.39.0"
 API_LEVEL = 2  # /api/info: id, features, power; device tokens, tickets, player/open with a url
 
 
@@ -167,6 +167,8 @@ class App:
         self.tasks.subs_ok = lambda: self.subs_available(wait=False)
         self.tasks.catalog = self.catalog  # scopes by title, tag and age group (1.16+)
         self.tasks.subsources = self.subsources
+        # archive encoding by time, quality and space (agent 1.39+): the encoders' profile, measured in the background
+        self.tasks.init_tradeoff(os.path.join(CONFIG_DIR, "encode-profile.json"))
         self.agent_updates = mp_selfupdate.AgentUpdates(cfg, lambda: save_config(cfg), os.path.dirname(os.path.abspath(__file__)),
                                                         VERSION, cfg["port"], self.busy, log)
         self.agent_updates.start()
@@ -634,6 +636,9 @@ class App:
                 # where to watch: GET/POST /api/catalog/where; "Open on computer" (POST /api/catalog/where/open) when
                 # this computer has a graphical session (agent 1.26+)
                 "where_to_watch": True, "where_open": platform.can_open_browser(),
+                # time/quality/space for the Encode task: /api/encode/profile, /api/encode/tradeoff, `setting`,
+                # `audio_fix`, `loudness` and `options.heights` (agent 1.39+)
+                "encode_tradeoff": True,
             },
             "power": {"suspend": mp_power.POWER and platform.can_power(), "poweroff": mp_power.POWER and platform.can_power(),
                       "wake": self.wake_info(net)},

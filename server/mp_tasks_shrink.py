@@ -14,7 +14,9 @@ import mp_detached
 import mp_idle
 import mp_library
 import mp_media
+import mp_tradeoff
 from mp_i18n import T
+from mp_tasks_reencode import LOUDNORM
 from mp_tasks_common import (
     ENCODERS, MIN_SAVING, MODERN, OLD_GROWTH, PROFILES, RESERVE, TaskError, _Cancelled, _Held, _audio_codec,
     _audio_errors, _audio_keep, _dev, _ffmpeg_reason, _nice, _readable_length, _rm, _signal, _torrent_of, in_hours
@@ -82,6 +84,16 @@ def _audio_damaged(full, a):
     return _audio_errors(full, a) > 0
 
 
+def _gpu_input(codec):
+    """(input options, filter suffix) of the graphics card's encoder for a codec, as detection found it (1.39+)."""
+    if codec == "h264":
+        hw = mp_media.detect_encoder()
+        row = next((e for e in mp_media.ENCODERS if hw and e[0] == hw["encoder"] and hw.get("hw")), None)
+        return (row[2], row[3][len(mp_media._SCALE) + 1:]) if row else ([], "format=yuv420p")
+    e = (mp_media.detect_av1() if codec == "av1" else mp_media.detect_hevc()).get("gpu")
+    return (e["pre"], e["vf"]) if e else ([], "format=yuv420p")
+
+
 def _item_profile(i):
     """The encode settings of a task item: the sound fix, the old-picture H.264 profile or a storage profile, with the
     item's own overrides (compression quality, sound mode; agent 1.16+)."""
@@ -95,6 +107,8 @@ def _item_profile(i):
         pr = dict(pr, crf=i["q"]["crf"], cq=i["q"]["cq"])
     if i.get("to_codec"):  # the Encode task (1.35+): hevc, av1 or h264 with the chosen quality
         pr = dict(pr, codec=i["to_codec"], encode=True)
+    if i.get("point"):  # 1.39+: an encoder setting from the time/quality/space choice (mp_tradeoff)
+        pr = dict(pr, point=i["point"])
     if i.get("audio_mode"):
         pr = dict(pr, audio=i["audio_mode"])
     return pr
@@ -256,11 +270,26 @@ class ShrinkMixin:
     def _speed_key(enc, codec="hevc"):
         return enc if (codec or "hevc") == "hevc" else f"{enc}_{codec}"
 
-    def _speed(self, enc, codec="hevc"):
+    def _av1_speed(self, enc, codec):
+        """SVT-AV1's preset an encode of this codec on this encoder runs at ("8" unless `av1_preset`), or None."""
+        if codec != "av1" or enc != "cpu" or (detected("av1").get("cpu") or {}).get("encoder", "libsvtav1") != "libsvtav1":
+            return None
+        return str(int(self.cfg.get("av1_preset") or 8))
+
+    def _speed(self, enc, codec="hevc", preset=None):
         """Pixel·seconds of video per second of work: learned from real encodes, else the detection trial (H.264:
-        x265's, a little quicker on the processor; the card's H.264 and HEVC encoders run at about the same speed)."""
+        x265's, a little quicker on the processor; the card's H.264 and HEVC encoders run at about the same speed).
+        `preset` (1.39+): SVT-AV1's preset other than 8 has its own learned number; until it has one, preset 8's is
+        divided by the research's time ratio (preset 6 is ~2.2× slower: its ETA was that much too short)."""
         codec = codec or "hevc"
-        learned = (self.cfg.get("shrink_speed") or {}).get(self._speed_key(enc, codec))
+        speeds = self.cfg.get("shrink_speed") or {}
+        if preset and preset != "8":
+            if speeds.get(f"{self._speed_key(enc, codec)}_p{preset}"):
+                return speeds[f"{self._speed_key(enc, codec)}_p{preset}"]
+            base = self._speed(enc, codec)
+            ratio = (mp_tradeoff.POINTS.get(f"svt:{preset}") or (None, None))[1]
+            return base / ratio if base and ratio else base
+        learned = speeds.get(self._speed_key(enc, codec))
         if learned:
             return learned
         if codec == "av1":
@@ -268,12 +297,12 @@ class ShrinkMixin:
         sp = (self.cfg.get("shrink_speed") or {}).get(enc) or ((mp_media.hevc_info() or {}).get(enc) or {}).get("speed")
         return sp / 0.6 if sp and codec == "h264" and enc == "cpu" else sp
 
-    def _learn_speed(self, enc, px_seconds, work, codec="hevc"):
+    def _learn_speed(self, enc, px_seconds, work, codec="hevc", preset=None):
         if work < 30:
             return
         v = px_seconds / work
         sp = self.cfg.setdefault("shrink_speed", {})
-        k = self._speed_key(enc, codec)
+        k = self._speed_key(enc, codec) + (f"_p{preset}" if preset and preset != "8" else "")
         sp[k] = round(v if not sp.get(k) else 0.7 * sp[k] + 0.3 * v)
         self.save_cfg()
 
@@ -372,6 +401,8 @@ class ShrinkMixin:
                 broken = self._reencode_broken(full, info, rp)
             elif i.get("audio_fix"):  # found by the preview (the file is unchanged since: same size)
                 broken = set(i.get("broken") or [])
+            elif i.get("no_audio_fix") or i.get("loudness"):
+                broken = set()  # the owner switched the fix off (1.39+), or every track is re-encoded anyway
             else:
                 broken = {a["index"] for a in _audio_keep(info, pr["audio"])
                           if _audio_codec(a, pr["audio"]) == ["copy"] and _audio_damaged(full, a)}
@@ -381,7 +412,7 @@ class ShrinkMixin:
                 cmd = self._reencode_cmd(full, part, info, rp, enc, broken)
             else:
                 cmd = self._shrink_cmd(full, part, info, pr, enc, broken, to_h=i.get("to_height") if not pr.get("copy") else None,
-                                       aac=i.get("aac") or "standard")
+                                       aac=i.get("aac") or "standard", loudness=bool(i.get("loudness")))
             self.log("shrink:", os.path.basename(full), "sound only" if i.get("audio_fix") else
                      "re-encode: " + ",".join(i.get("steps") or []) if rp else i["profile"], enc)
             cap = self._cpu_cap()
@@ -481,7 +512,9 @@ class ShrinkMixin:
                               "nowy dźwięk też nie dekoduje się czysto, oryginał został"))
         if not pr.get("copy") and not rp and (pr.get("codec") != "h264" or pr.get("encode")):
             h = (ninfo.get("video") or {}).get("height") or 0  # modernise's H.264 runs its own settings: not learned
-            self._learn_speed(enc, dur * h * h * 16 / 9, work[0], pr.get("codec") or "hevc")
+            if not pr.get("point"):  # a chosen point (1.39+) is timed by the profile, not by these numbers
+                self._learn_speed(enc, dur * h * h * 16 / 9, work[0], pr.get("codec") or "hevc",
+                                  self._av1_speed(enc, pr.get("codec") or "hevc"))
         # a film being watched (or probed by a phone that plays its own copy) keeps its name until it's left alone:
         # the player asks for byte ranges of the original
         real = os.path.realpath(full)
@@ -587,6 +620,11 @@ class ShrinkMixin:
                     _signal(p, "SIGSTOP")
                     done.wait(20)
                     continue
+                if can and self.profiling:  # a profile point runs (1.39+): stopped for its length, then on again
+                    t["hold"], t["paused"] = "profiling", True
+                    _signal(p, "SIGSTOP")
+                    done.wait(1)
+                    continue
                 s = self._idle_settings()
                 if w and can and s["on"]:
                     why = None if idle_stop else w.busy_now(s)
@@ -625,7 +663,7 @@ class ShrinkMixin:
             if w and p.pid:
                 w.release(p.pid)
 
-    def _shrink_cmd(self, full, out, info, pr, enc="cpu", broken=(), to_h=None, aac="standard"):
+    def _shrink_cmd(self, full, out, info, pr, enc="cpu", broken=(), to_h=None, aac="standard", loudness=False):
         v = info["video"]
         cap = self._cpu_cap()  # only when idle (1.37+): the processors it may use, for the encoder's thread count
         h = to_h or min(v.get("height") or pr.get("height", 0), pr.get("height", 1 << 16))
@@ -639,6 +677,12 @@ class ShrinkMixin:
         cmd += ["-map", "0:s?", "-map_chapters", "0"]
         if pr.get("copy"):
             cmd += ["-c:v", "copy"]
+        elif pr.get("point"):  # 1.39+: the chosen encoder and speed; the card's input options as its codec has them
+            pre, vfx = [], "format=yuv420p"
+            if mp_tradeoff.family(pr["point"])["hw"]:
+                pre, vfx = _gpu_input(pr.get("codec") or "hevc")
+            cmd[6:6] = mp_media.input_pre(pre, full)
+            cmd += ["-vf", f"{vf},{vfx}", *mp_tradeoff.args(pr["point"], pr["crf"], len(cap) if cap else None)]
         elif pr.get("codec") == "h264":  # old picture → H.264 (modernize, 1.16+)
             hw = mp_media.detect_encoder() if enc == "gpu" else None
             row = next((e for e in mp_media.ENCODERS if hw and e[0] == hw["encoder"] and hw.get("hw")), None)
@@ -674,6 +718,10 @@ class ShrinkMixin:
             cmd += ["-tag:v", "hvc1"]
         for n, a in enumerate(keep):
             how = _audio_codec(a, pr["audio"])
+            if pr.get("loudness") or loudness:  # even loudness (Encode, 1.39+): every track, as Re-encode does
+                multi = (a.get("channels") or 2) > 2
+                cmd += [f"-filter:a:{n}", LOUDNORM, f"-c:a:{n}", "aac", f"-b:a:{n}", "384k" if multi else "192k"]
+                continue
             if a["index"] in broken:
                 # re-encoded (AAC plays everywhere); the gaps of the skipped frames are filled so the sound stays in sync.
                 # 128k stereo: the damaged tracks are old MP3s of ~96-128k, and 192k grew the files by ~12 % for nothing

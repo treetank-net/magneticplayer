@@ -72,6 +72,28 @@ input[type=range] { width: 100%; accent-color: var(--accent); }
 .only-noplayer { display: none; }
 .noplayer .only-noplayer { display: block; }
 .guest .owner-only { display: none; }
+/* Encode screen (agent 1.39+) */
+#library h3 { font-size: 15px; margin: 16px 0 6px; }
+.enc-sw { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; cursor: pointer; }
+.enc-sw input { margin-top: 4px; }
+.enc-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0; }
+.chip { background: var(--chip); border: 1px solid var(--line); border-radius: 16px; padding: 4px 12px; cursor: pointer; }
+.chip.on { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); }
+.enc-sl { border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 6px 0; }
+.enc-sl.res { border-style: dashed; }
+.enc-sl.off { opacity: .55; }
+.enc-v { font-weight: 600; margin-right: 6px; }
+.enc-lock { background: none; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; padding: 1px 6px; opacity: .6; }
+.enc-lock.on { opacity: 1; border-color: var(--accent); }
+.enc-ends { display: flex; justify-content: space-between; font-size: 12px; }
+.enc-out { background: var(--chip); border-radius: 10px; padding: 10px 12px; margin: 10px 0; }
+.enc-out > div { margin: 2px 0; }
+.enc-nums { display: flex; gap: 8px; margin: 8px 0; }
+.enc-nums > div { flex: 1; } .enc-nums i { display: block; font-style: normal; font-size: 12px; color: var(--muted); }
+.enc-tab { width: 100%; border-collapse: collapse; font-size: 14px; }
+.enc-tab td { padding: 6px 4px; border-bottom: 1px solid var(--line); cursor: pointer; } .enc-tab td.n { text-align: right; white-space: nowrap; }
+.enc-tab tr.sel td { background: var(--chip); }
+.tag.ok { color: var(--ok); }
 </style>
 </head>
 <body>
@@ -305,6 +327,144 @@ const T = {
     fitError: e => "niedopasowane: " + e,
   },
 };
+// Encode screen (agent 1.39+): time, quality and space, docs/ux-archive.html
+const plPl = (n, one, few, many) => n === 1 ? one : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? few : many;
+Object.assign(T.en, {
+  encOpen: "Encode…", encOpenFolder: "Encode this folder", encCardTitle: "Encode: smaller files",
+  encCardHelp: "A newer codec, a smaller picture or both, by work time, quality and space. The server measures its own encoders on your films.",
+  encTitle: "Encode", encBack: "Back", encCancel: "Cancel", encLoading: "Counting the files and the encoders…",
+  encDesc: "One ffmpeg run per file: a newer codec, a smaller picture or both. The original goes to the trash only after the result has been checked.",
+  encScope: (s, n, size, h) => `${s}: ${n} ${n === 1 ? "file" : "files"}, ${size}, ${h} h of video`, encAll: "All library folders",
+  encWhich: "Which files", encHigh: "Only high bitrate (over 3 GB per hour)",
+  encSkipEff: c => `Skip files already in ${c} or a newer codec`, encSkipEffSub: "When the picture gets smaller, they are encoded anyway.",
+  encSkipSeed: "Skip seeding torrents",
+  encSize: "Picture size", encKeep: "As it is",
+  encSizeHint_0: "The resolution stays; only the codec and quality change.",
+  encSizeHint_2160: "4K: for big TVs. Smaller files are never enlarged.",
+  encSizeHint_1080: "Full HD: still sharp on a big TV. Smaller files are never enlarged.",
+  encSizeHint_720: "HD: good on a phone and a mid-size TV. Smaller files are never enlarged.",
+  encSizeHint_480: "DVD quality: enough for an archive of old series. Smaller files are never enlarged.",
+  encSizeHint_360: "For a phone: soft on a TV, very small files. Smaller files are never enlarged.",
+  encSizeHint_240: "Very small: only to keep it. Smaller files are never enlarged.",
+  encSizeHint_144: "The smallest there is, about GIF quality. Smaller files are never enlarged.",
+  encSound: "Sound", encAudioFix: "Fix damaged sound",
+  encAudioFixSub: "MP3/AC3 tracks with damaged frames get AAC, the rest stays.",
+  encAudioFixN: n => `${n} ${n === 1 ? "file has" : "files have"} damaged MP3/AC3 frames: those tracks get AAC, the rest stays.`,
+  encLoud: "Even out loudness", encLoudSub: "Quiet dialogue, loud explosions: every track goes to AAC with even loudness (as in Re-encode).",
+  encHow: "How much to give", encHowHint: "Lock one, move another, the third follows.",
+  encLockTip: "Lock: this one stays when you move the others",
+  encS_time: "Work time", encS_q: "Quality", encS_size: "Space after",
+  encFast: "fast", encSlow: "slow", encQlo: "visible difference", encQhi: "no visible difference", encSmall: "least", encAsNow: "as now",
+  encFromQS: "follows from quality and space", encFromTQ: "follows from time and quality", encAtMostT: "no longer than", encAtMostS: "no more than",
+  encW5: "transparent: can't be told apart even up close", encW4: "can't be told apart on a TV",
+  encW3: "small differences in dark scenes", encW2: "visible on a big screen, fine on a phone", encW1: "clearly worse, only to keep it",
+  encGpu: "graphics card", encCpu: "processor", encNumT: "work time", encNumS: "after / frees", encNumS1: "after", encNumQ: "quality VMAF",
+  encAtMost: h => "at most " + h, encSetLoud: "sound → AAC, even loudness", encSetFix: "damaged sound → AAC", encSetKeep: "sound as it is", encSetSubs: "subtitles as they are",
+  encManual: "Picked by hand: the sliders only show its result.", encBackToSliders: "Back to the sliders",
+  encOverTime: "Nothing finishes in that time: showing the fastest encoder.",
+  encOverSize: "Nothing fits in that space at this quality: showing the smallest result.",
+  encMeasured: "✓ measured on samples from this library", encCalibrated: "≈ this encoder is measured here, this speed is derived from it",
+  encBorrowed: "≈ estimate: research ratios scaled by this server's measurements", encResearch: "≈ estimate from research, not measured on this server yet",
+  encPlayAv1: "A TV without AV1 still plays it: the server transcodes the film on the fly or prepares a version in the background.",
+  encPlayHevc: "Plays on phones, Chromecasts with Google TV and most TVs since 2016.", encPlayH264: "Plays everywhere; files are the biggest.",
+  encPlotHint: "Dots: every encoder and speed at this quality (green: measured here). Line: the best this computer can do.",
+  encAxisT: "time →", encEncoder: "Encoder:", encByHand: "by hand, ", encEncoderSub: "Pick the encoder and its settings by hand",
+  encProfileRow: "Measurements on this server:", encProfileDone: "done", encProfileN: (a, b) => `${a} of ${b} points`,
+  encProfileSub: "Hardware, encoders, where these numbers come from",
+  encNothing: "Nothing to encode with these settings.",
+  encWhen: "When", encAny: "Any time", encNight: "At night (22–7)", encDay: "In the daytime (9–17)", encOwn: "Own hours", encFrom: "From", encTo: "to",
+  encDoneIn: t => `Finishes in about ${t}.`, encWinCal: (t, c) => `Outside these hours the encode is paused: ${t} of work is about ${c} in the calendar.`,
+  encSummary: (n, fr, t) => `${n} ${n === 1 ? "file" : "files"}, frees ${fr}, ${t} of work`, encSummaryCal: c => `, ready in about ${c}`,
+  encDays: d => d + (d === 1 ? " day" : " days"),
+  encPreview: "Preview", encPreviewing: "Preparing the preview…", encPlanFailed: "The preview failed",
+  encPlanSum: (n, a, b, s) => `${n} ${n === 1 ? "file" : "files"}: ${a} → about ${b} (frees ${s})`,
+  encPlanWork: t => `About ${t} of work`, encPlanSkipped: n => `${n} skipped (see the list on the phone)`, encPlanFiles: "Files",
+  encStart: "Start", encStarted: "The task is queued",
+  encAdvTitle: "Encoder by hand", encAdvHelp: "Click a row or set the knobs, then \"Use this\". The sliders on Encode then show this choice's result.",
+  encAdvAt: (v, h) => `At quality VMAF ${v} for ${h} h of video:`, encTagM: "measured", encTagE: "estimate",
+  encSpeed: "Speed", encSlowSmall: "slow, smaller", encQual: "Quality (CRF / CQ)", encBetter: "better", encLessSpace: "less space", encUse: "Use this",
+  encHwTitle: n => "Encoding on " + (n || "this server"), encHw: "Hardware",
+  encCpuLine: (c, t, m) => `Processor: ${c}, ${t} threads (tasks: ${m})`, encClock: mhz => `, clock capped at ${mhz} MHz`,
+  encGpuLine: g => "Graphics card: " + g, encNone: "none", encYes: "yes", encNo: "no",
+  encProfTitle: "Measured on your films", encProfN: (a, b) => `${a} of ${b} points`,
+  encProfState_idle: "waiting", encProfState_running: "measuring", encProfState_paused: "paused", encProfState_done: "done",
+  encProfState_waiting: "waiting: somebody watches",
+  encNow: (p, s, n) => `now: ${p}, sample ${s} of ${n}`,
+  encStale_hardware: "The hardware or ffmpeg changed since the last measurement: measuring again.",
+  encStale_clock: "The processor's clock cap changed: times are rescaled until it is measured again.",
+  encProfHelp: "It measures only while nobody watches; a running encode is paused for each point. Results stay until the hardware or an encoder changes.",
+  encProfStart: "Measure", encProfPause: "Pause", encProfReset: "Measure again", encProfResetQ: "Forget every measurement and measure again?",
+  encEncoders: "Encoders", encFam_measured: "measured", encFam_calibrated: "measured", encFam_borrowed: "estimate", encFam_research: "from research", encFam_queued: "queued",
+  encMissing: "This server's ffmpeg lacks SVT-AV1 or libvmaf: installing them from here comes in a later version.",
+});
+Object.assign(T.pl, {
+  encOpen: "Koduj…", encOpenFolder: "Koduj ten folder", encCardTitle: "Koduj: mniejsze pliki",
+  encCardHelp: "Nowszy kodek, mniejszy obraz albo jedno i drugie, według czasu pracy, jakości i miejsca. Serwer mierzy swoje kodery na Twoich filmach.",
+  encTitle: "Koduj", encBack: "Wróć", encCancel: "Anuluj", encLoading: "Liczę pliki i kodery…",
+  encDesc: "Jedno przejście ffmpeg na plik: nowszy kodek, mniejszy obraz albo jedno i drugie. Oryginał trafia do kosza dopiero po sprawdzeniu wyniku.",
+  encScope: (s, n, size, h) => `${s}: ${n} ${plPl(n, "plik", "pliki", "plików")}, ${size}, ${h} h filmu`, encAll: "Wszystkie foldery biblioteki",
+  encWhich: "Które pliki", encHigh: "Tylko z dużą przepływnością (ponad 3 GB na godzinę)",
+  encSkipEff: c => `Pomijaj pliki już w ${c} albo nowszym kodeku`, encSkipEffSub: "Gdy obraz ma się zmniejszyć, i tak są kodowane.",
+  encSkipSeed: "Pomijaj seedowane torrenty",
+  encSize: "Rozmiar obrazu", encKeep: "Bez zmian",
+  encSizeHint_0: "Rozdzielczość zostaje; zmienia się tylko kodek i jakość.",
+  encSizeHint_2160: "4K: na duże telewizory. Mniejszych plików nie powiększa.",
+  encSizeHint_1080: "Full HD: nadal ostre na dużym telewizorze. Mniejszych plików nie powiększa.",
+  encSizeHint_720: "HD: dobre na telefonie i średnim telewizorze. Mniejszych plików nie powiększa.",
+  encSizeHint_480: "Jakość DVD: wystarczy na archiwum starych seriali. Mniejszych plików nie powiększa.",
+  encSizeHint_360: "Na telefon: na telewizorze miękkie, pliki bardzo małe. Mniejszych plików nie powiększa.",
+  encSizeHint_240: "Bardzo małe: tylko żeby mieć. Mniejszych plików nie powiększa.",
+  encSizeHint_144: "Najmniejsze, mniej więcej jakość gifów. Mniejszych plików nie powiększa.",
+  encSound: "Dźwięk", encAudioFix: "Napraw uszkodzony dźwięk",
+  encAudioFixSub: "Ścieżki MP3/AC3 z uszkodzonymi ramkami dostają AAC, reszta zostaje.",
+  encAudioFixN: n => `${n} ${plPl(n, "plik ma", "pliki mają", "plików ma")} błędy w MP3/AC3: te ścieżki dostają AAC, reszta zostaje.`,
+  encLoud: "Wyrównaj głośność", encLoudSub: "Ciche dialogi, głośne wybuchy: każda ścieżka przechodzi na AAC z wyrównaną głośnością (jak w Re-encode).",
+  encHow: "Ile dać", encHowHint: "Zamknij kłódką jedno, przesuń drugie, trzecie wyjdzie samo.",
+  encLockTip: "Kłódka: to zostaje, gdy ruszasz pozostałe",
+  encS_time: "Czas pracy", encS_q: "Jakość", encS_size: "Miejsce po",
+  encFast: "szybko", encSlow: "wolno", encQlo: "widać różnicę", encQhi: "bez widocznej różnicy", encSmall: "najmniej", encAsNow: "jak teraz",
+  encFromQS: "wychodzi z jakości i miejsca", encFromTQ: "wychodzi z czasu i jakości", encAtMostT: "nie dłużej niż", encAtMostS: "nie więcej niż",
+  encW5: "przezroczysta: nie do odróżnienia nawet z bliska", encW4: "nie do odróżnienia na telewizorze",
+  encW3: "drobne różnice w ciemnych scenach", encW2: "widać na dużym ekranie, w porządku na telefonie", encW1: "wyraźnie gorsza, tylko żeby mieć",
+  encGpu: "karta graficzna", encCpu: "procesor", encNumT: "czas pracy", encNumS: "po / zwolni", encNumS1: "po", encNumQ: "jakość VMAF",
+  encAtMost: h => "najwyżej " + h, encSetLoud: "dźwięk → AAC, wyrównana głośność", encSetFix: "uszkodzony dźwięk → AAC", encSetKeep: "dźwięk bez zmian", encSetSubs: "napisy bez zmian",
+  encManual: "Wybrane ręcznie, suwaki tylko pokazują wynik.", encBackToSliders: "Wróć do suwaków",
+  encOverTime: "Nic nie zdąży w tym czasie: pokazuję najszybszy koder.",
+  encOverSize: "Przy tej jakości nic nie zmieści się w tym miejscu: pokazuję najmniejszy wynik.",
+  encMeasured: "✓ zmierzone na próbkach z tej biblioteki", encCalibrated: "≈ ten koder jest tu zmierzony, ta prędkość wyliczona z pomiaru",
+  encBorrowed: "≈ szacunek: proporcje z badań przeliczone przez pomiary tego serwera", encResearch: "≈ szacunek z badań, na tym serwerze jeszcze niezmierzony",
+  encPlayAv1: "Telewizor bez AV1 i tak to obejrzy: serwer przekoduje mu film w locie albo przygotuje wersję w tle.",
+  encPlayHevc: "Grają go telefony, Chromecasty z Google TV i większość telewizorów od 2016 roku.", encPlayH264: "Gra wszędzie, pliki są największe.",
+  encPlotHint: "Kropki: każdy koder i prędkość przy tej jakości (zielone zmierzone tutaj). Linia: najlepsze, co ten komputer potrafi.",
+  encAxisT: "czas →", encEncoder: "Koder:", encByHand: "ręcznie, ", encEncoderSub: "Wybierz koder i jego ustawienia ręcznie",
+  encProfileRow: "Pomiary na tym serwerze:", encProfileDone: "gotowe", encProfileN: (a, b) => `${a} z ${b} punktów`,
+  encProfileSub: "Sprzęt, kodery, skąd te liczby",
+  encNothing: "Przy tych ustawieniach nie ma czego kodować.",
+  encWhen: "Kiedy", encAny: "O każdej porze", encNight: "W nocy (22–7)", encDay: "W dzień (9–17)", encOwn: "Własne godziny", encFrom: "Od", encTo: "do",
+  encDoneIn: t => `Skończy za ok. ${t}.`, encWinCal: (t, c) => `Poza tymi godzinami kodowanie stoi: ${t} pracy to ok. ${c} w kalendarzu.`,
+  encSummary: (n, fr, t) => `${n} ${plPl(n, "plik", "pliki", "plików")}, zwolni ${fr}, ${t} pracy`, encSummaryCal: c => `, gotowe za ok. ${c}`,
+  encDays: d => d + (d === 1 ? " dzień" : " dni"),
+  encPreview: "Podgląd", encPreviewing: "Przygotowuję podgląd…", encPlanFailed: "Podgląd się nie udał",
+  encPlanSum: (n, a, b, s) => `${n} ${plPl(n, "plik", "pliki", "plików")}: ${a} → ok. ${b} (zwolni ${s})`,
+  encPlanWork: t => `Ok. ${t} pracy`, encPlanSkipped: n => `Pominięte: ${n} (lista w telefonie)`, encPlanFiles: "Pliki",
+  encStart: "Uruchom", encStarted: "Zadanie czeka w kolejce",
+  encAdvTitle: "Koder ręcznie", encAdvHelp: "Kliknij wiersz albo ustaw gałki, potem „Użyj tego”. Suwaki na Koduj pokażą wtedy wynik tego wyboru.",
+  encAdvAt: (v, h) => `Przy jakości VMAF ${v} dla ${h} h filmu:`, encTagM: "zmierzony", encTagE: "szacunek",
+  encSpeed: "Prędkość", encSlowSmall: "wolno, mniejsze", encQual: "Jakość (CRF / CQ)", encBetter: "lepiej", encLessSpace: "mniej miejsca", encUse: "Użyj tego",
+  encHwTitle: n => "Kodowanie na " + (n || "tym serwerze"), encHw: "Sprzęt",
+  encCpuLine: (c, t, m) => `Procesor: ${c}, wątków: ${t} (zadania: ${m})`, encClock: mhz => `, zegar ograniczony do ${mhz} MHz`,
+  encGpuLine: g => "Karta: " + g, encNone: "brak", encYes: "jest", encNo: "nie ma",
+  encProfTitle: "Pomiar na Twoich filmach", encProfN: (a, b) => `${a} z ${b} punktów`,
+  encProfState_idle: "czeka", encProfState_running: "mierzy", encProfState_paused: "wstrzymany", encProfState_done: "gotowe",
+  encProfState_waiting: "czeka: ktoś ogląda",
+  encNow: (p, s, n) => `teraz: ${p}, próbka ${s} z ${n}`,
+  encStale_hardware: "Sprzęt albo ffmpeg zmienił się od ostatniego pomiaru: mierzę od nowa.",
+  encStale_clock: "Zmieniło się ograniczenie zegara procesora: czasy są przeliczone do nowego pomiaru.",
+  encProfHelp: "Mierzy tylko, gdy nikt nie ogląda; trwające kodowanie stoi na czas każdego punktu. Wyniki zostają do zmiany sprzętu lub kodera.",
+  encProfStart: "Mierz", encProfPause: "Wstrzymaj", encProfReset: "Zmierz od nowa", encProfResetQ: "Zapomnieć wszystkie pomiary i zmierzyć od nowa?",
+  encEncoders: "Kodery", encFam_measured: "zmierzony", encFam_calibrated: "zmierzony", encFam_borrowed: "szacunek", encFam_research: "z badań", encFam_queued: "w kolejce",
+  encMissing: "ffmpeg tego serwera nie ma SVT-AV1 albo libvmaf: instalacja stąd będzie w następnej wersji.",
+});
 /** UI text in the current language. */
 /** An error in plain words, the agent's `detail` folded, and "Try again" when `retry` is given. */
 function errBox(e, retry) {
@@ -496,7 +656,8 @@ function applyInfo() {
   const tb = document.querySelector('nav button[data-tab="torrents"]');
   tb.hidden = !f.torrent;
   if (!f.torrent && tab === "torrents") setTab("library");
-  else if (tab === "torrents" && f.archive_search) Torrents.show();  // the form drawn before /api/info lacked the Internet Archive button
+  else if (tab === "torrents" && f.archive_search) Torrents.show();
+  if (f.encode_tradeoff) Library.infoArrived();  // the form drawn before /api/info lacked the Internet Archive button
 }
 /** A new token (pairing, access request): role and capabilities right away, not at the next ping. */
 async function refreshInfo() { info = null; await ping(); }
@@ -718,14 +879,18 @@ const Torrents = (() => {
 // ---------------------------------------------------------------- Library
 const Library = (() => {
   const root = $("#library");
-  let cur = null; // {root, path}
+  let cur = null, atRoots = false; // {root, path}
   async function roots() {
     const list = await api("/api/library");
+    atRoots = true;
     const idle = h("details", { class: "card owner-only", hidden: true });
     put(root, h("div", { class: "card" },
       h("p", { class: "muted" }, tr("libHelp")),
       list.map(r => h("div", { class: "dir", onclick: () => r.exists && open(r.index, "") },
-        "📁 ", h("b", {}, r.name), h("span", { class: "muted" }, " " + r.path + (r.exists ? "" : tr("unavailable")))))), idle);
+        "📁 ", h("b", {}, r.name), h("span", { class: "muted" }, " " + r.path + (r.exists ? "" : tr("unavailable")))))),
+      info?.features?.encode_tradeoff ? h("div", { class: "card owner-only" }, h("p", { class: "name" }, tr("encCardTitle")),
+        h("p", { class: "muted" }, tr("encCardHelp")),
+        h("button", { class: "btn primary", onclick: () => { atRoots = false; Encode.open({}, () => roots()); } }, tr("encOpen"))) : null, idle);
     idleCard(idle);
   }
   /** Background encodes only when the computer is idle (agent 1.37+; hidden on older agents and for guests). */
@@ -755,11 +920,13 @@ const Library = (() => {
       h("div", { class: "row", style: "margin-top:8px" }, h("button", { class: "btn primary", onclick: save }, tr("save"))));
   }
   async function open(r, path) {
-    cur = { root: r, path };
+    cur = { root: r, path }; atRoots = false;
     const d = await api(`/api/library/browse?${q({ root: r, path })}`);
     const parts = path ? path.split("/") : [];
-    const crumbs = h("div", { class: "crumbs" }, h("a", { onclick: () => { cur = null; roots(); } }, tr("folders")),
-      parts.map((p, i) => [" / ", h("a", { onclick: () => open(r, parts.slice(0, i + 1).join("/")) }, p)]));
+    const crumbs = h("div", { class: "crumbs row" }, h("span", { class: "grow" }, h("a", { onclick: () => { cur = null; roots(); } }, tr("folders")),
+      parts.map((p, i) => [" / ", h("a", { onclick: () => open(r, parts.slice(0, i + 1).join("/")) }, p)])),
+      info?.features?.encode_tradeoff && d.dirs.length + d.files.length ? h("button", { class: "btn owner-only",
+        onclick: () => Encode.open({ roots: [{ root: r, path }] }, () => open(r, path)) }, tr("encOpenFolder")) : null);
     put(root, h("div", { class: "card" }, crumbs,
       d.dirs.map(n => h("div", { class: "dir", onclick: () => open(r, path ? path + "/" + n : n) }, "📁 " + n)),
       d.files.map(f => {
@@ -771,7 +938,341 @@ const Library = (() => {
       }),
       !d.dirs.length && !d.files.length ? h("p", { class: "muted" }, tr("noVideos")) : null));
   }
-  return { show() { (cur ? open(cur.root, cur.path) : roots()).catch(e => put(root, h("p", { class: "err" }, e.message))); } };
+  return { show() { (cur ? open(cur.root, cur.path) : roots()).catch(e => put(root, h("p", { class: "err" }, e.message))); },
+    // /api/info came after the list was drawn: the Encode card depends on it
+    infoArrived() { if (atRoots && tab === "library") roots().catch(() => {}); } };
+})();
+
+// ---------------------------------------------------------------- Encode: time, quality, space (agent 1.39+, docs/ux-archive.html)
+const Encode = (() => {
+  const root = $("#library");
+  let scope = {}, back = null, jobs = null, data = null, prof = null, page = "main", timer = null, els = {};
+  const o = { only_high_bitrate: false, skip_efficient: true, skip_seeding: true, height: 0, audio_fix: true,
+    loudness: false, when: "any", from: 22, to: 7 };
+  let lock = "q", last = "time", manual = null, saved = null, pick = null;
+  const st = { time: 50, q: 93, size: 50 };
+  const Q0 = 84, Q1 = 97;
+  const P = () => (data && data.points) || [];
+  const hoursOf = p => p.work_s / 3600;
+  const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+  function at(p, v) {  // {bytes, q} at a VMAF (the curve has whole points 80…98)
+    const c = p.curve, lo = c[0].vmaf, n = c.length;
+    v = clamp(v, lo, c[n - 1].vmaf);
+    const i = Math.min(n - 2, Math.floor(v - lo)), f = v - lo - i, a = c[i], b = c[i + 1];
+    return { bytes: Math.exp(Math.log(a.bytes || 1) * (1 - f) + Math.log(b.bytes || 1) * f), q: a.q * (1 - f) + b.q * f };
+  }
+  const sizeOf = (p, v) => at(p, v).bytes;
+  function bisect(fn, lo, hi) { for (let k = 0; k < 24; k++) { const m = (lo + hi) / 2; if (fn(m)) lo = m; else hi = m; } return lo; }
+  const vForSize = (p, g) => sizeOf(p, 98) <= g ? 98 : sizeOf(p, 80) > g ? 80 : bisect(v => sizeOf(p, v) <= g, 80, 98);
+  const vForQ = (p, q) => at(p, 98).q >= q ? 98 : at(p, 80).q < q ? 80 : bisect(v => at(p, v).q >= q, 80, 98);
+  const qAt = (p, v) => Math.round(at(p, v).q);
+  // slider scales: time and size are logarithmic between what this selection can reach
+  const range = () => {
+    const t = P().map(hoursOf), g = P().map(p => sizeOf(p, Q0));
+    return { t0: Math.max(0.05, Math.min(...t) / 1.5), t1: Math.max(...t) * 1.5, g0: Math.max(1, Math.min(...g) / 1.3), g1: Math.max(data.size, 2) };
+  };
+  const t2h = x => { const r = range(); return r.t0 * Math.pow(r.t1 / r.t0, x / 100); };
+  const h2t = v => { const r = range(); return clamp(100 * Math.log(v / r.t0) / Math.log(r.t1 / r.t0), 0, 100); };
+  const s2g = x => { const r = range(); return r.g0 * Math.pow(r.g1 / r.g0, x / 100); };
+  const g2s = v => { const r = range(); return clamp(100 * Math.log(v / r.g0) / Math.log(r.g1 / r.g0), 0, 100); };
+  const winHours = () => o.when === "any" ? 24 : ((o.to - o.from + 24) % 24) || 24;
+  const hoursBody = () => o.when === "any" ? null : { from: o.from, to: o.to };
+  const codecName = c => ({ av1: "AV1", hevc: "HEVC", h264: "H.264" })[c] || c;
+  const speedName = p => p.family === "svt" ? "preset " + p.speed : p.speed;
+
+  function solve() {  // T and G a hair over: the slider's round trip must not drop the point it came from
+    if (manual) {
+      const p = manual.p, v = vForQ(p, manual.q), best = { p, g: sizeOf(p, v), t: hoursOf(p), v, q: manual.q };
+      st.time = h2t(best.t); st.size = g2s(best.g); st.q = clamp(v, Q0, Q1);
+      return { res: null, best };
+    }
+    const pts = P(), T = t2h(st.time) * 1.001, G = s2g(st.size) * 1.001, V = st.q, res = ["time", "q", "size"].find(k => k !== lock && k !== last);
+    const fastest = () => pts.reduce((a, b) => hoursOf(a) < hoursOf(b) ? a : b);
+    let best = null;
+    if (res === "size") {
+      pts.filter(p => hoursOf(p) <= T).forEach(p => { const g = sizeOf(p, V); if (!best || g < best.g) best = { p, g, t: hoursOf(p), v: V }; });
+      if (!best) { const p = fastest(); best = { p, g: sizeOf(p, V), t: hoursOf(p), v: V, over: "time" }; }
+    } else if (res === "time") {
+      pts.filter(p => sizeOf(p, V) <= G).forEach(p => { const t = hoursOf(p); if (!best || t < best.t) best = { p, g: sizeOf(p, V), t, v: V }; });
+      if (!best) { const p = pts.reduce((a, b) => sizeOf(a, V) < sizeOf(b, V) ? a : b); best = { p, g: sizeOf(p, V), t: hoursOf(p), v: V, over: "size" }; }
+    } else {
+      pts.filter(p => hoursOf(p) <= T).forEach(p => { const v = Math.min(Q1, vForSize(p, G)); if (!best || v > best.v) best = { p, g: Math.min(G, sizeOf(p, v)), t: hoursOf(p), v }; });
+      if (!best) { const p = fastest(), v = Math.min(Q1, vForSize(p, G)); best = { p, g: sizeOf(p, v), t: hoursOf(p), v, over: "time" }; }
+    }
+    best.q = qAt(best.p, best.v);
+    if (res === "size") st.size = g2s(best.g);
+    if (res === "time") st.time = h2t(best.t);
+    if (res === "q") st.q = clamp(best.v, Q0, Q1);
+    return { res, best };
+  }
+
+  // ---- data
+  async function load(keepSliders) {
+    const qs = q({ scope: JSON.stringify(scope), height: o.height, only_high_bitrate: o.only_high_bitrate,
+      skip_efficient: o.skip_efficient, skip_seeding: o.skip_seeding });
+    data = await api("/api/encode/tradeoff?" + qs);
+    if (!keepSliders && data.points.length) {
+      const d = data.points.find(p => p.id === (data.default || {}).point) || data.points[Math.floor(data.points.length / 2)];
+      lock = "q"; last = "time"; st.q = (data.default || {}).vmaf || 93; st.time = h2t(hoursOf(d)); manual = null;
+    }
+    if (manual) manual.p = data.points.find(p => p.id === manual.p.id) || null;
+  }
+  async function open(sc, onBack) {
+    scope = sc || {}; back = onBack; page = "main"; manual = null; saved = null; pick = null; o.height = 0;
+    put(root, h("p", { class: "muted" }, tr("encLoading")));
+    try {
+      [jobs] = await Promise.all([api("/api/library/jobs?" + q({ scope: JSON.stringify(scope) })).catch(() => null), load(false)]);
+    } catch (e) { return put(root, top(tr("encTitle"), back), errBox(e, () => open(sc, onBack))); }
+    render();
+  }
+
+  // ---- pages
+  function top(title, onBack) {
+    return h("div", { class: "crumbs row" }, h("a", { onclick: onBack }, "← " + tr("encBack")), h("b", { class: "grow", style: "margin-left:8px" }, title));
+  }
+  const toggle = (key, label, sub) => h("label", { class: "enc-sw" },
+    h("input", { type: "checkbox", checked: o[key], onchange: e => { o[key] = e.target.checked; changed(key); } }),
+    h("span", {}, label, sub ? h("div", { class: "muted" }, sub) : null));
+  const chips = (list, cur, onPick) => h("div", { class: "enc-chips" },
+    list.map(([v, label]) => h("button", { class: "chip" + (v === cur ? " on" : ""), onclick: () => onPick(v) }, label)));
+  async function changed(key) {
+    if (["only_high_bitrate", "skip_efficient", "skip_seeding", "height"].includes(key)) {
+      try { await load(true); } catch (e) { return toast(e.message); }
+      return render();
+    }
+    update();
+  }
+  function render() {
+    clearInterval(timer);
+    if (page === "hw") return hwPage();
+    if (page === "adv") return advPage();
+    const heights = jobs?.jobs?.encode?.options?.heights || [0, 1080, 720, 480, 360];
+    if (!heights.includes(o.height)) o.height = 0;
+    const af = jobs?.jobs?.audio_fix;
+    els = {};
+    const slider = (k, min, max, step, ends) => {
+      const r = h("input", { type: "range", min, max, step, value: st[k] });
+      r.oninput = () => { st[k] = +r.value; if (k !== lock && k !== last) last = k; update(); };
+      const lk = h("button", { class: "enc-lock", title: tr("encLockTip"), onclick: () => { if (k === lock) return; if (k === last) last = lock; lock = k; update(); } });
+      els["r_" + k] = r; els["l_" + k] = lk; els["v_" + k] = h("span", { class: "enc-v" }); els["u_" + k] = h("div", { class: "muted" });
+      els["s_" + k] = h("div", { class: "enc-sl" }, h("div", { class: "row" }, h("b", { class: "grow" }, tr("encS_" + k)), els["v_" + k], lk),
+        r, h("div", { class: "enc-ends muted" }, h("span", {}, ends[0]), h("span", {}, ends[1])), els["u_" + k]);
+      return els["s_" + k];
+    };
+    const none = !data.points.length || !data.files;
+    put(root, top(tr("encTitle"), back),
+      h("div", { class: "card" },
+        h("p", { class: "muted" }, tr("encDesc")),
+        h("p", { class: "muted" }, tr("encScope", data.scope_label || tr("encAll"), data.files, bytes(data.size), data.hours)),
+        h("h3", {}, tr("encWhich")),
+        toggle("only_high_bitrate", tr("encHigh")),
+        els.skip = toggle("skip_efficient", tr("encSkipEff", "AV1"), tr("encSkipEffSub")),
+        toggle("skip_seeding", tr("encSkipSeed")),
+        h("h3", {}, tr("encSize")),
+        chips(heights.map(v => [v, v === 0 ? tr("encKeep") : v === 2160 ? "4K" : v + "p"]), o.height, v => { o.height = v; changed("height"); }),
+        h("div", { class: "muted" }, tr("encSizeHint" + (heights.includes(o.height) && o.height ? "_" + o.height : "_0"))),
+        h("h3", {}, tr("encSound")),
+        toggle("audio_fix", tr("encAudioFix"), af && af.count ? tr("encAudioFixN", af.count) : tr("encAudioFixSub")),
+        toggle("loudness", tr("encLoud"), tr("encLoudSub")),
+        h("h3", {}, tr("encHow")),
+        none ? h("p", { class: "muted" }, tr("encNothing")) : [
+          h("div", { class: "muted", style: "margin-bottom:6px" }, tr("encHowHint")),
+          slider("time", 0, 100, 0.5, [tr("encFast"), tr("encSlow")]),
+          slider("q", Q0, Q1, 0.25, [tr("encQlo"), tr("encQhi")]),
+          slider("size", 0, 100, 0.5, [tr("encSmall"), tr("encAsNow")]),
+          els.out = h("div", { class: "enc-out" }),
+          els.plot = h("div", { class: "enc-plot" }),
+          h("div", { class: "muted" }, tr("encPlotHint")),
+          els.linkAdv = h("div", { class: "dir row", onclick: () => { page = "adv"; pick = null; render(); } }),
+          h("div", { class: "dir row", onclick: () => { page = "hw"; render(); } },
+            h("span", { class: "grow" }, h("b", {}, tr("encProfileRow")), " ", data.profile.complete ? tr("encProfileDone") : tr("encProfileN", data.profile.done_points, data.profile.total_points),
+              h("div", { class: "muted" }, tr("encProfileSub"))), "›"),
+        ],
+        h("h3", {}, tr("encWhen")),
+        chips([["any", tr("encAny")], ["night", tr("encNight")], ["day", tr("encDay")], ["own", tr("encOwn")]], o.when, v => {
+          o.when = v; if (v === "night") { o.from = 22; o.to = 7; } if (v === "day") { o.from = 9; o.to = 17; } render(); }),
+        o.when === "own" ? h("div", { class: "row" }, tr("encFrom"),
+          h("input", { type: "number", min: 0, max: 23, value: o.from, style: "width:5em", onchange: e => { o.from = clamp(+e.target.value | 0, 0, 23); update(); } }),
+          tr("encTo"), h("input", { type: "number", min: 0, max: 23, value: o.to, style: "width:5em", onchange: e => { o.to = clamp(+e.target.value | 0, 0, 23); update(); } })) : null,
+        els.when = h("div", { class: "muted" }),
+        els.sum = h("p", { class: "name" }),
+        h("div", { class: "row" }, els.prev = h("button", { class: "btn primary", disabled: none, onclick: preview }, tr("encPreview")))));
+    update();
+  }
+  function fmtH(x) {
+    if (x < 1) return Math.max(1, Math.round(x * 60)) + " min";
+    if (x < 48) return Math.round(x) + " h";
+    const d = Math.floor(x / 24), r = Math.round(x - 24 * d);
+    return tr("encDays", d) + (r ? " " + r + " h" : "");
+  }
+  function words(v) {
+    return tr(v >= 95.5 ? "encW5" : v >= 92.5 ? "encW4" : v >= 89 ? "encW3" : v >= 86 ? "encW2" : "encW1");
+  }
+  function confText(p) {
+    return { measured: tr("encMeasured"), calibrated: tr("encCalibrated"), borrowed: tr("encBorrowed"), research: tr("encResearch") }[p.status] || "";
+  }
+  function setText(p, q) {
+    return [speedName(p), (p.qflag === "cq" ? "CQ " : "CRF ") + q, codecName(p.codec) + ", MKV",
+      o.height ? tr("encAtMost", o.height === 2160 ? "4K" : o.height + "p") : null,
+      o.loudness ? tr("encSetLoud") : o.audio_fix ? tr("encSetFix") : tr("encSetKeep"), tr("encSetSubs")].filter(Boolean).join(" · ");
+  }
+  function update() {
+    if (!els.out) return;
+    const { res, best } = solve(), p = best.p;
+    for (const k of ["time", "q", "size"]) {
+      els["s_" + k].classList.toggle("res", k === res); els["s_" + k].classList.toggle("off", !!manual);
+      els["l_" + k].textContent = k === lock ? "🔒" : "🔓"; els["l_" + k].classList.toggle("on", k === lock);
+      els["r_" + k].value = st[k];
+    }
+    els.v_time.textContent = fmtH(t2h(st.time)); els.v_q.textContent = "VMAF " + st.q.toFixed(0); els.v_size.textContent = bytes(s2g(st.size));
+    els.u_time.textContent = res === "time" ? tr("encFromQS") : tr("encAtMostT");
+    els.u_q.textContent = words(st.q);
+    els.u_size.textContent = res === "size" ? tr("encFromTQ") : tr("encAtMostS");
+    const warn = manual ? h("div", { class: "warn" }, tr("encManual"), " ",
+      h("button", { class: "btn", onclick: () => { manual = null; if (saved) Object.assign(st, saved); update(); } }, tr("encBackToSliders")))
+      : best.over ? h("div", { class: "warn" }, tr(best.over === "time" ? "encOverTime" : "encOverSize")) : null;
+    put(els.out, h("div", { class: "name" }, p.label + " (" + tr(p.hw ? "encGpu" : "encCpu") + ")"),
+      h("div", { class: "muted" }, setText(p, best.q)),
+      h("div", { class: "enc-nums" },
+        h("div", {}, h("i", {}, tr("encNumT")), h("b", {}, fmtH(best.t))),
+        h("div", {}, h("i", {}, tr("encNumS")), h("b", {}, bytes(best.g) + " / " + bytes(Math.max(0, data.size - best.g)))),
+        h("div", {}, h("i", {}, tr("encNumQ")), h("b", {}, best.v.toFixed(1)))),
+      warn, h("div", { class: p.status === "measured" ? "ok" : "muted" }, confText(p)),
+      h("div", { class: "muted" }, tr(p.codec === "av1" ? "encPlayAv1" : p.codec === "hevc" ? "encPlayHevc" : "encPlayH264")));
+    els.skip.querySelector("span").firstChild.textContent = tr("encSkipEff", codecName(p.codec));
+    put(els.linkAdv, h("span", { class: "grow" }, h("b", {}, tr("encEncoder")), " " + (manual ? tr("encByHand") : "") + p.label + " " + speedName(p),
+      h("div", { class: "muted" }, tr("encEncoderSub"))), "›");
+    plot(best);
+    const w = winHours(), cal = best.t * 24 / w;
+    els.when.textContent = w === 24 ? tr("encDoneIn", fmtH(best.t)) : tr("encWinCal", fmtH(best.t), fmtH(cal));
+    const nAt = (p.curve.find(c => c.vmaf === Math.round(best.v)) || {}).files;
+    els.sum.textContent = tr("encSummary", nAt ?? p.files ?? data.files, bytes(Math.max(0, data.size - best.g)), fmtH(best.t)) + (w < 24 ? tr("encSummaryCal", fmtH(cal)) : "");
+    els.best = best;
+  }
+  function plot(best) {
+    const W = 520, Hh = 130, L = 34, B = 20, r = range();
+    const x = t => L + (W - L - 8) * clamp(Math.log(t / r.t0) / Math.log(r.t1 / r.t0), 0, 1);
+    const y = g => Hh - B - (Hh - B - 6) * clamp(Math.log(g / r.g0) / Math.log(r.g1 / r.g0), 0, 1);
+    const pp = P().map(p => [hoursOf(p), sizeOf(p, best.v), p]).sort((a, b) => a[0] - b[0]);
+    const front = []; let m = Infinity; pp.forEach(z => { if (z[1] < m) { front.push(z); m = z[1]; } });
+    let s = `<svg viewBox="0 0 ${W} ${Hh}" width="100%" style="max-width:${W}px;font-size:11px">`;
+    s += `<line x1="${L}" y1="${Hh - B}" x2="${W}" y2="${Hh - B}" style="stroke:var(--line)"/><line x1="${L}" y1="0" x2="${L}" y2="${Hh - B}" style="stroke:var(--line)"/>`;
+    s += `<text x="${L}" y="${Hh - 5}" style="fill:var(--muted)">${fmtH(r.t0)}</text><text x="${W - 60}" y="${Hh - 5}" style="fill:var(--muted)">${fmtH(r.t1)}</text>`;
+    s += `<text x="${W / 2 - 20}" y="${Hh - 5}" style="fill:var(--muted)">${tr("encAxisT")}</text><text x="0" y="12" style="fill:var(--muted)">GB</text>`;
+    s += `<polyline fill="none" style="stroke:var(--accent)" stroke-width="1.5" points="${front.map(z => x(z[0]) + "," + y(z[1])).join(" ")}"/>`;
+    pp.forEach(z => s += `<circle cx="${x(z[0])}" cy="${y(z[1])}" r="3.5" style="fill:${z[2].status === "measured" ? "var(--ok)" : "var(--muted)"}"><title>${z[2].label} ${speedName(z[2])}</title></circle>`);
+    s += `<circle cx="${x(best.t)}" cy="${y(best.g)}" r="7" fill="none" style="stroke:var(--warn)" stroke-width="2"/></svg>`;
+    els.plot.innerHTML = s;
+  }
+
+  // ---- encoder by hand
+  function advPage() {
+    const best = els.best || solve().best;
+    if (!pick) pick = { p: best.p, q: best.q };
+    const v = best.v, rows = P().map(p => [p, sizeOf(p, v), hoursOf(p)]).sort((a, b) => a[1] - b[1]);
+    const fam = () => P().filter(x => x.family === pick.p.family);
+    const qRange = p => p.family === "svt" ? [18, 55] : p.qflag === "cq" ? [15, 45] : [14, 40];
+    const box = { name: h("b"), spv: h("div", { class: "muted" }), qv: h("div", { class: "muted" }), t: h("b"), s: h("b"), v: h("b") };
+    const sp = h("input", { type: "range", min: 0, step: 1 }), qs = h("input", { type: "range", step: 1 });
+    const table = h("table", { class: "enc-tab" });
+    const calc = () => {
+      const p = pick.p, vv = vForQ(p, pick.q), [a, b] = qRange(p);
+      box.name.textContent = p.label + " (" + tr(p.hw ? "encGpu" : "encCpu") + ")";
+      box.spv.textContent = speedName(p); box.qv.textContent = (p.qflag === "cq" ? "CQ " : "CRF ") + pick.q;
+      box.t.textContent = fmtH(hoursOf(p)); box.s.textContent = bytes(sizeOf(p, vv)); box.v.textContent = vv.toFixed(1);
+      sp.max = fam().length - 1; sp.value = fam().indexOf(p); qs.min = a; qs.max = b; qs.value = pick.q;
+      table.querySelectorAll("tr").forEach(tr_ => tr_.classList.toggle("sel", tr_.dataset.id === p.id));
+    };
+    sp.oninput = () => { pick.p = fam()[+sp.value]; calc(); };
+    qs.oninput = () => { pick.q = +qs.value; calc(); };
+    put(table, rows.map(([p, g, t]) => h("tr", { "data-id": p.id, onclick: () => { pick = { p, q: qAt(p, v) }; calc(); } },
+      h("td", {}, h("b", {}, p.label), " " + speedName(p) + " ", h("span", { class: "tag" }, p.status === "measured" ? tr("encTagM") : tr("encTagE"))),
+      h("td", { class: "n" }, bytes(g)), h("td", { class: "n" }, fmtH(t)))));
+    put(root, top(tr("encAdvTitle"), () => { page = "main"; render(); }),
+      h("div", { class: "card" }, h("p", { class: "muted" }, tr("encAdvHelp")),
+        h("div", { class: "muted" }, tr("encAdvAt", v.toFixed(0), data.hours)), table),
+      h("div", { class: "card" }, box.name, h("div", { class: "muted", style: "margin-top:6px" }, tr("encSpeed")), sp,
+        h("div", { class: "enc-ends muted" }, h("span", {}, tr("encSlowSmall")), h("span", {}, tr("encFast"))), box.spv,
+        h("div", { class: "muted", style: "margin-top:6px" }, tr("encQual")), qs,
+        h("div", { class: "enc-ends muted" }, h("span", {}, tr("encBetter")), h("span", {}, tr("encLessSpace"))), box.qv,
+        h("div", { class: "enc-nums" }, h("div", {}, h("i", {}, tr("encNumT")), box.t), h("div", {}, h("i", {}, tr("encNumS1")), box.s), h("div", {}, h("i", {}, "VMAF"), box.v))),
+      h("div", { class: "row" },
+        h("button", { class: "btn primary", onclick: () => { if (!manual) saved = { ...st }; manual = { p: pick.p, q: pick.q }; page = "main"; render(); } }, tr("encUse")),
+        h("button", { class: "btn", onclick: () => { page = "main"; render(); } }, tr("encCancel"))));
+    calc();
+  }
+
+  // ---- this server's measurements
+  async function hwPage() {
+    const draw = () => {
+      const s = prof, hw = s.hardware || {};
+      const fams = (s.families || []).map(f => h("tr", {}, h("td", {}, h("b", {}, f.label), " ", h("span", { class: "muted" }, tr(f.hw ? "encGpu" : "encCpu"))),
+        h("td", { class: "n" }, h("span", { class: "tag" + (f.status === "measured" ? " ok" : "") }, tr("encFam_" + f.status)))));
+      const cur = s.current ? tr("encNow", s.current.point, s.current.sample, s.current.samples) : "";
+      put(root, top(tr("encHwTitle", hostname || ""), () => { page = "main"; clearInterval(timer); load(true).then(render, e => toast(e.message)); }),
+        h("div", { class: "card" }, h("b", {}, tr("encHw")),
+          h("div", { class: "muted" }, tr("encCpuLine", hw.cpu || "?", hw.threads || "?", hw.max_cpus || "?"),
+            hw.clock_cap_mhz ? tr("encClock", hw.clock_cap_mhz) : "", h("br"), tr("encGpuLine", hw.gpu || tr("encNone")), h("br"),
+            "ffmpeg " + (hw.ffmpeg || "?") + " · libvmaf " + (hw.vmaf ? tr("encYes") : tr("encNo")))),
+        h("div", { class: "card" }, h("b", {}, tr("encProfTitle")),
+          bar(s.total_points ? s.done_points / s.total_points : 0, s.complete),
+          h("div", { class: "muted" }, tr("encProfN", s.done_points, s.total_points), " · ", tr("encProfState_" + s.state), cur ? " · " + cur : "",
+            s.stale && s.stale !== "none" && s.stale !== "incomplete" ? h("div", { class: "warn" }, tr("encStale_" + s.stale)) : null,
+            s.error ? h("div", { class: "err" }, s.error) : null),
+          h("p", { class: "muted" }, tr("encProfHelp")),
+          h("div", { class: "row" },
+            s.state === "paused" ? h("button", { class: "btn", onclick: () => profAct("start") }, tr("encProfStart"))
+              : h("button", { class: "btn", onclick: () => profAct("pause") }, tr("encProfPause")),
+            h("button", { class: "btn", onclick: () => { if (confirm(tr("encProfResetQ"))) profAct("reset"); } }, tr("encProfReset")))),
+        h("div", { class: "card" }, h("b", {}, tr("encEncoders")), h("table", { class: "enc-tab" }, fams),
+          !(hw.encoders || []).includes("libsvtav1") || !hw.vmaf ? h("p", { class: "muted" }, tr("encMissing")) : null));
+    };
+    const poll = async () => { try { prof = await api("/api/encode/profile"); if (page === "hw") draw(); } catch (e) { toast(e.message); } };
+    async function profAct(a) { try { prof = await api("/api/encode/profile", { action: a }); draw(); } catch (e) { toast(e.message); } }
+    await poll();
+    clearInterval(timer);
+    timer = setInterval(() => { if (page === "hw" && tab === "library" && !$("#dlg").open) poll(); else clearInterval(timer); }, 5000);
+  }
+
+  // ---- preview and start
+  async function preview() {
+    const best = els.best;
+    if (!best) return;
+    const body = { kind: "encode", scope, height: o.height, only_high_bitrate: o.only_high_bitrate, skip_efficient: o.skip_efficient,
+      skip_seeding: o.skip_seeding, audio_fix: o.audio_fix, loudness: o.loudness, setting: { point: best.p.id, q: best.q } };
+    const hb = hoursBody(); if (hb) body.hours = hb;
+    els.prev.disabled = true; els.prev.textContent = tr("encPreviewing");
+    try {
+      let pl = await api("/api/library/plan", body);
+      const id = pl.id;
+      for (let k = 0; pl.state === "running" && k < 600; k++) {
+        els.prev.textContent = tr("encPreviewing") + (pl.progress ? " " + pl.progress + "%" : "");
+        await new Promise(r => setTimeout(r, 1000));
+        pl = await api(`/api/library/plan/${id}`);
+      }
+      if (pl.state !== "done") throw new Error(pl.error || tr("encPlanFailed"));
+      showPlan(id, pl.result, best);
+    } catch (e) { toast(e.message); }
+    finally { els.prev.disabled = false; els.prev.textContent = tr("encPreview"); }
+  }
+  function showPlan(id, r, best) {
+    const work = r.items.reduce((a, i) => a + (i.work || 0), 0) / 3600;
+    const cal = work * 24 / winHours();
+    openDialog(r.title || tr("encTitle"), [
+      h("p", { class: "name" }, tr("encPlanSum", r.items.length, bytes(r.bytes), bytes(r.est), bytes(r.saved))),
+      h("p", { class: "muted" }, best.p.label + " · " + setText(best.p, best.q)),
+      h("p", { class: "muted" }, tr("encPlanWork", fmtH(work)) + (winHours() < 24 ? tr("encSummaryCal", fmtH(cal)) : "")),
+      (r.warnings || []).map(w => h("p", { class: "warn" }, w)),
+      r.skipped && r.skipped.length ? h("p", { class: "muted" }, tr("encPlanSkipped", r.skipped.length)) : null,
+      h("details", {}, h("summary", {}, tr("encPlanFiles")),
+        r.items.slice(0, 300).map(i => h("div", { class: "list-item" }, h("div", {}, i.name),
+          h("div", { class: "muted" }, bytes(i.size) + " → " + bytes(i.est) + (i.to_height && i.to_height !== i.height ? " · " + i.height + "p → " + i.to_height + "p" : ""))))),
+      h("div", { class: "row", style: "margin-top:10px" },
+        h("button", { class: "btn primary", disabled: !r.items.length, onclick: () => act(async () => {
+          await api("/api/tasks", { plan: id }); $("#dlg").close(); back();
+        }, tr("encStarted")) }, tr("encStart")))]);
+  }
+  return { open };
 })();
 
 // ---------------------------------------------------------------- Remote
