@@ -1,6 +1,6 @@
 # Plan: archive encoding by time, quality and space
 
-Status: designed, not started (2026-12-16). Owner decisions of 2026-12-16 below; stage 1 is next.
+Status: stage 1 (server) in progress (2026-12-16). Screens approved as the prototype `docs/ux-archive.html`.
 
 ## Why
 
@@ -77,3 +77,87 @@ from their own server and their own films.
   data can be inferred from what the SVT-AV1 research already collected, so only a few points need measuring on the
   server itself.
 - **The research encoder (GPU hybrid):** probably later, not while it isn't ready.
+
+## Screens approved (2026-12-16, prototype `docs/ux-archive.html`)
+
+The owner approved the prototype after two rounds ("looks ok"). What it settles:
+
+- **It is the existing Encode screen**, not a new one: the same sections in this order: *Which files* → *Picture size*
+  → *Sound* (new) → *How much to give* (new, replaces *Codec*, *Quality* and *Encoder*) → *When* → summary → *Preview*.
+  The sliders come after the files and the picture size because their numbers depend on them. The web page gets the
+  same screen (it has none today).
+- **How much to give:** three sliders (work time, quality, space after) with locks; under them the encoder, codec and
+  settings that reach the result, the three numbers, "measured here" or "estimate from research", and a small
+  time × size plot of every encoder point. The default lands on SVT-AV1 preset 6 (the archive minimum).
+- **No "must play on" filter.** A TV without AV1 still plays the result through on-the-fly transcoding or a version
+  prepared in the background (agent 1.38.1, checked on a Chromecast with a GTX 970 server). The codec follows from the
+  sliders; who wants a given codec picks it by hand.
+- **Two sub-pages**, reached from rows with a chevron under the sliders: *Encoder by hand* (every point at the current
+  quality, smallest first; a row or the speed/CRF knobs, then "Use this"; back on Encode the sliders are greyed and
+  show the result, "Back to the sliders" restores them) and *Encoding on <server>* (hardware, measurement progress,
+  encoders and where their numbers come from, codec install). The latter is also in the server's Settings.
+- **When:** the time slider is hours of work; the hours window turns them into days on the calendar.
+- **Sound:** "Fix damaged sound" (today the separate Fix sound task) and "Even loudness" (today only in Re-encode)
+  join the same ffmpeg run.
+- **Picture size** offers what the selected files have: the top choice is "unchanged" (in practice a 4K ceiling, 8K
+  is rare), then every standard height below the tallest file in the selection: 1080, 720, 480, 360, 240, 144. A
+  selection of 360p files gets 240p and 144p; nothing below 144p (owner: below ~125p it is GIF quality).
+
+## Owner answers (2026-12-16, 10:48)
+
+- **Measuring on a server that is encoding:** the goal is no noise from the processor. The agent may be restarted
+  (the detached ffmpeg goes on by itself). A measurement point pauses the running encode (SIGSTOP, as "busy" does)
+  and resumes it right after, so neither disturbs the other's timing; points are short.
+- **Underclocked processors:** jmpc encodes on a processor capped at a lower clock for quiet, and other owners may
+  want the same. The profile records the processor's clock cap (`scaling_max_freq`); when it changes, times are
+  rescaled by the clock ratio at once (marked as estimates) and the speed points are measured again. A switch that
+  caps the clock only while compressing needs root (cpufreq) and is a later stage (below).
+
+## Stage 1 design (server, agent 1.39)
+
+### Model (`mp_tradeoff.py`)
+
+- **Points:** one per encoder × speed control: SVT-AV1 presets 2-10, NVENC HEVC/H.264/AV1 `p4`/`p7`, x265
+  `slow`/`medium`/`fast`, x264 `slow`/`medium`; only encoders the agent's ffmpeg has (and AV1 NVENC only where
+  detection found it). libaom is left out when SVT-AV1 is there.
+- **Research prior** per point: size relative to SVT-AV1 p8 at equal VMAF and processor time relative to p8 (the
+  SVT-AV1 4.3 research: mean of 4 NASA clips, 600 frames 1080p, presets × CRF 26/31/36/42, 2 cores; NVENC HEVC on a
+  GTX 970 from the same research; x265/x264 rough). Quality vs CRF: VMAF falls ~1 point per ~1.6 CRF around VMAF 90,
+  size doubles per ~4 VMAF points.
+- **Server calibration:** measured points replace the prior for their encoder: a size scale (bytes at a given VMAF
+  vs the prior), the VMAF-vs-CRF line, and a speed scale (processor seconds per pixel·second, or wall seconds for
+  the card). Unmeasured points of a measured encoder use its scales; other encoders keep the prior scaled by the
+  SVT-AV1 anchor.
+- **Selection:** the curves are scaled to the selected files (pixel·seconds after the picture-size cap, their own
+  bitrate as the upper bound), so the client gets totals and solves the sliders locally, without a request per move.
+
+### Measuring (profile)
+
+- **Samples:** 4 pieces of 10 s from different library files of at least 720p (spread over folders and sizes), the
+  same for every point. Reference = the source piece decoded and scaled like the encode.
+- **Points measured:** SVT-AV1 p8 at two CRFs and p6 at one (the speed ratio on this processor), NVENC HEVC at two
+  CQs, x265 medium at one when present: ~7 points × 4 samples. Each records bytes, VMAF (libvmaf with frame
+  subsampling; PSNR-Y when ffmpeg has no libvmaf), processor seconds (`wait4` rusage) and wall seconds.
+- **Load:** the encode's own limits (nice 19, ionice idle, `shrink_max_cpus` threads); the running encode is paused
+  for the length of a point. Runs after the agent starts when there is no profile or the hardware key (processor
+  model, clock cap, card, ffmpeg and encoder versions) changed; kept in `profile.json` next to the config.
+
+### API
+
+- `GET /api/encode/profile` → `{state: idle|running|paused|done, done_points, total_points, current, hardware:
+  {cpu, threads, max_cpus, clock_cap_mhz, gpu, ffmpeg, encoders: [...]}, encoders: [{id, label, hw, status:
+  measured|research|queued|skipped, note}], vmaf: bool, updated}`.
+- `POST /api/encode/profile` `{"action": "start"|"pause"|"reset"}`.
+- `GET /api/encode/tradeoff?scope=&height=` → `{files, hours, size, px_seconds, points: [{id, codec, encoder, hw,
+  speed, label, measured, work_s (hours of work for the selection), curve: [{vmaf, crf, bytes}]}], default: {point,
+  vmaf}, window_note}`. The client interpolates in log size between curve entries.
+- `POST /api/library/plan` `encode` takes `setting: {"point": "<id>", "crf": N}` instead of `codec`/`quality`/
+  `encoder` (the old fields stay for older apps), plus `audio_fix: bool`, `loudness: bool`, and `height` from the
+  offered list. `GET /api/library/jobs` `encode.options.heights` lists the offered heights for the scope.
+- **ETA fix:** the learned speed is kept per encoder *and* speed control (`cpu_av1_p6`); until a preset has its own
+  number the p8 speed is divided by the research time ratio (today p6 shows ~2.2× too short).
+
+### Later stages
+
+- Stage 2: the web page's Encode screen (as the prototype). Stage 3: the app. Stage 4: codec install.
+- Proposed, not decided: "cap the processor clock while compressing" (needs a root helper from `install-root.sh`).

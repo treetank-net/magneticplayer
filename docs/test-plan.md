@@ -1927,3 +1927,17 @@ must not say "available" while the household is in Poland, with a VPN on the pho
       by hand, dav1d + NVENC transcoded a 2-minute 1080p AV1 clip in 10.5 s (2026-12-16, jmpc). Same for "Prepare"
       of an AV1 file.
 
+
+## Archive encoding by time, quality and space (`plan-archive-tradeoff.md`, in progress)
+
+Screens approved as the prototype `docs/ux-archive.html` (2026-12-16). Owner wishes noted on the way: the picture size
+offers only heights below the tallest file of the selection (down to 144p, "unchanged" is in practice a 4K ceiling);
+no "must play on" filter (background/live transcoding covers TVs without AV1); measuring may pause the running
+encode, the goal is no processor noise; underclocked processors (the profile follows the clock cap).
+- [ ] profile on jmpc: ~7 points × 4 samples, the running encode paused only for each point and resumed after;
+      `GET /api/encode/profile` shows hardware, clock cap, encoders measured / from research
+- [ ] tradeoff for a scope: SVT-AV1 p6 default; numbers close to a real encode of the same files (size ± 15%,
+      time ± 25%)
+- [ ] ETA of an AV1 p6 task no longer ~2.2× too short
+- [ ] encode with `setting` (point + CRF), `audio_fix`, `loudness`, height from `options.heights` (240/144 for a
+      360p selection)

@@ -1,0 +1,435 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototyp: archiwum – czas, jakość, miejsce</title>
+<style>
+  :root { --bg:#0f1115; --card:#1b1f27; --card2:#232937; --fg:#e6e8ee; --dim:#9aa3b2; --acc:#a8c7fa; --ok:#7fd49b; --warn:#f2c46d; --bad:#f28b82; --line:#2c3342; }
+  body { margin:0; background:#07080b; color:var(--fg); font:15px/1.4 system-ui, sans-serif; }
+  header { padding:20px 24px 4px; max-width:1300px; margin:auto; }
+  header h1 { font-size:20px; margin:0 0 6px; }
+  header p { color:var(--dim); margin:4px 0; max-width:960px; }
+  .row { display:flex; flex-wrap:wrap; gap:28px; padding:16px 24px 40px; max-width:1300px; margin:auto; }
+  .col { width:360px; }
+  .col h2 { font-size:15px; margin:0 0 4px; }
+  .col .why { color:var(--dim); font-size:13px; margin:0 0 10px; min-height:72px; }
+  .phone { width:360px; height:780px; border-radius:28px; background:var(--bg); border:1px solid var(--line); overflow:hidden; position:relative; }
+  .scr { padding:14px 14px 30px; height:100%; box-sizing:border-box; overflow:auto; }
+  .top { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .top .back { font-size:20px; color:var(--dim); }
+  .top b { font-size:17px; }
+  .small { font-size:12px; color:var(--dim); }
+  .card { background:var(--card); border-radius:14px; padding:12px; margin-bottom:10px; }
+  .lbl { font-size:12px; letter-spacing:.06em; color:var(--dim); margin:12px 2px 6px; text-transform:uppercase; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; }
+  .chip { border:1px solid #5b6578; border-radius:10px; padding:5px 10px; font-size:13px; cursor:pointer; user-select:none; }
+  .chip.on { background:#2d3a52; border-color:var(--acc); color:var(--acc); }
+  .sl { background:var(--card); border-radius:14px; padding:10px 12px 8px; margin-bottom:8px; }
+  .sl.res { outline:1px dashed #5b6578; }
+  .sl .h { display:flex; align-items:center; gap:8px; }
+  .sl .h b { flex:1; font-size:14px; }
+  .sl .v { font-weight:700; font-size:15px; color:var(--acc); }
+  .sl.res .v { color:var(--warn); }
+  .lock { width:30px; height:30px; border-radius:50%; display:grid; place-items:center; background:var(--card2); cursor:pointer; font-size:14px; }
+  .lock.on { background:#3a3220; }
+  input[type=range] { width:100%; accent-color:var(--acc); margin:6px 0 0; }
+  .sl.res input { accent-color:var(--warn); }
+  .ends { display:flex; justify-content:space-between; font-size:11px; color:var(--dim); }
+  .sub { font-size:12px; color:var(--dim); margin-top:2px; min-height:16px; }
+  .out { background:linear-gradient(135deg,#1d2a40,#1b1f27); border-radius:16px; padding:12px 14px; margin:10px 0; }
+  .out .enc { font-weight:700; font-size:15px; }
+  .out .set { font-size:12.5px; color:var(--dim); margin:2px 0 8px; }
+  .nums { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; }
+  .nums div { background:#141922; border-radius:10px; padding:6px 8px; }
+  .nums i { display:block; font-style:normal; font-size:11px; color:var(--dim); }
+  .nums b { font-size:14px; }
+  .conf { font-size:12px; margin-top:8px; }
+  .conf.est { color:var(--warn); } .conf.meas { color:var(--ok); }
+  .btn { background:var(--acc); color:#0b1a33; border-radius:18px; padding:8px 16px; font-weight:600; font-size:14px; display:inline-block; cursor:pointer; }
+  .tb { color:var(--acc); padding:6px 4px; font-size:13.5px; cursor:pointer; display:inline-block; }
+  .acts { display:flex; gap:10px; align-items:center; margin-top:10px; }
+  svg text { fill:var(--dim); font-size:10px; }
+  .warn { color:var(--warn); font-size:12.5px; margin:6px 0; }
+  .bar { height:6px; background:#333a49; border-radius:3px; margin:8px 0 4px; }
+  .bar i { display:block; height:100%; border-radius:3px; background:var(--acc); }
+  table.enc { width:100%; border-collapse:collapse; font-size:12.5px; }
+  table.enc td { padding:5px 4px; border-top:1px solid var(--line); }
+  table.enc tr.sel td { background:#1f2a3d; }
+  table.enc td.n { text-align:right; white-space:nowrap; }
+  .tag { font-size:10.5px; border-radius:6px; padding:1px 5px; background:var(--card2); color:var(--dim); }
+  .tag.m { color:var(--ok); } .tag.e { color:var(--warn); }
+  .sec { font-size:14px; font-weight:600; color:var(--acc); margin:16px 2px 8px; }
+  .radio { display:flex; gap:10px; margin:6px 0; font-size:14px; }
+  .radio i { flex:0 0 16px; height:16px; border-radius:50%; border:2px solid #5b6578; margin-top:2px; box-sizing:border-box; }
+  .radio.on i { border:5px solid var(--acc); }
+  .sw { display:flex; gap:10px; justify-content:space-between; align-items:flex-start; margin:8px 0; font-size:14px; cursor:pointer; }
+  .sw i { flex:0 0 34px; height:18px; border-radius:9px; background:#3a4152; position:relative; margin-top:2px; }
+  .sw i::after { content:""; position:absolute; left:2px; top:2px; width:14px; height:14px; border-radius:50%; background:#9aa3b2; }
+  .sw.on i { background:#3b5584; } .sw.on i::after { left:18px; background:var(--acc); }
+  .summary { background:var(--card); border-radius:12px; padding:10px 12px; margin-top:16px; font-size:14px; }
+  .new { border-left:3px solid var(--warn); padding-left:8px; margin-left:-11px; }
+  .today { opacity:.92; }
+  .hidden { display:none; }
+  .link { display:flex; justify-content:space-between; align-items:center; gap:8px; background:var(--card); border-radius:12px; padding:9px 12px; margin:8px 0; cursor:pointer; font-size:13.5px; }
+  .link:hover { background:var(--card2); }
+  .chev { font-size:22px; color:var(--acc); }
+  [data-go] { cursor:pointer; }
+  .sl.off { opacity:.45; pointer-events:none; }
+  table.enc tr { cursor:pointer; }
+  .notes { max-width:1300px; margin:0 auto 60px; padding:0 24px; color:var(--dim); font-size:13.5px; }
+  .notes li { margin:4px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Prototyp: archiwum – czas, jakość, miejsce (docs/plan-archive-tradeoff.md)</h1>
+  <p>Działa na modelu z badań SVT-AV1 (4 klipy NASA, presety p2–p10, CRF 26–42, 2 rdzenie) i pomiarów NVENC na GTX 970.
+  Przykładowy wybór: 214 plików, 120 h filmu, 640 GB, serwer z i7-6700 (4 rdzenie dla zadań) i GTX 970.
+  W prawdziwym ekranie liczby przychodzą z serwera: z próbek Twoich filmów, gdy są zmierzone, a do tego czasu z badań (oznaczone).</p>
+  <p>Ekran „Koduj, proponowany” to obecny ekran z aplikacji (kolumna „Dziś” obok, do porównania): zamiast osobnego kodeka,
+  jakości i kodera są trzy suwaki. Telefon jest klikalny: z sekcji „Ile dać” wchodzi się do „Koder ręcznie” i „Kodowanie na jmpc”. Strona w przeglądarce dostanie ten sam ekran (dziś go nie ma).</p>
+  <p>Jak działa: jedną wartość zamykasz kłódką, drugą przesuwasz, trzecia (przerywana ramka) wychodzi sama, razem z koderem
+  i ustawieniami, które ją dają. Przesunięcie wyniku zamienia go z ostatnio ruszanym suwakiem.</p>
+</header>
+
+<div class="row">
+
+<!-- 0. today -->
+<div class="col">
+  <h2>Dziś: Koduj (aplikacja, agent 1.38)</h2>
+  <p class="why">Odwzorowane z <code>LibraryJobs.kt</code> (EncodeJob) i jego tekstów. Kodek, jakość i koder wybiera się
+  osobno, trzy nazwy jakości, czas widać dopiero w podsumowaniu, a przy AV1 jest mocno zaniżony (szybkość mierzona przy p8).
+  Strona w przeglądarce nie ma tego ekranu.</p>
+  <div class="phone today"><div class="scr">
+    <div class="top"><span class="back">←</span><b>Koduj</b></div>
+    <div class="small">Jedno przejście ffmpeg na plik: nowszy kodek, mniejszy obraz albo jedno i drugie. Oryginał trafia do kosza dopiero po sprawdzeniu wyniku.</div>
+    <div class="sec">Kodek</div>
+    <div class="chips"><span class="chip on">HEVC (H.265)</span><span class="chip">AV1</span><span class="chip">H.264</span></div>
+    <div class="sub">Grają go telefony, Chromecasty z Google TV i większość telewizorów od 2016 roku. Dobry wybór domyślny.</div>
+    <div class="sec">Rozmiar obrazu</div>
+    <div class="chips"><span class="chip on">Bez zmian</span><span class="chip">1080p</span><span class="chip">720p</span><span class="chip">480p</span><span class="chip">360p</span></div>
+    <div class="sub">Rozdzielczość zostaje; zmienia się tylko kodek i jakość.</div>
+    <div class="sec">Jakość</div>
+    <div class="radio"><i></i><div>Bez widocznej różnicy<div class="sub">Trudno odróżnić od oryginału nawet na dużym telewizorze.</div></div></div>
+    <div class="radio on"><i></i><div>Zrównoważona<div class="sub">Drobne straty na dużym telewizorze, na telefonie niewidoczne.</div></div></div>
+    <div class="radio"><i></i><div>Oszczędna<div class="sub">Najmniejsze pliki; na dużym telewizorze to widać.</div></div></div>
+    <div class="sec">Które pliki</div>
+    <div class="sw on"><span>Tylko z dużą przepływnością (ponad 3 GB na godzinę)</span><i></i></div>
+    <div class="sw on"><span>Pomijaj pliki już w HEVC albo nowszym kodeku<div class="sub">Gdy obraz ma się zmniejszyć, i tak są kodowane.</div></span><i></i></div>
+    <div class="sw on"><span>Pomijaj seedowane torrenty</span><i></i></div>
+    <div class="small">Foldery: wszystkie ›</div>
+    <div class="sec">Koder</div>
+    <div class="chips"><span class="chip on">Karta graficzna</span><span class="chip">Procesor</span></div>
+    <div class="sub">Szybko; pliki trochę większe.</div>
+    <div class="sec">Kiedy</div>
+    <div class="chips"><span class="chip on">O każdej porze</span><span class="chip">W nocy (22–7)</span><span class="chip">W dzień (9–17)</span><span class="chip">Własne godziny</span></div>
+    <div class="summary">214 plików, zwolni 380 GB, ok. 19 h</div>
+    <div class="acts"><span class="btn">Podgląd</span></div>
+  </div></div>
+</div>
+
+<!-- 1. main screen, with its two sub-pages -->
+<div class="col">
+  <h2>1. Koduj, proponowany (klikalny)</h2>
+  <p class="why">Ten sam ekran. Kolejność jak w myśleniu: <b>które pliki</b> → <b>jak mają wyglądać</b> (rozmiar obrazu,
+  dźwięk) → <b>ile dać</b> (suwaki liczą z dwóch poprzednich) → <b>kiedy</b> → podsumowanie i Podgląd. Kodek, Jakość i Koder
+  zastępuje sekcja „Ile dać”. Z niej dwa wiersze ze strzałką prowadzą do ekranów 2 i 3 (w tym samym telefonie, ← wraca).
+  Nowe i zmienione rzeczy mają żółty pasek z lewej.</p>
+  <div class="phone"><div class="scr" id="pg-main">
+    <div class="top"><span class="back">←</span><b>Koduj</b></div>
+    <div class="small">Jedno przejście ffmpeg na plik: nowszy kodek, mniejszy obraz albo jedno i drugie. Oryginał trafia do kosza dopiero po sprawdzeniu wyniku.</div>
+
+    <div class="sec">Które pliki</div>
+    <div class="sw on"><span>Tylko z dużą przepływnością (ponad 3 GB na godzinę)</span><i></i></div>
+    <div class="sw on"><span>Pomijaj pliki już w <span id="skipc">AV1</span> albo nowszym kodeku<div class="sub">Gdy obraz ma się zmniejszyć, i tak są kodowane.</div></span><i></i></div>
+    <div class="sw on"><span>Pomijaj seedowane torrenty</span><i></i></div>
+    <div class="small">Foldery: wszystkie ›</div>
+
+    <div class="sec">Rozmiar obrazu</div>
+    <div class="chips" id="res">
+      <span class="chip on" data-r="0">Bez zmian</span>
+      <span class="chip" data-r="1080">1080p</span>
+      <span class="chip" data-r="720">720p</span>
+      <span class="chip" data-r="480">480p</span>
+      <span class="chip" data-r="360">360p</span>
+    </div>
+    <div class="sub" id="ressub"></div>
+
+    <div class="new">
+    <div class="sec">Dźwięk</div>
+    <div class="sw on" id="afix"><span>Napraw uszkodzony dźwięk<div class="sub">12 plików ma błędy w MP3/AC3: te ścieżki dostają AAC, reszta zostaje.</div></span><i></i></div>
+    <div class="sw" id="loud"><span>Wyrównaj głośność<div class="sub">Ciche dialogi, głośne wybuchy: dodatkowa ścieżka AAC obok oryginału.</div></span><i></i></div>
+    </div>
+
+    <div class="new">
+    <div class="sec">Ile dać</div>
+    <div class="sub" style="margin:-2px 0 8px">Zamknij kłódką jedno, przesuń drugie, trzecie wyjdzie samo.</div>
+    <div class="sl" id="s-time"><div class="h"><b>Czas pracy</b><span class="v" id="v-time"></span><span class="lock" data-k="time">🔓</span></div>
+      <input type="range" min="0" max="100" step="0.5" id="r-time"><div class="ends"><span>szybko</span><span>miesiąc</span></div>
+      <div class="sub" id="u-time"></div></div>
+    <div class="sl" id="s-q"><div class="h"><b>Jakość</b><span class="v" id="v-q"></span><span class="lock on" data-k="q">🔒</span></div>
+      <input type="range" min="84" max="97" step="0.25" id="r-q"><div class="ends"><span>widać różnicę</span><span>bez widocznej różnicy</span></div>
+      <div class="sub" id="u-q"></div></div>
+    <div class="sl" id="s-size"><div class="h"><b>Miejsce po</b><span class="v" id="v-size"></span><span class="lock" data-k="size">🔓</span></div>
+      <input type="range" min="0" max="100" step="0.5" id="r-size"><div class="ends"><span>najmniej</span><span>jak teraz</span></div>
+      <div class="sub" id="u-size"></div></div>
+
+    <div class="out">
+      <div class="enc" id="o-enc"></div>
+      <div class="set" id="o-set"></div>
+      <div class="nums">
+        <div><i>czas pracy</i><b id="o-time"></b></div>
+        <div><i>po / zwolni</i><b id="o-size"></b></div>
+        <div><i>jakość VMAF</i><b id="o-q"></b></div>
+      </div>
+      <div class="warn" id="o-warn"></div>
+      <div class="conf est" id="o-conf"></div>
+      <div class="sub" id="o-play"></div>
+    </div>
+    <svg id="plot" width="332" height="110"></svg>
+    <div class="small">Kropki: każdy koder i prędkość przy tej jakości (zielone zmierzone tutaj). Linia: najlepsze, co ten komputer potrafi.</div>
+    <div class="link" data-go="pg-adv"><span><b>Koder:</b> <span id="l-enc"></span><div class="sub">Wybierz koder i jego ustawienia ręcznie</div></span><span class="chev">›</span></div>
+    <div class="link" data-go="pg-hw"><span><b>Pomiary na jmpc:</b> 5 z 12 punktów<div class="sub">Sprzęt, kodery, skąd te liczby, instalacja koderów</div></span><span class="chev">›</span></div>
+    </div>
+
+    <div class="sec">Kiedy</div>
+    <div class="chips" id="when"><span class="chip on" data-w="24">O każdej porze</span><span class="chip" data-w="9">W nocy (22–7)</span><span class="chip" data-w="8">W dzień (9–17)</span><span class="chip" data-w="0">Własne godziny</span></div>
+    <div class="sub new2" id="whensub"></div>
+
+    <div class="summary" id="summary"></div>
+    <div class="acts"><span class="btn">Podgląd</span></div>
+  </div>
+
+  <div class="scr hidden" id="pg-hw">
+    <div class="top"><span class="back" data-go="pg-main">←</span><b>Kodowanie na jmpc</b></div>
+    <div class="small" style="margin-bottom:8px">Otwierane z Koduj › „Pomiary na jmpc”, a także z Ustawień serwera › Kodowanie.</div>
+    <div class="card">
+      <b>Sprzęt</b>
+      <div class="small">Procesor: Intel i7-6700, 8 wątków (zadania: 4)<br>Karta: NVIDIA GTX 970 – H.264 i HEVC sprzętowo, AV1 nie<br>ffmpeg 8.1 · SVT-AV1 4.3 · libvmaf jest</div>
+    </div>
+    <div class="card">
+      <b>Pomiar na Twoich filmach</b>
+      <div class="bar"><i style="width:42%"></i></div>
+      <div class="small">5 z 12 punktów · 4 próbki po 15 s (ciemna, jasna, ziarno, animacja)<br>
+      Teraz: SVT-AV1 preset 4 · próbka 2 · zostało ~25 min pracy</div>
+      <div class="small" style="margin-top:6px">Mierzy tylko, gdy nic innego nie koduje i nikt nie ogląda. Wyniki zostają do zmiany sprzętu lub kodera.</div>
+      <div class="acts"><span class="tb">Wstrzymaj</span><span class="tb">Zmierz od nowa</span></div>
+    </div>
+    <div class="lbl">Kodery</div>
+    <div class="card">
+      <table class="enc">
+        <tr><td><b>SVT-AV1</b> <span class="small">procesor</span></td><td class="n"><span class="tag m">zmierzony</span></td></tr>
+        <tr><td><b>NVENC HEVC</b> <span class="small">karta</span></td><td class="n"><span class="tag m">zmierzony</span></td></tr>
+        <tr><td><b>x265</b> <span class="small">procesor</span></td><td class="n"><span class="tag e">z badań</span></td></tr>
+        <tr><td><b>x264</b> <span class="small">procesor</span></td><td class="n"><span class="tag e">z badań</span></td></tr>
+        <tr><td><b>NVENC H.264</b> <span class="small">karta</span></td><td class="n"><span class="tag e">w kolejce</span></td></tr>
+        <tr><td><b>libaom AV1</b> <span class="small">procesor · pominięty: wolniejszy od SVT przy tej samej wielkości</span></td><td class="n"><span class="tag">—</span></td></tr>
+      </table>
+    </div>
+    <div class="lbl">Brakuje</div>
+    <div class="card">
+      <b>Nowszy ffmpeg z SVT-AV1</b>
+      <div class="small">Pokazywane, gdy ffmpeg agenta nie ma SVT-AV1 albo libvmaf. Agent pobiera statyczny ffmpeg (suma kontrolna), tylko dla siebie, bez roota, potem mierzy od nowa.</div>
+      <div class="acts"><span class="btn">Zainstaluj (90 MB)</span></div>
+    </div>
+  </div>
+
+  <div class="scr hidden" id="pg-adv">
+    <div class="top"><span class="back" data-go="pg-main">←</span><b>Koder ręcznie</b></div>
+    <div class="small" style="margin-bottom:8px">Stuknij wiersz albo ustaw gałki, potem „Użyj tego”. Suwaki na Koduj pokażą wtedy wynik tego wyboru.</div>
+    <div class="card">
+      <div class="small">Przy jakości VMAF <b id="a-q"></b> dla 120 h filmu:</div>
+      <table class="enc" id="atab"></table>
+    </div>
+    <div class="card">
+      <b id="a-name">SVT-AV1</b>
+      <div class="lbl" style="margin-top:6px">Prędkość</div>
+      <input type="range" min="0" max="7" step="1" id="a-sp"><div class="ends"><span>wolno, mniejsze</span><span>szybko</span></div>
+      <div class="sub" id="a-spv"></div>
+      <div class="lbl">Jakość (CRF)</div>
+      <input type="range" min="20" max="50" step="1" id="a-crf"><div class="ends"><span>lepiej</span><span>mniej miejsca</span></div>
+      <div class="sub" id="a-crfv"></div>
+      <div class="nums" style="margin-top:8px">
+        <div><i>czas</i><b id="a-t"></b></div><div><i>po</i><b id="a-s"></b></div><div><i>VMAF</i><b id="a-v"></b></div>
+      </div>
+    </div>
+    <div class="acts"><span class="btn" id="a-use">Użyj tego</span><span class="tb" data-go="pg-main">Anuluj</span></div>
+  </div></div>
+</div>
+
+</div>
+
+<div class="notes">
+  <b>Do decyzji / uwagi do prototypu</b>
+  <ul>
+    <li>Kodek nie jest już osobnym wyborem: wychodzi z suwaków (zwykle AV1, bo najmniejszy). Telewizor bez AV1 nie jest
+      przeszkodą, bo serwer przekodowuje w locie / przygotowuje wersję w tle (sprawdzone na Chromecaście z serwerem GTX 970,
+      agent 1.38.1). Kto chce konkretny kodek, ma „Wybierz koder ręcznie”.</li>
+    <li>„Koder: karta / procesor” też znika jako osobny wybór: karta (NVENC) to po prostu punkty na krzywej, szybkie i większe.</li>
+    <li>Rozmiar obrazu: te same pięć opcji i podpowiedzi co dziś. 4K jako granica miałoby sens tylko dla plików większych niż 4K;
+      w bibliotece takich nie ma, więc proponuję pokazać „4K” dopiero, gdy w zakresie są pliki powyżej 4K.</li>
+    <li>Dźwięk: naprawa uszkodzonego dźwięku to dziś osobne zadanie „Napraw dźwięk”, wyrównanie głośności jest tylko w Re-encode;
+      tu dochodzą do tego samego przebiegu ffmpeg (bez dodatkowego kodowania pliku).</li>
+    <li>Kiedy: suwak czasu to godziny pracy; okno godzin przelicza je na dni w kalendarzu.</li>
+    <li>Krzywe: rozmiar względem SVT p8 przy równym VMAF (średnia 4 klipów: p2 −59%, p4 −45%, p6 −31%, p7 −8%, p9 +29%),
+      czas CPU względem p8 (p2 ×17,7 … p9 ×0,61); NVENC HEVC +18% vs p8; x265/x264 to szacunek. Na serwerze zastąpią je
+      pomiary na próbkach z biblioteki.</li>
+  </ul>
+</div>
+
+<script>
+// Model (the prototype only): size per hour at VMAF 93 for SVT p8 1080p, rel. size and work per encoder point
+const H = 120, BEFORE = 640;                 // hours of film, GB now
+const BASE = 1.35;                           // GB per hour, SVT p8 at VMAF 93
+const P8_WORK = 0.42;                        // hours of work per hour of film, SVT p8 on 4 cores
+const PTS = [
+  // codec, encoder, setting, rel size vs p8, rel time vs p8, gpu, measured
+  ["av1","SVT-AV1","preset 2",0.41,17.7,0,1],["av1","SVT-AV1","preset 3",0.48,9.1,0,0],["av1","SVT-AV1","preset 4",0.55,3.86,0,1],
+  ["av1","SVT-AV1","preset 5",0.62,3.02,0,0],["av1","SVT-AV1","preset 6",0.69,2.22,0,1],["av1","SVT-AV1","preset 7",0.92,1.35,0,1],
+  ["av1","SVT-AV1","preset 8",1.00,1.00,0,1],["av1","SVT-AV1","preset 9",1.29,0.61,0,1],["av1","SVT-AV1","preset 10",1.38,0.40,0,0],
+  ["hevc","NVENC HEVC","p7, hq",1.18,0.38,1,1],["hevc","NVENC HEVC","p4",1.27,0.22,1,0],
+  ["hevc","x265","slow",1.12,2.6,0,0],["hevc","x265","medium",1.25,1.1,0,0],["hevc","x265","fast",1.38,0.65,0,0],
+  ["h264","x264","slow",1.75,0.9,0,0],["h264","x264","medium",1.95,0.45,0,0],["h264","NVENC H.264","p7",2.25,0.30,1,0],
+];
+let lock = "q", last = "time";
+const st = {time: 60, q: 93, size: 30};     // slider positions (time/size as 0..100)
+const tMin = 2, tMax = 24*31;                 // hours
+const t2h = x => tMin * Math.pow(tMax/tMin, x/100), h2t = h => 100*Math.log(h/tMin)/Math.log(tMax/tMin);
+const sMin = 20, sMax = BEFORE;
+const s2g = x => sMin * Math.pow(sMax/sMin, x/100), g2s = g => 100*Math.log(g/sMin)/Math.log(sMax/sMin);
+const qf = q => Math.pow(2, (q-93)/4);        // size doubles every 4 VMAF points
+const pts = () => PTS;
+let win = 24;  // hours a day the task may run (Kiedy)
+// max height: the example library is mostly 1080p with some 4K and some 720p/SD
+const RES = {0:{s:1.08,t:1.15,txt:"Rozdzielczość zostaje; zmienia się tylko kodek i jakość."},
+  1080:{s:1.00,t:1.00,txt:"Full HD: nadal ostre na dużym telewizorze. Mniejszych plików nie powiększa."},
+  720:{s:0.62,t:0.52,txt:"HD: dobre na telefonie i średnim telewizorze. Mniejszych plików nie powiększa."},
+  480:{s:0.36,t:0.26,txt:"Jakość DVD: wystarczy na archiwum starych seriali. Mniejszych plików nie powiększa."},
+  360:{s:0.24,t:0.16,txt:"Na telefon: na telewizorze miękkie, pliki bardzo małe. Mniejszych plików nie powiększa."}};
+let maxRes = 0;
+const sizeOf = (p,q) => Math.min(BEFORE, H*BASE*p[3]*qf(q)*RES[maxRes].s);
+const timeOf = p => H*P8_WORK*p[4]*RES[maxRes].t;
+const qFor = (p,gb) => 93 + 4*Math.log2(gb/(H*BASE*p[3]));
+function fmtH(h) { if (h < 1) return Math.round(h*60)+" min"; if (h < 48) return Math.round(h)+" h";
+  const d = Math.floor(h/24), r = Math.round(h-24*d); return d+(d === 1 ? " dzień" : " dni")+(r? " "+r+" h":""); }
+const fmtG = g => g >= 100 ? Math.round(g)+" GB" : g.toFixed(0)+" GB";
+function words(q) { return q >= 95.5 ? "przezroczysta: nie do odróżnienia nawet z bliska" : q >= 92.5 ? "nie do odróżnienia na telewizorze"
+  : q >= 89 ? "drobne różnice w ciemnych scenach" : q >= 86 ? "widać na dużym ekranie, w porządku na telefonie" : "wyraźnie gorsza, tylko do „mieć”"; }
+
+let manual = null;   // {p, q}: picked on "Koder ręcznie"
+function solve() {
+  if (manual) { const p = manual.p, best = {p, g: sizeOf(p, manual.q), t: timeOf(p), q: manual.q};
+    st.time = h2t(Math.max(tMin, best.t)); st.size = g2s(Math.max(sMin, best.g)); st.q = Math.max(84, Math.min(97, best.q)); return {res: null, best}; }
+  const P = pts(); let best = null, T = t2h(st.time), G = s2g(st.size), Q = st.q;
+  const other = ["time","q","size"].find(k => k !== lock && k !== last);
+  const res = other;                           // the computed one
+  if (res === "size") { // given time and quality → smallest size within time
+    P.filter(p => timeOf(p) <= T).forEach(p => { const g = sizeOf(p,Q); if (!best || g < best.g) best = {p, g, t: timeOf(p), q: Q}; });
+    if (!best) { const p = P.reduce((a,b)=> timeOf(a)<timeOf(b)?a:b); best = {p, g: sizeOf(p,Q), t: timeOf(p), q: Q, over:"time"}; }
+  } else if (res === "time") { // given size and quality → fastest that fits
+    P.filter(p => sizeOf(p,Q) <= G).forEach(p => { const t = timeOf(p); if (!best || t < best.t) best = {p, g: sizeOf(p,Q), t, q: Q}; });
+    if (!best) { const p = P.reduce((a,b)=> a[3]<b[3]?a:b); best = {p, g: sizeOf(p,Q), t: timeOf(p), q: Q, over:"size"}; }
+  } else { // given time and size → best quality
+    P.filter(p => timeOf(p) <= T).forEach(p => { const q = Math.min(97, qFor(p,G)); if (!best || q > best.q) best = {p, g: G, t: timeOf(p), q}; });
+    if (!best) { const p = P.reduce((a,b)=> timeOf(a)<timeOf(b)?a:b); best = {p, g: G, t: timeOf(p), q: Math.min(97,qFor(p,G)), over:"time"}; }
+  }
+  if (res === "size") st.size = g2s(best.g); if (res === "time") st.time = h2t(best.t); if (res === "q") st.q = Math.max(84, best.q);
+  return {res, best};
+}
+const qOf = (p,crf) => p[1].startsWith("SVT") ? 90 + (36 + (p[3]-0.7)*4 - crf)/1.6 : p[1].startsWith("NVENC") ? 90 + (30-crf)/1.2 : 90 + (25-crf)/1.4;
+const crfOf = (p,q) => p[1].startsWith("SVT") ? Math.round(36 - 1.6*(q-90) + (p[3]-0.7)*4) : p[1].startsWith("NVENC") ? Math.round(30-1.2*(q-90)) : Math.round(25-1.4*(q-90));
+function render() {
+  const {res, best} = solve(), p = best.p;
+  for (const k of ["time","q","size"]) {
+    document.getElementById("s-"+k).classList.toggle("res", k === res);
+    document.getElementById("s-"+k).classList.toggle("off", !!manual);
+    document.querySelector(`.lock[data-k=${k}]`).classList.toggle("on", k === lock);
+    document.querySelector(`.lock[data-k=${k}]`).textContent = k === lock ? "🔒" : "🔓";
+  }
+  document.getElementById("r-time").value = st.time; document.getElementById("r-q").value = st.q; document.getElementById("r-size").value = st.size;
+  document.getElementById("v-time").textContent = fmtH(t2h(st.time));
+  document.getElementById("v-q").textContent = "VMAF " + st.q.toFixed(0);
+  document.getElementById("v-size").textContent = fmtG(s2g(st.size));
+  document.getElementById("u-time").textContent = res === "time" ? "wychodzi z jakości i miejsca" : "nie dłużej niż";
+  document.getElementById("u-q").textContent = words(st.q);
+  document.getElementById("u-size").textContent = res === "size" ? "wychodzi z czasu i jakości" : "nie więcej niż";
+  document.getElementById("o-enc").textContent = p[1] + (p[5] ? " (karta graficzna)" : " (procesor)");
+  document.getElementById("o-set").textContent = `${p[2]} · ${p[1].startsWith("NVENC") ? "CQ" : "CRF"} ${crfOf(p,best.q)} · ${p[0] === "av1" ? "AV1" : p[0] === "hevc" ? "HEVC" : "H.264"}, MKV${maxRes ? ", najwyżej " + (maxRes === 2160 ? "4K" : maxRes + "p") : ""}, ${document.getElementById("afix").classList.contains("on") ? "uszkodzony dźwięk → AAC" : "dźwięk bez zmian"}${document.getElementById("loud").classList.contains("on") ? " + wyrównana głośność" : ""}, napisy bez zmian`;
+  document.getElementById("o-time").textContent = fmtH(best.t) + (p[5] ? " ·mało CPU" : "");
+  document.getElementById("o-size").textContent = fmtG(best.g) + " / " + fmtG(BEFORE - best.g);
+  document.getElementById("o-q").textContent = best.q.toFixed(1);
+  document.getElementById("l-enc").textContent = (manual ? "ręcznie, " : "") + p[1] + " " + p[2];
+  if (manual) { document.getElementById("o-warn").innerHTML = 'Wybrane ręcznie, suwaki tylko pokazują wynik. <span class="tb" id="o-auto">Wróć do suwaków</span>';
+    document.getElementById("o-auto").onclick = () => { manual = null; if (saved) Object.assign(st, saved); render(); }; } else
+  document.getElementById("o-warn").textContent = best.over === "time" ? "Nic nie zdąży w tym czasie: pokazuję najszybszy koder." :
+    best.over === "size" ? "Przy tej jakości nic nie zmieści się w tym miejscu: pokazuję najmniejszy wynik." : "";
+  const c = document.getElementById("o-conf");
+  c.className = "conf " + (p[6] ? "meas" : "est");
+  c.textContent = p[6] ? "✓ zmierzone na 4 próbkach z tej biblioteki (± 15%)" : "≈ szacunek z badań, ten koder nie jest jeszcze zmierzony na jmpc";
+  document.getElementById("o-play").textContent = p[0] === "av1" ? "Telewizor bez AV1 i tak to obejrzy: serwer przekoduje mu film w locie albo przygotuje wersję w tle." :
+    p[0] === "hevc" ? "Grają go telefony, Chromecasty z Google TV i większość telewizorów od 2016 roku." : "Gra wszędzie, pliki są największe.";
+  const cn = p[0] === "av1" ? "AV1" : p[0] === "hevc" ? "HEVC" : "H.264";
+  document.getElementById("skipc").textContent = cn;
+  const cal = win ? best.t * 24 / win : null;
+  document.getElementById("whensub").textContent = win === 24 ? "Skończy za ok. " + fmtH(best.t) + "." :
+    win ? `Poza tymi godzinami kodowanie stoi: ${fmtH(best.t)} pracy to ok. ${fmtH(cal)} w kalendarzu.` : "Od 22:00 do 7:00 (krokami po godzinie).";
+  document.getElementById("summary").textContent = `214 plików, zwolni ${fmtG(BEFORE - best.g)}, ${fmtH(best.t)} pracy` + (win && win < 24 ? `, gotowe za ok. ${fmtH(cal)}` : "");
+  document.getElementById("ressub").textContent = RES[maxRes].txt;
+  plot(best); adv(best);
+}
+function plot(best) {
+  const svg = document.getElementById("plot"), W = 332, Hh = 120, L = 30, B = 18;
+  const P = pts(), x = t => L + (W-L-6) * Math.log(t/tMin)/Math.log(tMax/tMin), y = g => Hh-B - (Hh-B-6) * Math.log(g/sMin)/Math.log(sMax/sMin);
+  let s = `<line x1="${L}" y1="${Hh-B}" x2="${W}" y2="${Hh-B}" stroke="#2c3342"/><line x1="${L}" y1="0" x2="${L}" y2="${Hh-B}" stroke="#2c3342"/>`;
+  s += `<text x="${L}" y="${Hh-4}">2 h</text><text x="${W-40}" y="${Hh-4}">miesiąc</text><text x="0" y="12">GB</text><text x="${W/2-20}" y="${Hh-4}">czas →</text>`;
+  const pp = P.map(p => [timeOf(p), sizeOf(p,best.q), p]).sort((a,b) => a[0]-b[0]);
+  let front = [], m = 1e9; pp.forEach(q => { if (q[1] < m) { front.push(q); m = q[1]; } });
+  s += `<polyline fill="none" stroke="#a8c7fa" stroke-width="1.5" points="${front.map(q => x(q[0])+","+y(q[1])).join(" ")}"/>`;
+  pp.forEach(q => s += `<circle cx="${x(q[0])}" cy="${y(q[1])}" r="3" fill="${q[2][5] ? '#7fd49b' : '#5b6578'}"/>`);
+  s += `<circle cx="${x(best.t)}" cy="${y(best.g)}" r="6" fill="none" stroke="#f2c46d" stroke-width="2"/>`;
+  svg.innerHTML = s;
+}
+// advanced screen: rows pick an encoder point, knobs move within that encoder
+let pick = null;     // {p, crf}
+const sameEnc = p => PTS.filter(x => x[1] === p[1]);
+function adv(best) {
+  document.getElementById("a-q").textContent = best.q.toFixed(0);
+  if (!pick || document.getElementById("pg-adv").classList.contains("hidden")) pick = {p: best.p, crf: crfOf(best.p, best.q)};
+  const rows = pts().map(p => [p, sizeOf(p,best.q), timeOf(p)]).sort((a,b) => a[1]-b[1]);
+  const tb = document.getElementById("atab");
+  tb.innerHTML = rows.map((r,i) => `<tr data-i="${PTS.indexOf(r[0])}" class="${r[0] === pick.p ? "sel" : ""}"><td><b>${r[0][1]}</b> ${r[0][2]} <span class="tag ${r[0][6]?"m":"e"}">${r[0][6]?"zm.":"szac."}</span></td><td class="n">${fmtG(r[1])}</td><td class="n">${fmtH(r[2])}</td></tr>`).join("");
+  tb.querySelectorAll("tr").forEach(tr => tr.onclick = () => { const p = PTS[+tr.dataset.i]; pick = {p, crf: crfOf(p, best.q)}; adv(best); });
+  const fam = sameEnc(pick.p), sp = document.getElementById("a-sp");
+  sp.max = fam.length - 1; sp.value = fam.indexOf(pick.p);
+  document.getElementById("a-crf").value = pick.crf;
+  advCalc();
+}
+function advCalc() {
+  const q = Math.min(98, qOf(pick.p, pick.crf)), p = pick.p;
+  document.getElementById("a-name").textContent = p[1] + (p[5] ? " (karta graficzna)" : " (procesor)");
+  document.getElementById("a-spv").textContent = p[2] + (p[1].startsWith("SVT") ? ` · czas ×${p[4]} względem preset 8` : "");
+  document.getElementById("a-crfv").textContent = (p[1].startsWith("NVENC") ? "CQ " : "CRF ") + pick.crf;
+  document.getElementById("a-t").textContent = fmtH(timeOf(p)); document.getElementById("a-s").textContent = fmtG(sizeOf(p,q));
+  document.getElementById("a-v").textContent = q.toFixed(1);
+  document.querySelectorAll("#atab tr").forEach(tr => tr.classList.toggle("sel", PTS[+tr.dataset.i] === p));
+}
+document.getElementById("a-sp").oninput = e => { pick.p = sameEnc(pick.p)[+e.target.value]; advCalc(); };
+document.getElementById("a-crf").oninput = e => { pick.crf = +e.target.value; advCalc(); };
+let saved = null;
+document.getElementById("a-use").onclick = () => { if (!manual) saved = {...st}; manual = {p: pick.p, q: Math.min(98, qOf(pick.p, pick.crf))}; go("pg-main"); render(); };
+function go(id) { ["pg-main","pg-hw","pg-adv"].forEach(x => document.getElementById(x).classList.toggle("hidden", x !== id));
+  document.getElementById(id).scrollTop = 0; }
+document.querySelectorAll("[data-go]").forEach(el => el.onclick = () => go(el.dataset.go));
+document.querySelectorAll(".sw").forEach(x => x.onclick = () => { x.classList.toggle("on"); render(); });
+document.querySelectorAll("#when .chip").forEach(c => c.onclick = () => { document.querySelectorAll("#when .chip").forEach(x => x.classList.remove("on")); c.classList.add("on"); win = +c.dataset.w || 9; render(); });
+// controls
+const move = k => e => { st[k] = +e.target.value; if (k !== lock) { if (k !== last) last = k; } render(); };
+document.getElementById("r-time").oninput = move("time"); document.getElementById("r-q").oninput = move("q"); document.getElementById("r-size").oninput = move("size");
+document.querySelectorAll(".lock").forEach(b => b.onclick = () => { const k = b.dataset.k; if (k === lock) return;
+  if (k === last) last = lock; lock = k; render(); });
+document.querySelectorAll("#res .chip").forEach(c => c.onclick = () => { document.querySelectorAll("#res .chip").forEach(x => x.classList.remove("on")); c.classList.add("on"); maxRes = +c.dataset.r; render(); });
+st.time = h2t(24*6); render();  // default lands on SVT preset 6, the archive minimum (owner 2026-12-16)
+</script>
+</body>
+</html>
