@@ -153,7 +153,13 @@ Mac VideoToolbox. The versions are stored in `.mp-cast/` next to the videos and 
 
 The Encode task writes AV1 with the first encoder the agent's ffmpeg has: SVT-AV1 (fast) or libaom (hours per film).
 Ubuntu 22.04 / Mint 21 ship ffmpeg 4.4 without SVT-AV1. A static build can serve the agent alone, without root and
-without touching the PATH of logins or other programs:
+without touching the PATH of logins or other programs.
+
+From the app (agent 1.41+, Linux x86_64): Encode › "Measurements on this server" › "Install" (also on the web page)
+does the steps below by itself, with the same build and folder, and puts it on the agent's own PATH instead of a
+systemd drop-in; "Remove" there goes back to the system ffmpeg. It checks the SHA-256 against the release's
+checksum list (no signature exists to check) and, with an NVIDIA card, falls back to the older release branch when
+the card doesn't encode with the newest. By hand (or where the app can't):
 
 ```bash
 D=~/.local/opt/ffmpeg-svt; mkdir -p $D/dl && cd $D/dl
@@ -174,6 +180,9 @@ systemctl --user daemon-reload && systemctl --user restart magneticplayer
 - The agent looks for encoders once per start: restart it after changing the ffmpeg. Encodes already running keep the
   ffmpeg they started with.
 - Back to the system ffmpeg: move the drop-in away, `daemon-reload`, restart.
+- An install made from the app has `magneticplayer.json` in `~/.local/opt/ffmpeg-svt`; with that file the agent
+  puts `bin` first on its own PATH at every start, no drop-in needed. The uninstaller leaves the folder: "Remove" it first, or move
+  the folder away by hand.
 
 ### Whisper for subtitle timing (optional, agent 1.20+)
 

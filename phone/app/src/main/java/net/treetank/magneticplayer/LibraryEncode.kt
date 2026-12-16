@@ -609,15 +609,29 @@ private fun EncodeMeasurements(api: Api, r: Resources, onBack: () -> Unit) {
     var prof by remember { mutableStateOf<JSONObject?>(null) }
     var err by remember { mutableStateOf<String?>(null) }
     var askReset by remember { mutableStateOf(false) }
+    // agent 1.41+: a static ffmpeg with SVT-AV1 and libvmaf installed for the agent (GET/POST /api/encode/codecs)
+    var codecs by remember { mutableStateOf<JSONObject?>(null) }
+    var askRemove by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
             try { prof = withContext(Dispatchers.IO) { api.encodeProfile() }; err = null }
             catch (e: ApiException) { err = e.message ?: ctx.getString(R.string.media_error) }
-            delay(5000)
+            if (api.srv.hasEncodeCodecs) codecs = withContext(Dispatchers.IO) {
+                runCatching { JSONObject(api.request("GET", "/api/encode/codecs", timeout = 30000)) }.getOrNull()
+            } ?: codecs
+            delay(if ((codecs?.optJSONObject("job")?.optString("state") ?: "") in CODECS_RUNNING) 2000 else 5000)
         }
     }
     fun act(a: String) = scope.launch {
         try { prof = withContext(Dispatchers.IO) { api.encodeProfile(a) } } catch (e: ApiException) { err = e.message }
+    }
+    fun codecsAct(a: String) = scope.launch {
+        try {
+            codecs = withContext(Dispatchers.IO) {
+                JSONObject(api.request("POST", "/api/encode/codecs", JSONObject().put("action", a), 30000))
+            }
+            if (a == "remove") prof = withContext(Dispatchers.IO) { api.encodeProfile() }
+        } catch (e: ApiException) { err = e.message }
     }
     SubPage(stringResource(R.string.enc2_hw_title, api.srv.name.ifEmpty { stringResource(R.string.enc2_this_server) }), onBack) {
         err?.let { Note(it, MaterialTheme.colorScheme.error) }
@@ -670,10 +684,56 @@ private fun EncodeMeasurements(api: Api, r: Resources, onBack: () -> Unit) {
                 }
             }
             val encs = hw.optJSONArray("encoders")?.let { a -> List(a.length()) { a.optString(it) } }.orEmpty()
-            if ("libsvtav1" !in encs || !hw.optBoolean("vmaf")) Note(stringResource(R.string.enc2_missing))
+            if (api.srv.hasEncodeCodecs) codecs?.let { CodecsBox(it, { a -> codecsAct(a) }, { askRemove = true }) }
+            else if ("libsvtav1" !in encs || !hw.optBoolean("vmaf")) Note(stringResource(R.string.enc2_missing))
         }
     }
+    if (askRemove) AlertDialog(onDismissRequest = { askRemove = false }, text = { Text(stringResource(R.string.enc3_codecs_remove_q)) },
+        confirmButton = { TextButton({ askRemove = false; codecsAct("remove") }) { Text(stringResource(R.string.enc3_codecs_remove)) } },
+        dismissButton = { TextButton({ askRemove = false }) { Text(stringResource(R.string.media_cancel)) } })
     if (askReset) AlertDialog(onDismissRequest = { askReset = false }, text = { Text(stringResource(R.string.enc2_prof_reset_q)) },
         confirmButton = { TextButton({ askReset = false; act("reset") }) { Text(stringResource(R.string.enc2_prof_reset)) } },
         dismissButton = { TextButton({ askReset = false }) { Text(stringResource(R.string.media_cancel)) } })
+}
+
+private val CODECS_RUNNING = setOf("resolving", "downloading", "verifying", "unpacking", "checking")
+
+/** What this server's ffmpeg lacks and the install of a static build for the agent (agent 1.41+, `/api/encode/codecs`):
+ *  progress and Cancel while it runs, the error with its details, Install / Resume / Try again, Remove. */
+@Composable
+private fun CodecsBox(c: JSONObject, act: (String) -> Unit, askRemove: () -> Unit) {
+    val j = c.optJSONObject("job") ?: JSONObject()
+    val state = j.optString("state")
+    val src = c.optJSONObject("source")?.optStr("name") ?: ""
+    val missing = c.optJSONArray("missing")?.let { a -> List(a.length()) { if (a.optString(it) == "libsvtav1") "SVT-AV1" else a.optString(it) } }.orEmpty()
+    if (missing.isNotEmpty()) Note(stringResource(R.string.enc3_codecs_lacks, missing.joinToString(stringResource(R.string.enc3_codecs_and))))
+    if (state in CODECS_RUNNING) {
+        val total = j.optLong("total_bytes")
+        LinearProgressIndicator({ j.optInt("progress") / 100f }, Modifier.fillMaxWidth().padding(vertical = 4.dp))
+        Note((j.optStr("step") ?: "") + if (total > 0) " " + stringResource(R.string.enc3_codecs_of, humanBytes(j.optLong("done_bytes")), humanBytes(total)) else "")
+        j.optStr("asset")?.let { Note(it) }
+        OutlinedButton({ act("cancel") }) { Text(stringResource(R.string.enc3_codecs_cancel)) }
+        return
+    }
+    when (state) {
+        "error" -> {
+            Note(j.optStr("error") ?: j.optStr("step") ?: "", MaterialTheme.colorScheme.error)
+            j.optStr("detail")?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        "done", "cancelled" -> j.optStr("step")?.let { Note(it) }
+    }
+    if (missing.isNotEmpty() && !c.optBoolean("supported")) c.optStr("reason")?.let { Note(it) }
+    else if (missing.isNotEmpty() && c.optBoolean("can_install")) {
+        Note(stringResource(R.string.enc3_codecs_offer, src))
+        Button({ act("install") }) {
+            Text(stringResource(when (state) {
+                "cancelled" -> R.string.enc3_codecs_resume; "error" -> R.string.enc3_codecs_retry; else -> R.string.enc3_codecs_install
+            }))
+        }
+    }
+    val inst = c.optJSONObject("installed")
+    if (inst?.optString("by") == "agent") {
+        Note(stringResource(R.string.enc3_codecs_by_agent, inst.optStr("version") ?: "", src))
+        if (c.optBoolean("can_remove")) OutlinedButton(askRemove) { Text(stringResource(R.string.enc3_codecs_remove)) }
+    } else if (inst?.optString("by") == "hand" && missing.isNotEmpty()) Note(stringResource(R.string.enc3_codecs_by_hand, inst.optStr("dir") ?: ""))
 }

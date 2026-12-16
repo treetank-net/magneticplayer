@@ -51,11 +51,12 @@ _hw = None
 _hw_lock = threading.Lock()
 
 
-def _test_encoder(name, pre, vf, args):
-    """Whether the encoder really works (the `ffmpeg -encoders` list only says what ffmpeg was built with)."""
+def _test_encoder(name, pre, vf, args, ff="ffmpeg"):
+    """Whether the encoder really works (the `ffmpeg -encoders` list only says what ffmpeg was built with).
+    `ff`: another ffmpeg binary to try (a build the agent is about to install, mp_codecs)."""
     if name == "h264_vaapi" and not os.path.exists("/dev/dri/renderD128"):
         return False
-    cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "error", *pre,
+    cmd = [ff, "-hide_banner", "-nostdin", "-loglevel", "error", *pre,
            "-f", "lavfi", "-i", "testsrc2=size=1280x720:rate=25:duration=1", "-vf", vf, "-c:v", name, *args,
            "-f", "null", "-"]
     try:
@@ -85,6 +86,31 @@ def detect_encoder():
         else:
             _hw = False
         return _hw or None
+
+
+def card_check(ff):
+    """None when the graphics card's H.264 encoder that works with the current ffmpeg also works with the binary `ff`
+    (or there is no card encoder), else the reason it doesn't (a newer ffmpeg can need a newer NVIDIA driver)."""
+    enc = detect_encoder()
+    if not enc or not enc.get("hw"):
+        return None
+    for name, _label, pre, vf, args in ENCODERS:
+        if name == enc["encoder"]:
+            return None if _test_encoder(name, pre, vf, args, ff=ff) else f"{name} fails with this ffmpeg"
+    return None
+
+
+def forget_encoders():
+    """The agent's ffmpeg changed (mp_codecs): the encoders are looked for again, in the background as at start."""
+    global _hw, _hevc, _av1
+    with _hw_lock:
+        _hw = None
+    with _hevc_lock:
+        _hevc = None
+    with _av1_lock:
+        _av1 = None
+    threading.Thread(target=detect_encoder, daemon=True).start()
+    threading.Thread(target=detect_hevc, daemon=True).start()
 
 
 def encoder_info():

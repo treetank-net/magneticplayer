@@ -36,6 +36,7 @@ import mp_upload
 import mp_install
 import mp_access
 import mp_appupdate
+import mp_codecs
 import mp_selfupdate
 import mp_tasks
 import mp_mcp
@@ -72,7 +73,7 @@ import mp_subfiles
 import mp_watch
 import mp_where
 
-VERSION = "1.40.0"
+VERSION = "1.41.0"
 API_LEVEL = 2  # /api/info: id, features, power; device tokens, tickets, player/open with a url
 
 
@@ -101,6 +102,9 @@ def guest_allowed(method, p):
 class App:
     def __init__(self, cfg):
         self.cfg = cfg
+        # an ffmpeg the agent installed for itself goes first on its PATH before anything runs ffmpeg (agent 1.41+)
+        self.codecs = mp_codecs.Codecs(log, on_change=self._ffmpeg_changed, card_check=mp_media.card_check)
+        self.codecs.use_at_start()
         mp_power.POWER = bool(cfg.get("power", True))
         mp_power.AUTO_UNLOCK = bool(cfg.get("auto_unlock", True))
         self.backend = {"deluge": DelugeBackend, "transmission": TransmissionBackend}.get(cfg["backend"], NoBackend)(cfg)
@@ -191,6 +195,12 @@ class App:
         threading.Thread(target=mp_media.detect_hevc, daemon=True).start()
         # importing subliminal is slow (~30 s on a fresh Windows): in the background so the first /api/info (pairing) doesn't wait
         threading.Thread(target=self.subs_available, daemon=True).start()
+
+    def _ffmpeg_changed(self):
+        """The agent's ffmpeg was installed or removed: encoders looked for again, the profile measured again."""
+        mp_media.forget_encoders()
+        if self.tasks.profiler:
+            self.tasks.profiler.ffmpeg_changed()
 
     def name(self):
         return self.cfg.get("name") or socket.gethostname()
@@ -645,6 +655,9 @@ class App:
                 # time/quality/space for the Encode task: /api/encode/profile, /api/encode/tradeoff, `setting`,
                 # `audio_fix`, `loudness` and `options.heights` (agent 1.39+)
                 "encode_tradeoff": True,
+                # GET/POST /api/encode/codecs: a static ffmpeg with SVT-AV1 and libvmaf installed for the agent from
+                # the app (agent 1.41+); the status says whether this system is supported
+                "encode_codecs": True,
             },
             "power": {"suspend": mp_power.POWER and platform.can_power(), "poweroff": mp_power.POWER and platform.can_power(),
                       "wake": self.wake_info(net)},

@@ -1,8 +1,8 @@
 # Plan: archive encoding by time, quality and space
 
 Status (2026-12-16): stage 1 (server, agent 1.39.0) and stage 2 (web page) shipped; stage 3 (the app's Encode
-screen, `LibraryEncode.kt`) built, on hardware next; stage 4 (codec install) not started. Screens approved as the
-prototype `docs/ux-archive.html`.
+screen, `LibraryEncode.kt`) built, on hardware next; stage 4 (codec install, agent 1.41.0 + the next app) built,
+on hardware next. Screens approved as the prototype `docs/ux-archive.html`.
 
 ## Why
 
@@ -70,6 +70,28 @@ from their own server and their own films.
 - The agent downloads a static ffmpeg build for itself (as in `docs/install-and-maintenance.md`, "AV1 with SVT-AV1":
   a release branch, checksum verified, a drop-in PATH for the agent's service only), checks its encoders and the card's
   driver, then re-profiles. No root, nothing changed for other programs.
+
+Built (agent 1.41.0, `mp_codecs.py`, `GET/POST /api/encode/codecs`, `features.encode_codecs`):
+
+- **Where from:** BtbN FFmpeg-Builds on GitHub, static GPL build of a release branch (`ffmpeg-nX.Y…-linux64-gpl-X.Y
+  .tar.xz`; `linuxarm64` on arm64, untried), taken from the newest dated `autobuild-*` release (not the moving
+  `latest`, so a resumed download is the same file). Verified: SHA-256 against the release's `checksums.sha256`, and
+  against the asset digest GitHub's API lists, when it lists one (both must agree). Both come from the same release,
+  so this proves an intact download, not who built it: there is no signature to check. Checked on 2026-12-16: the
+  n8.1 and n9.1 linux64 builds have `libsvtav1` and the `libvmaf` filter (and NVENC, VAAPI, libaom, x265).
+- **Where to:** `~/.local/opt/ffmpeg-svt/<build>/{bin/ffmpeg,bin/ffprobe,LICENSE.txt}` (ffplay and docs left out,
+  ~200 MB), `bin` a symlink to the build, `magneticplayer.json` the mark of an install made by the agent: the same
+  folder as the manual steps. The agent puts that `bin` first on its own PATH (now and at every start while the mark
+  is there); the encoder detection runs again and the profile sees a changed ffmpeg and measures again. A hand install
+  in that folder (no mark) is left alone and offered no button.
+- **Checks before switching:** the new `ffmpeg -encoders` / `-filters` must list libsvtav1 and libvmaf; when the card
+  encodes H.264 with the current ffmpeg, it must also with the new one, else the next older release branch is tried
+  (a newer ffmpeg can need a newer NVIDIA driver). Download in a background thread at nice 19, resumed from the
+  `.part` after a cancel or a break; free space 8× the download is required.
+- **Screens:** the measurements sub-page (web page and app) shows what is missing, "Install", the steps with a
+  progress bar, Cancel/Resume, the error with its details, and "Remove" (back to the system ffmpeg).
+- **Not yet:** Windows and macOS (the status says "Linux only for now"); updating an installed build (Remove, then
+  Install).
 
 ## Owner answers (2026-12-16, later)
 
@@ -161,5 +183,5 @@ The owner approved the prototype after two rounds ("looks ok"). What it settles:
 
 ### Later stages
 
-- Stage 2: the web page's Encode screen (as the prototype). Stage 3: the app. Stage 4: codec install.
+- Stage 2: the web page's Encode screen (as the prototype). Stage 3: the app. Stage 4: codec install (built, above).
 - Proposed, not decided: "cap the processor clock while compressing" (needs a root helper from `install-root.sh`).
