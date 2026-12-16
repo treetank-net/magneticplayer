@@ -1659,12 +1659,11 @@ Remote's buttons, Play on "On the phone") shows its name in a tooltip when held 
   files with size before → after and the percent saved, the current one with its progress, failures with the reason,
   and what is still queued (with a search or filter for long lists). `GET /api/tasks` already returns all of it in
   `items` (`state`, `size`, `new_size`, `saved`, `path`); only the screen (app and web) is missing.
-- [todo] A better copy of a title already on disk (the owner, 2026-12-16, after downloading a cam recording by
-  mistake). On the "on disk" title page every search element disappears (Internet Archive, the sites, Paste magnet),
-  so there is no way to look for a better release from it. Wanted: "Find a better copy" on the on-disk page (the same
-  search and magnet as "not on disk"), a hint when the copy is a cam/telesync/screener (from the release name, or a
-  low resolution/bitrate), and after the new download the existing "which copy to keep" step to drop the worse one
-  (with its subtitles' timing moved to the new copy). Today's way round: a magnet opened from the phone's browser.
+- [todo] Download again from a title on disk (the owner, 2026-12-16, after downloading a cam recording by mistake).
+  On the "on disk" title page every search element disappears (Internet Archive, the sites, Paste magnet). Wanted,
+  simply: a "Download again" button on that page that opens the same SEARCH card as a missing title's. The owner's
+  decision: no detection of the copy's quality (cam, resolution) and no automatic steps after the download.
+  Prototype `docs/ux-subs-timing.html`, part C.
 - [todo] Subtitle timing by Whisper from the app and the web page (the owner, 2026-12-16). The agent has it
   (`POST /api/subs/retime`, agent 1.20+, Whisper on jmpc's GPU), but neither the app nor the web page calls it, and
   the automatic run only re-times "unsure" fits. A cam recording's subtitles fitted "bad" (z 3.8-3.9, all three

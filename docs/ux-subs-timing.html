@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@20..24,400,0..1,0">
+<title>Prototyp: dopasowanie napisów i ponowne pobieranie</title>
+<style>
+  :root { --bg:#0f1115; --card:#1b1f27; --card2:#232937; --fg:#e6e8ee; --dim:#9aa3b2; --acc:#a8c7fa; --ok:#7fd49b; --warn:#f2c46d; --bad:#f28b82; --line:#2c3342; }
+  body { margin:0; background:#07080b; color:var(--fg); font:15px/1.4 system-ui, sans-serif; }
+  header, .block { max-width:1600px; margin:auto; padding:20px 24px 4px; }
+  header h1 { font-size:21px; margin:0 0 6px; }
+  header p, .block > p { color:var(--dim); margin:4px 0; max-width:1100px; }
+  .block h2 { font-size:18px; margin:26px 0 6px; border-top:1px solid var(--line); padding-top:18px; }
+  .row { display:flex; flex-wrap:wrap; gap:26px; padding:12px 24px 30px; max-width:1600px; margin:auto; }
+  .col { width:360px; }
+  .col h3 { font-size:15px; margin:0 0 4px; }
+  .col .why { color:var(--dim); font-size:12.5px; margin:0 0 10px; min-height:84px; }
+  .api { font:11.5px/1.35 ui-monospace, monospace; color:#8fd3e8; background:#11161f; border:1px solid var(--line); border-radius:10px; padding:6px 8px; margin:0 0 10px; white-space:pre-wrap; }
+  .phone { width:360px; height:760px; border-radius:28px; background:var(--bg); border:1px solid var(--line); overflow:hidden; position:relative; }
+  .ms { font-family:"Material Symbols Rounded"; font-size:20px; line-height:1; vertical-align:-5px; }
+  .sheet { position:absolute; left:0; right:0; bottom:0; top:120px; background:#1b1f27; border-radius:22px 22px 0 0; padding:10px 0 0; overflow:auto; }
+  .grab { width:36px; height:4px; border-radius:2px; background:#5b6578; margin:0 auto 8px; }
+  .shead { display:flex; align-items:center; gap:8px; padding:4px 14px 8px; font-weight:700; font-size:17px; }
+  .sec { color:var(--dim); font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; padding:10px 16px 4px; }
+  .r { display:flex; gap:10px; align-items:center; padding:8px 14px; }
+  .r .ic { width:34px; display:grid; place-items:center; color:var(--acc); }
+  .r .t { flex:1; } .r .t b { font-weight:500; display:block; } .r .t small { color:var(--dim); font-size:12.5px; display:block; }
+  .r .t small.bad { color:var(--bad); } .r .t small.ok { color:var(--ok); } .r .t small.acc { color:var(--acc); }
+  .radio { width:18px; height:18px; border-radius:50%; border:2px solid #8a93a6; box-sizing:border-box; }
+  .radio.on { border-color:var(--acc); background:radial-gradient(var(--acc) 45%, transparent 50%); }
+  .shift { display:flex; gap:6px; padding:2px 14px 8px; } .shift span { flex:1; text-align:center; border:1px solid #5b6578; border-radius:18px; padding:5px 0; font-size:13px; color:var(--acc); }
+  .new { outline:2px dashed var(--warn); outline-offset:-2px; border-radius:12px; margin:2px 6px; }
+  .newtag { color:var(--warn); font-size:10.5px; font-weight:700; margin-left:6px; }
+  .prog { height:4px; background:#2c3342; border-radius:2px; margin:6px 0 0; } .prog i { display:block; height:100%; background:var(--acc); border-radius:2px; }
+  .res { background:#16301f; border:1px solid #2f6b44; color:#cfeedd; border-radius:12px; padding:8px 10px; margin:4px 14px; font-size:13px; }
+  .res.err { background:#3a1d1d; border-color:#7a3434; color:#f5d0cd; }
+  .res .act { display:flex; gap:14px; margin-top:6px; color:var(--acc); font-weight:600; font-size:13px; }
+  .film { height:210px; background:linear-gradient(160deg,#2a3340,#0b0d12); position:relative; display:flex; align-items:flex-end; justify-content:center; padding-bottom:14px; box-sizing:border-box; }
+  .film .cap { background:#000a; color:#fff; padding:3px 8px; border-radius:4px; font-size:14px; }
+  .film .clock { position:absolute; top:8px; left:10px; color:#fff; font-size:12px; background:#0008; border-radius:8px; padding:1px 7px; }
+  .ear { padding:10px 14px; }
+  .line { border:1px solid #39445a; border-radius:12px; padding:8px 10px; margin:6px 0; display:flex; gap:8px; align-items:center; }
+  .line .tm { color:var(--dim); font-size:12px; width:52px; } .line .tx { flex:1; font-size:13.5px; }
+  .line.next { border-color:var(--acc); background:#18233a; }
+  .line .go { background:var(--acc); color:#0b1a33; border-radius:16px; padding:5px 10px; font-weight:700; font-size:12.5px; white-space:nowrap; }
+  .pt { display:flex; justify-content:space-between; font-size:13px; padding:3px 0; color:var(--dim); } .pt b { color:var(--fg); font-weight:500; }
+  .btn { display:flex; align-items:center; justify-content:center; gap:6px; background:var(--acc); color:#0b1a33; border-radius:24px; height:40px; font-weight:600; font-size:14px; margin:8px 0; }
+  .btn.out { background:none; border:1px solid #5b6578; color:var(--acc); }
+  .wide { height:150px; background:linear-gradient(160deg,#5a406b,#0e0812); display:flex; align-items:flex-end; padding:14px; box-sizing:border-box; font-weight:800; font-size:24px; }
+  .pad { padding:0 14px; } .sub { color:var(--dim); font-size:13px; margin:2px 0; }
+  .state { border:2px solid #3e5a8c; border-radius:16px; padding:12px; margin:10px 0; background:#141a26; }
+  .warnbox { color:var(--bad); font-size:13px; margin:6px 0; display:flex; gap:6px; }
+  .eng { display:flex; flex-wrap:wrap; gap:6px; } .eng span { border:1px solid #5b6578; border-radius:12px; padding:6px 10px; font-size:13px; color:var(--acc); }
+  .lbl { color:var(--dim); font-size:12px; font-weight:700; letter-spacing:.04em; text-transform:uppercase; margin:8px 0 6px; }
+  .notes { max-width:1100px; color:var(--dim); font-size:14px; } .notes li { margin:4px 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Prototyp: dopasowanie napisów do mowy, ponowne pobieranie</h1>
+  <p>Do akceptacji właściciela (2026-12-16). Elementy oznaczone <span style="color:var(--warn)">żółtą ramką</span> są nowe; reszta to dzisiejszy wygląd.
+  Ekrany są w języku polskim, angielskie odpowiedniki powstaną razem z kodem. Liczby to przykłady (wynik w A3 i B1 pochodzi z prawdziwego dopasowania).
+  Metoda i reguły: <code>docs/subtitle-timing.md</code>.</p>
+</header>
+
+<div class="block"><h2>A. Arkusz napisów: „Dopasuj do mowy”</h2>
+<p>Ten sam arkusz w odtwarzaczu, na karcie tytułu i w Pilocie. Przycisk uruchamia pełną procedurę agenta (wersja bazowa w języku filmu: przesunięcie → rytm mowy → Whisper; potem tłumaczenia dopasowane do niej), nie samego Whispera. Na serwerze bez Whispera ten sam przycisk robi rytm mowy (podpis mówi to wprost).</p></div>
+<div class="row">
+  <div class="col"><h3>A1. Napisy, które „nie pasują”</h3>
+    <div class="why">Wersja w użyciu ma czerwony podpis. Nowy wiersz pod „Ustawieniem czasu”. Podpis mówi, co się stanie i ile to trwa. Goście go nie widzą.</div>
+    <div class="api">POST /api/subs/auto {ref, force:true, async:true} → {job}</div>
+    <div class="phone"><div class="film"><span class="clock">0:14:02</span><span class="cap">Nie ma ich tutaj.</span></div>
+      <div class="sheet"><div class="grab"></div>
+        <div class="shead"><span class="ms">arrow_back</span>Angielski</div>
+        <div class="sec">Na dysku komputera</div>
+        <div class="r"><div class="ic"><div class="radio on"></div></div><div class="t"><b>Wydanie WEBRip (SDH)</b><small class="bad">domyślne · OpenSubtitles · nie pasują do Twojej kopii</small></div></div>
+        <div class="r"><div class="ic"><div class="radio"></div></div><div class="t"><b>Wydanie AMZN WEB-DL</b><small class="bad">OpenSubtitles · nie pasują do Twojej kopii</small></div></div>
+        <div class="r"><div class="ic"><span class="ms">tune</span></div><div class="t"><b>Ustaw czas podczas oglądania</b><small>Przyciski nad filmem, napisy przesuwają się od razu</small></div></div>
+        <div class="new">
+          <div class="r"><div class="ic"><span class="ms">graphic_eq</span></div><div class="t"><b>Dopasuj do mowy<span class="newtag">NOWE</span></b><small>Komputer słucha filmu i przesuwa kwestie tam, gdzie padają, także przy cięciach. Kilka minut; możesz oglądać dalej.</small></div></div>
+        </div>
+        <div class="sec">Szukaj: angielski</div>
+        <div class="r"><div class="ic"><span class="ms">search</span></div><div class="t"><b>Szukaj więcej</b></div></div>
+      </div></div></div>
+
+  <div class="col"><h3>A2. W trakcie</h3>
+    <div class="why">Wiersz pokazuje etap i postęp; arkusz można zamknąć, film gra dalej. Inne wiersze tego języka czekają (jak przy pobieraniu). Gdy agent skończy, odtwarzacz sam wczyta nowy plik.</div>
+    <div class="api">GET /api/subs/job?id= → phase: rhythm | retime, heard, device</div>
+    <div class="phone"><div class="film"><span class="clock">0:14:40</span><span class="cap">Nie ma ich tutaj.</span></div>
+      <div class="sheet"><div class="grab"></div>
+        <div class="shead"><span class="ms">arrow_back</span>Angielski</div>
+        <div class="sec">Na dysku komputera</div>
+        <div class="r"><div class="ic"><div class="radio on"></div></div><div class="t"><b>Wydanie WEBRip (SDH)</b><small class="acc">trwa dopasowywanie…</small></div></div>
+        <div class="new">
+          <div class="r"><div class="ic"><span class="ms">progress_activity</span></div><div class="t"><b>Dopasuj do mowy</b><small class="acc">Whisper słucha… 23 z 104 min filmu · karta graficzna</small><div class="prog"><i style="width:40%"></i></div></div></div>
+          <div class="r"><div class="ic"><span class="ms">close</span></div><div class="t"><b>Przerwij</b><small>Plik zostaje taki, jaki był</small></div></div>
+        </div>
+      </div></div></div>
+
+  <div class="col"><h3>A3. Wynik</h3>
+    <div class="why">Zwykłymi słowami: ile cięć, ile kwestii komputer usłyszał, jak dokładnie. „Cofnij” przywraca poprzednią wersję (oryginał zawsze leży w kopii). Przy niepowodzeniu: dlaczego i co dalej.</div>
+    <div class="api">result: {verdict, by, cuts[], matched, lines, error}
+POST /api/subs/restore {ref, name}  (nowe)</div>
+    <div class="phone"><div class="film"><span class="clock">0:18:05</span><span class="cap">Nie ma ich tutaj.</span></div>
+      <div class="sheet"><div class="grab"></div>
+        <div class="shead"><span class="ms">arrow_back</span>Angielski</div>
+        <div class="sec">Na dysku komputera</div>
+        <div class="r"><div class="ic"><div class="radio on"></div></div><div class="t"><b>Wydanie WEBRip (SDH)</b><small class="ok">domyślne · dopasowane do mowy (Whisper)</small></div></div>
+        <div class="new res">Dopasowane do mowy: 14 cięć, usłyszane 178 z 1352 kwestii, średnio 0,4 s od mowy. Polskie napisy dopasują się do tych.
+          <div class="act"><span>Cofnij</span><span>Szczegóły</span></div></div>
+        <div class="new res err">Przykład błędu: komputer rozpoznał tylko 4 kwestie: to chyba napisy do innego filmu. Wybierz inną wersję albo poszukaj innych.
+          <div class="act"><span>Szukaj więcej</span></div></div>
+      </div></div></div>
+</div>
+
+<div class="block"><h2>B. Szczegóły dopasowania</h2>
+<p>Dla dociekliwych i do sprawdzenia wyniku: gdzie są cięcia i jak pewne. Tap w cięcie przewija film na chwilę przed nim, żeby posłuchać.</p></div>
+<div class="row">
+  <div class="col"><h3>B1. Cięcia</h3>
+    <div class="why">Każde cięcie: minuta filmu, o ile przesunięto, ile kwestii po obu stronach usłyszano. Niepewne (cięcie w ciszy, bez dialogu) oznaczone.</div>
+    <div class="api">result.cuts [[minuta, zmiana s]], alone, heard</div>
+    <div class="phone"><div class="sheet" style="top:20px"><div class="grab"></div>
+      <div class="shead"><span class="ms">arrow_back</span>Dopasowanie: WEBRip (SDH)</div>
+      <div class="r"><div class="t"><b>Przesunięcie na początku −13,1 s · tempo −0,3 %</b><small>Whisper, karta graficzna, 45 min filmu przesłuchane w 4 min</small></div></div>
+      <div class="sec">Cięcia (tap: posłuchaj)</div>
+      <div class="r"><div class="ic"><span class="ms">content_cut</span></div><div class="t"><b>0:13:02 · +3,1 s</b><small>usłyszane kwestie przed i po: 9 / 12</small></div></div>
+      <div class="r"><div class="ic"><span class="ms">content_cut</span></div><div class="t"><b>0:15:35 · −8,6 s</b><small>usłyszane: 5 / 7</small></div></div>
+      <div class="r"><div class="ic"><span class="ms">help</span></div><div class="t"><b>0:26:57 · −6,1 s</b><small class="bad">niepewne: 3 minuty bez dialogu, miejsce cięcia zgadnięte</small></div></div>
+      <div class="r"><div class="ic"><span class="ms">more_horiz</span></div><div class="t"><b>jeszcze 11 cięć</b></div></div>
+    </div></div></div>
+</div>
+
+<div class="block"><h2>C. Strona tytułu na dysku: wejście do pobierania</h2>
+<p>Dziś przy filmie z biblioteki sekcja SZUKAJ znika. Wraca jako jeden przycisk pod „Otwórz folder”; po rozwinięciu ta sama karta co przy brakującym tytule. Bez rozpoznawania jakości kopii i bez automatyki po pobraniu.</p></div>
+<div class="row">
+  <div class="col"><h3>C1. Gdzie to jest: cała strona filmu z biblioteki</h3>
+    <div class="why">Ekran, który otwiera się po stuknięciu filmu w Bibliotece (dziś, od góry). Jedyna zmiana to żółta ramka: przycisk na końcu karty z ▶, pod „Otwórz folder”, przed „Chcę obejrzeć / Co dalej?”.</div>
+    <div class="api">bez API</div>
+    <div class="phone" style="height:1180px"><div class="wide" style="height:190px;align-items:flex-end;position:relative">
+        <span style="position:absolute;top:10px;left:10px;font-size:13px;font-weight:600;background:#00000059;border-radius:20px;padding:4px 10px">← Film</span>Sintel</div><div class="pad">
+      <div style="font-size:21px;font-weight:700;margin:10px 0 2px">Sintel</div>
+      <div class="sub">2010 · 15 min · ★ 7,4 (21 tys.)</div>
+      <div class="eng" style="margin:6px 0"><span>Animacja</span><span>Fantasy</span></div>
+      <div class="state">
+        <div style="display:flex;gap:8px;align-items:center"><div class="btn" style="flex:1;margin:0"><span class="ms">play_arrow</span>Wznów od 0:08:05</div><span class="ms" style="color:var(--acc)">tune</span></div>
+        <div class="eng" style="margin:8px 0"><span>Komputer</span><span>TV</span><span>Na telefon</span><span>⋮</span></div>
+        <div class="sub" style="border:1px solid #39445a;border-radius:12px;padding:8px;margin:8px 0">Na tym telefonie: nie ma</div>
+        <div class="sub" style="border:1px solid #39445a;border-radius:12px;padding:8px;margin:8px 0">Po pobraniu: przeniesiony, napisy dopasowane</div>
+        <div class="sub">Gdzie: jmpc · Filmy · 1,1 GB</div>
+        <div class="btn out">Otwórz folder</div>
+        <div class="new" style="padding:6px"><div class="btn out" style="margin:2px 0"><span class="ms">download</span>Pobierz jeszcze raz</div></div>
+      </div>
+      <div class="eng" style="margin:10px 0"><span>☆ Chcę obejrzeć</span><span>Co dalej?</span></div>
+      <div class="lbl">Gdzie obejrzeć</div><div class="sub">Netflix · Prime Video</div>
+      <div class="lbl">Opis</div><div class="sub">Dziewczyna szuka smoka, którego wychowała…</div>
+      <div class="lbl">Reżyseria</div><div class="sub">Colin Levy</div>
+      <div class="lbl">Obsada</div><div class="sub">○ ○ ○ ○</div>
+      <div class="lbl">Podobne w Twojej kolekcji</div><div class="sub">▭ ▭ ▭</div>
+    </div></div></div>
+
+  <div class="col"><h3>C2. Rozwinięte</h3>
+    <div class="why">Po stuknięciu przycisk zamienia się w tę samą kartę SZUKAJ co przy brakującym tytule: Internet Archive (dla filmów), Twoje strony, fraza, „Wklej magnet”. Magnet znaleziony stąd mówi „Dla: Sintel (2010)” jak dziś.</div>
+    <div class="api">jak dziś przy brakującym tytule (MagnetHint)</div>
+    <div class="phone"><div class="wide">Sintel</div><div class="pad">
+      <div class="state">
+        <div class="btn"><span class="ms">play_arrow</span>Wznów od 0:08:05</div>
+        <div class="btn out">Otwórz folder</div>
+        <div class="new" style="padding:6px">
+          <div class="lbl">Pobierz jeszcze raz</div>
+          <div class="eng"><span>Internet Archive</span><span>Strona 1</span><span>Strona 2</span><span>Ustaw wyszukiwarki ›</span></div>
+          <div class="sub">Szukana fraza: Sintel 2010</div>
+          <div class="btn out">Wklej magnet</div>
+        </div>
+      </div></div></div></div>
+</div>
+
+<div class="block"><h2>Uwagi</h2>
+<ul class="notes">
+  <li>A i B potrzebują tylko aplikacji (agent 1.39.2 już robi pełną procedurę i przyjmuje „nie pasują” dla napisów znalezionych dla tego filmu). „Przerwij” i „Cofnij” wymagają dwóch małych endpointów w agencie.</li>
+  <li>C to tylko aplikacja.</li>
+  <li>Strona www dostanie A i C w tej samej formie.</li>
+</ul></div>
+</body>
+</html>
