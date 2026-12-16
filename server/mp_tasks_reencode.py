@@ -652,14 +652,14 @@ class ReencodeMixin:
                 row = next((e for e in mp_media.ENCODERS if hw and e[0] == hw["encoder"] and hw.get("hw")), None)
                 if row:
                     name, _, pre, hvf, args = row
-                    cmd[at:at] = pre
+                    cmd[at:at] = mp_media.input_pre(pre, full)
                     cmd += ["-vf", f"{chain},{hvf[len(mp_media._SCALE) + 1:]}", "-c:v", name, *args]
                 else:
                     cmd += ["-vf", f"{chain},format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", str(pr["crf"]),
                             "-profile:v", "high"]
             elif enc == "gpu" and (mp_media.detect_hevc() or {}).get("gpu"):
                 pre, vfx, vargs = mp_media.hevc_cmd(mp_media.detect_hevc()["gpu"], pr["cq"])
-                cmd[at:at] = pre
+                cmd[at:at] = mp_media.input_pre(pre, full)
                 cmd += ["-vf", f"{chain},{vfx}", *vargs, "-tag:v", "hvc1"]
             else:
                 cmd += ["-vf", f"{chain},format=yuv420p", "-c:v", "libx265", "-preset", self.cfg.get("shrink_preset", "fast"),

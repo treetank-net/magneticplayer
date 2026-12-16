@@ -111,6 +111,12 @@ Plan and decisions: [plan-multi-server.md](plan-multi-server.md), mockups: `ux-w
   `features.live_transcode`): when a Chromecast can't play a file (AV1 on a Chromecast with Google TV), "Play now
   (transcoding)" starts playing within seconds instead of waiting for "Prepare", which stays as the secondary choice
   ("Prepare full version": a copy that later plays with no load).
+  - **AV1 sources on a card without AV1 decoding** (agent 1.38.1, `mp_media.input_pre`): with `-hwaccel cuda` ffmpeg
+    picks its own `av1` decoder, which works only through the hardware, so on a GTX 970 the first segment failed. An AV1
+    file is decoded by dav1d on the processor instead (`-c:v libdav1d`, ~11x real time for 1080p on a 4-core i7),
+    the encode stays on NVENC. The same applies to "Prepare" and to the encode tasks with a hardware encoder.
+  - **A failed session is not adopted after an agent restart** (1.38.1): its error is kept in `session.json`. Before,
+    it came back "idle" with the failed run's broken first segment, the same film reused it and ffmpeg never started.
   - **HLS, VOD playlist of the whole film.** ffmpeg writes MPEG-TS segments (H.264 + AAC stereo) of fixed 4 s, but the
     receiver gets the agent's own playlist with every segment of the film and `#EXT-X-ENDLIST`. Google's receiver
     treats a playlist without ENDLIST as live (starts at the live edge, seeks only in the newest window); with a VOD

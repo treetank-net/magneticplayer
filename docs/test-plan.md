@@ -1917,3 +1917,11 @@ must not say "available" while the household is in Poland, with a VPN on the pho
       passed (2026-12-04, `vps2`): 9 apps checked, Max, Disney+ (its APKPure file is the TV build: version code
       1796250390, armeabi-v7a and xhdpi splits only), SkyShowtime and Crunchyroll unavailable from the runner, so
       those four only from home or a phone (`adb pull` + `--apk`)
+
+## Since agent 1.38.1
+
+- [ ] an AV1 file cast with on-the-fly transcoding on a server whose card can't decode AV1 (GTX 970): plays from the
+      start and after a seek. Agent 1.38.0 failed on the first segment (ffmpeg's `av1` decoder with `-hwaccel cuda`);
+      by hand, dav1d + NVENC transcoded a 2-minute 1080p AV1 clip in 10.5 s (2026-12-16, jmpc). Same for "Prepare"
+      of an AV1 file.
+

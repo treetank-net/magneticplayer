@@ -378,6 +378,27 @@ class Adopt(Base):
         lv.segment("a" * 16, 1, wait=0.1)
         self.assertEqual(self.runs[-1].start, 1)
 
+    def test_a_failed_session_is_not_adopted(self):
+        # 1.38.0 on a GTX 970: the AV1 run failed after a broken s00000.ts; after a restart the session came back
+        # "idle", the same film reused it, segment 0 counted as ready and ffmpeg never started again
+        d = self._session("a" * 16, self.now - 30)
+        with open(os.path.join(d, "session.json")) as f:
+            data = json.load(f)
+        data["error"] = "Task finished with error code"
+        with open(os.path.join(d, "session.json"), "w") as f:
+            json.dump(data, f)
+        lv = self.live()
+        self.assertIsNone(lv.session)
+        self.assertFalse(os.path.exists(d))
+
+    def test_a_failure_is_saved(self):
+        lv = self.live()
+        st = lv.start(self.film, "Film", INFO, 0)
+        self.runs[-1].err, self.runs[-1].rc = ["Invalid data found"], 1
+        lv.status()
+        with open(os.path.join(self.base, st["id"], "session.json")) as f:
+            self.assertIn("Invalid data", json.load(f)["error"])
+
     def test_stale_only_is_removed(self):
         self._session("b" * 16, self.now - mp_live.ADOPT_MAX - 5)
         lv = self.live()
@@ -508,3 +529,32 @@ class Serving(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class InputPreTest(unittest.TestCase):
+    """ffmpeg's own AV1 decoder works only through a hardware decoder: with -hwaccel on a card without AV1 decoding
+    (GTX 970) the first frame failed. AV1 files get dav1d; other files and software encoders are unchanged."""
+
+    def setUp(self):
+        import mp_media
+        self.m, self.saved = mp_media, mp_media.probe
+        self.codec = "av1"
+        mp_media.probe = lambda path, low=False: {"video": {"codec": self.codec}}
+
+    def tearDown(self):
+        self.m.probe = self.saved
+
+    def test_av1_with_hwaccel_gets_dav1d(self):
+        self.assertEqual(self.m.input_pre(["-hwaccel", "cuda"], "x.mkv"), ["-hwaccel", "cuda", "-c:v", "libdav1d"])
+
+    def test_other_codecs_and_no_hwaccel_unchanged(self):
+        self.assertEqual(self.m.input_pre([], "x.mkv"), [])
+        self.assertEqual(self.m.input_pre(["-vaapi_device", "/dev/dri/renderD128"], "x.mkv"),
+                         ["-vaapi_device", "/dev/dri/renderD128"])
+        self.codec = "h264"
+        self.assertEqual(self.m.input_pre(["-hwaccel", "cuda"], "x.mkv"), ["-hwaccel", "cuda"])
+
+    def test_live_command_uses_it(self):
+        cmd = mp_live.ffmpeg_cmd("x.mkv", "h264_nvenc", 0, 0, "/tmp/out")
+        i = cmd.index("-i")
+        self.assertEqual(cmd[i - 2:i], ["-c:v", "libdav1d"])

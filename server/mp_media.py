@@ -280,6 +280,22 @@ def probe(path, low=False):
     return res
 
 
+def input_pre(pre, path):
+    """Input options `pre` of a hardware encoder for the file at `path`. With `-hwaccel` an AV1 file gets ffmpeg's
+    own `av1` decoder, which works only through a hardware decoder: on a card without AV1 decoding (NVIDIA before
+    RTX 30) it fails on the first frame. Such a file is decoded by dav1d on the processor instead (about 11x real
+    time for 1080p on a 4-core i7), the encode stays on the card."""
+    if not pre or "-hwaccel" not in pre:
+        return list(pre or ())
+    try:
+        v = (probe(path) or {}).get("video") or {}
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return list(pre)
+    if v.get("codec") == "av1":
+        return [*pre, "-c:v", "libdav1d"]
+    return list(pre)
+
+
 def pick_audio(info, langs=("pol", "pl"), index=None):
     """Audio track for the Chromecast version: the one asked for ([index], from the phone's remembered choice), else
     Polish, then the default one, then the first."""
@@ -504,7 +520,7 @@ class Converter:
         a = pick_audio(info, index=chk.get("audio") and chk["audio"].get("index"))
         cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error"]
         if not chk["video_copy"]:
-            cmd += pre
+            cmd += input_pre(pre, full)
         cmd += ["-i", full, "-map", "0:v:0"]
         if a:
             cmd += ["-map", f"0:a:{a['index']}"]

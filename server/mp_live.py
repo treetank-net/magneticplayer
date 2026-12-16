@@ -97,7 +97,7 @@ def ffmpeg_cmd(full, enc_name, audio_index, start_seg, out_dir):
     """The ffmpeg run that writes segments start_seg, start_seg+1… of `full` into `out_dir`."""
     name, _label, pre, vf, args = next(e for e in mp_media.ENCODERS if e[0] == enc_name)
     at = start_seg * SEG
-    cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error", *pre]
+    cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-y", "-loglevel", "error", *mp_media.input_pre(pre, full)]
     if at:
         cmd += ["-ss", str(at)]
     cmd += ["-i", full, "-map", "0:v:0"]
@@ -151,7 +151,7 @@ class Session:
         self.head = self.run_start  # first segment the current run hasn't written yet
         self.proc = None
         self.stopped = False  # SIGSTOP sent (ffmpeg far enough ahead)
-        self.error = None
+        self.error = d.get("error")  # kept in session.json: a session that failed is not adopted after a restart
         self.fails = []  # (time, segment) of runs that ended with an error
         self.run_at = 0.0  # when the current run started
         self.run_until = None  # the first segment already made past the current run's start (it ends there)
@@ -188,7 +188,7 @@ class Session:
         d = {"full": self.full, "title": self.title, "duration": self.duration, "audio": self.audio,
              "audio_desc": self.audio_desc, "encoder": self.encoder, "ref": self.ref, "start_seg": self.start_seg,
              "created": self.created, "last": self.last, "last_req": self.last_req, "run_id": self.run_id,
-             "run_start": self.run_start, "eof": self.eof}
+             "run_start": self.run_start, "eof": self.eof, "error": self.error}
         tmp = os.path.join(self.dir, "session.json.tmp")
         try:
             with open(tmp, "w", encoding="utf-8") as f:
@@ -230,7 +230,8 @@ class Live:
                 self._remove_dir(d)
         found.sort(key=lambda x: x[0].get("last") or 0, reverse=True)
         for i, (data, sid) in enumerate(found):
-            fresh = i == 0 and self.clock() - (data.get("last") or 0) < ADOPT_MAX and os.path.isfile(data.get("full") or "")
+            fresh = (i == 0 and self.clock() - (data.get("last") or 0) < ADOPT_MAX and os.path.isfile(data.get("full") or "")
+                     and not data.get("error"))  # a failed one would be reused with its broken segment and never start
             if not fresh:
                 self._remove_dir(os.path.join(self.base, sid))
                 continue
@@ -402,6 +403,7 @@ class Live:
                 tail = "\n".join(s.proc.err_tail(5)).strip()
                 s.error = tail[-300:] or T(f"ffmpeg exited with code {rc}", f"ffmpeg zakończył się kodem {rc}")
                 s.fails.append((self.clock(), s.run_start))
+                s.save()
                 self.log("live: ffmpeg failed", s.id, rc, tail[-200:])
             if hasattr(s.proc, "remove"):
                 s.proc.remove()  # its keeper's files; the segments stay

@@ -648,7 +648,7 @@ class ShrinkMixin:
                 for flag in ("-cq:v", "-qp", "-global_quality"):  # the quality chosen in the Encode task (1.35+)
                     if flag in args and pr.get("encode"):
                         args[args.index(flag) + 1] = str(pr["cq"])
-                cmd[6:6] = pre
+                cmd[6:6] = mp_media.input_pre(pre, full)
                 cmd += ["-vf", f"{vf},{hvf[len(mp_media._SCALE) + 1:]}", "-c:v", name, *args]  # its own scale left out
             else:
                 cmd += ["-vf", f"{vf},format=yuv420p", "-c:v", "libx264", "-preset", "medium", "-crf", str(pr["crf"]),
@@ -659,13 +659,13 @@ class ShrinkMixin:
             if not e:
                 raise TaskError(T("this server's ffmpeg has no AV1 encoder", "ffmpeg na tym serwerze nie ma kodera AV1"))
             pre, vfx, vargs = mp_media.av1_cmd(e, pr["cq"] if e["hw"] else pr["crf"])
-            cmd[6:6] = pre
+            cmd[6:6] = mp_media.input_pre(pre, full)
             cmd += ["-vf", f"{vf},{vfx}", *vargs]
             if e["encoder"] == "libsvtav1" and (lp := mp_idle.svt_lp(len(cap or ()))):
                 cmd += ["-svtav1-params", f"lp={lp}"]  # fewer threads on the processors it is limited to (1.37+)
         elif enc == "gpu":
             pre, vfx, vargs = mp_media.hevc_cmd(mp_media.detect_hevc()["gpu"], pr["cq"])
-            cmd[6:6] = pre  # input options (e.g. the VAAPI device) go before -i
+            cmd[6:6] = mp_media.input_pre(pre, full)  # input options (e.g. the VAAPI device) go before -i
             cmd += ["-vf", f"{vf},{vfx}", *vargs]
         else:
             cmd += ["-vf", f"{vf},format=yuv420p", "-c:v", "libx265", "-preset", self.cfg.get("shrink_preset", "fast"),
