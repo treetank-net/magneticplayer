@@ -1654,6 +1654,11 @@ Remote's buttons, Play on "On the phone") shows its name in a tooltip when held 
   series, otherwise a general preference ("original with subtitles", "lector when there is one"). The kind comes from
   the track title; "original" is the film's language from recognition (TMDB); a track without a title counts only
   by language. mpv and Chromecast get the same choice; DLNA cannot switch tracks (the file's default plays).
+- [todo] Details of a running task (the owner, 2026-12-16, during a 1659-file archive encode). The running card shows
+  only the count, the space saved so far and the current file. Tapping it should open the task's file list: done
+  files with size before → after and the percent saved, the current one with its progress, failures with the reason,
+  and what is still queued (with a search or filter for long lists). `GET /api/tasks` already returns all of it in
+  `items` (`state`, `size`, `new_size`, `saved`, `path`); only the screen (app and web) is missing.
 - [idea] The folder browser as the place for jobs on its files: shrink, missing subtitles (both there), and more as
   they come. Zip archiving gives videos almost nothing (already compressed), so no.
 
