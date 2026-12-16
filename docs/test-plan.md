@@ -1663,12 +1663,16 @@ Remote's buttons, Play on "On the phone") shows its name in a tooltip when held 
   On the "on disk" title page every search element disappears (Internet Archive, the sites, Paste magnet). Wanted,
   simply: a "Download again" button on that page that opens the same SEARCH card as a missing title's. The owner's
   decision: no detection of the copy's quality (cam, resolution) and no automatic steps after the download.
-  Prototype `docs/ux-subs-timing.html`, part C.
+  Prototype `docs/ux-subs-timing.html`, part C. Owner, 2026-12-16: the copies of a title are listed on its page the
+  way a series lists its episodes (a "Copies" section: quality, codec, size, where; ⋮ play this one, make it the
+  default, open folder, delete from the disk); nothing is removed by itself (C4, C5).
 - [todo] Subtitle timing by Whisper from the app and the web page (the owner, 2026-12-16). The agent has it
   (`POST /api/subs/retime`, agent 1.20+, Whisper on jmpc's GPU), but neither the app nor the web page calls it, and
   the automatic run only re-times "unsure" fits. A cam recording's subtitles fitted "bad" (z 3.8-3.9, all three
   candidates; the room sound is noisy) and were left out of sync. Wanted: a "Fit to speech (Whisper)" action in the
   subtitle sheet for any file, also one judged "bad", with progress and the result (cuts, matched lines).
+  Prototype `docs/ux-subs-timing.html`, parts A and B. Owner, 2026-12-16: no "Stop" button for now. Needed in the
+  agent: keep the re-timed file's original next to the film as `earlier-YYYYMMDD-HHMM`, so undo = choosing it.
   Slow start of the same film on the Pixel: the agent served it at ~900 MB/s locally during the archive encode, so
   the delay is on the phone or Wi-Fi side; not measured on the phone (adb was off).
 - [idea] The folder browser as the place for jobs on its files: shrink, missing subtitles (both there), and more as

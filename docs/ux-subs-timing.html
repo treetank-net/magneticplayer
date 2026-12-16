@@ -189,6 +189,8 @@
   .eb { padding:2px 16px; } .et { color:var(--bad); font-size:12.5px; } .eba { color:var(--acc); font-weight:600; font-size:14px; padding:8px 4px; }
   .ed { font-size:11.5px; color:var(--dim); padding-bottom:6px; }
   .sheet .foot { display:flex; justify-content:flex-end; padding:8px 16px 0; color:var(--acc); font-weight:600; font-size:14px; }
+  .pop { margin:-4px 0 6px auto; width:230px; background:#2b3040; border-radius:10px; padding:4px 0; box-shadow:0 6px 18px #0009; font-size:13.5px; }
+  .pop div { display:flex; gap:10px; align-items:center; padding:8px 12px; } .pop .ms { font-size:18px; color:var(--dim); }
   .spin { width:16px; height:16px; border:2px solid var(--acc); border-right-color:transparent; border-radius:50%; display:inline-block; }
 </style>
 </head>
@@ -221,10 +223,10 @@
 <div class="row" id="titleC"></div>
 
 <div class="block">
-<h2>D. Pytania</h2>
+<h2>D. Decyzje</h2>
 <ol>
-  <li><b>Co ze starą kopią po pobraniu lepszej?</b> Proponuję: nic samo. Obie leżą w folderze, a starą usuwa się w Porządkach → Duplikaty, które już pokazują dwie kopie jednego tytułu.</li>
-  <li><b>Zamknięcie arkusza w trakcie słuchania</b> nie przerywa Whispera: to zadanie serwera. Po ponownym otwarciu wiersz znowu pokazuje postęp, a po końcu przychodzi powiadomienie „Napisy dopasowane”. Czy potrzebny jest też przycisk „Zatrzymaj”? Proponuję nie: kilka minut na karcie graficznej i nic się nie psuje.</li>
+  <li><b>Stara kopia po pobraniu lepszej</b> (właściciel, 2026-12-16): kopie są wylistowane na stronie tytułu, tak jak odcinki serialu (C4, C5). Nic nie usuwa się samo.</li>
+  <li><b>„Zatrzymaj” przy słuchaniu</b> (właściciel, 2026-12-16): nie teraz. Zamknięcie arkusza nie przerywa Whispera, po ponownym otwarciu widać postęp.</li>
 </ol>
 <h2>E. Teksty (EN domyślnie, PL dla <code>pl*</code>)</h2>
 <table class="t" id="str2"><tr><th></th><th>klucz</th><th>EN</th><th>PL</th></tr></table>
@@ -465,8 +467,12 @@ Object.assign(S, {
   subsux_retime_detail: ["412 lines heard, 309 agree (needed: 80%). Usually: different cut of the film, or speech under music or noise.", "Usłyszane kwestie: 412, zgodne: 309 (potrzeba 80%). Zwykle: inna wersja montażu albo mowa pod muzyką lub hałasem."],
   subsux_retime_note: ["Subtitles fitted to speech", "Napisy dopasowane do mowy"],
   title_download_again: ["Download again", "Pobierz jeszcze raz"],
+  title_copies: ["Copies", "Kopie"],
+  title_copy_default: ["plays by default", "odtwarzana domyślnie"],
+  title_copy_make_default: ["Play this one by default", "Odtwarzaj tę domyślnie"],
+  title_copy_delete: ["Delete from the disk…", "Usuń z dysku…"],
 });
-const NEW_KEYS = ["subsux_retime", "subsux_retime_hint", "subsux_retime_start", "subsux_retime_heard", "subsux_retime_done", "subsux_retime_failed", "subsux_retime_detail", "subsux_retime_note", "title_download_again"];
+const NEW_KEYS = ["subsux_retime", "subsux_retime_hint", "subsux_retime_start", "subsux_retime_heard", "subsux_retime_done", "subsux_retime_failed", "subsux_retime_detail", "subsux_retime_note", "title_download_again", "title_copies", "title_copy_default", "title_copy_make_default", "title_copy_delete"];
 
 // ---------------------------------------------------------------- A/B: the player with the subtitles sheet (SubtitlesSheet)
 const nw = (html) => `<div class="new">${html}</div>`;
@@ -543,15 +549,30 @@ STATE.again0 = () => haveWith(AGAIN(false));
 STATE.again1 = () => haveWith(AGAIN(true) + SEARCH());
 STATE.again2 = () => haveWith(`<div class="hrow" style="margin-top:10px">${ms("downloading")}${t("ls_dl_title")}<span class="r">34 %</span></div><div class="pbar"><i style="width:34%"></i></div>
      <div class="acts"><span>${ms("open_in_new")}${t("ls_open_dl")}</span><span class="bad">${ms("close")}${t("ls_cancel")}</span></div>` + AGAIN(false));
+function copies(menu) {
+  const r = (q, d, on, m) => `<div class="ep"><span class="ms play">play_arrow</span><div class="t">${q}<small${on ? ' class="ok"' : ""}>${d}</small></div><span class="ms more">more_vert</span></div>${m || ""}`;
+  const pop = `<div class="pop">${[["play_arrow", "cat_play"], ["star", "title_copy_make_default"], ["folder_open", "cat_open_folder"], ["delete", "title_copy_delete"]].map(([i, k]) => `<div>${ms(i)}${t(k)}</div>`).join("")}</div>`;
+  return nw(`<div class="pad"><div class="sec">${t("title_copies")} · 2</div>
+    ${r("1080p · AV1 · 2,1 GB", "jmpc · Filmy · " + t("title_copy_default"), true)}
+    ${r("720p · camrip · 1,4 GB", "jmpc · Filmy", false, menu ? pop : "")}</div>`);
+}
+function withCopies(html, menu) {
+  const mark = `<div class="pad"><div class="sec">${t("ls_sec_where_watch")}`;
+  return html.replace(mark, copies(menu) + mark);
+}
 function renderC() {
   const P = L === 1;
   const cols = [
     [P ? "C1 · na dysku" : "C1 · on disk", P ? "Jedyna zmiana: „Pobierz jeszcze raz” obok „Otwórz folder”. Nie dla gościa i nie bez numeru IMDb (jak dziś wyszukiwanie)." : "The only change: “Download again” next to “Open folder”. Not for a guest, not without an IMDb number (as search today).", "again0"],
     [P ? "C2 · rozwinięte" : "C2 · expanded", P ? "To samo SZUKAJ co dla tytułu, którego nie ma (SearchCard), z nagłówkiem „Pobierz jeszcze raz”. Wyszukiwarka zapamiętuje stronę, więc magnet dostaje „Dla: Nosferatu”." : "The same SEARCH as for a missing title (SearchCard), headed “Download again”. The engine remembers the page, so the magnet gets “For: Nosferatu”.", "again1"],
     [P ? "C3 · druga kopia się pobiera" : "C3 · the second copy downloading", P ? "Karta pobierania, która już jest (DownloadStatusCard compact). Pierwsza kopia dalej gra." : "The download card that exists (DownloadStatusCard compact). The first copy still plays.", "again2"],
+    [P ? "C4 · dwie kopie na dysku" : "C4 · two copies on disk", P ? "Sekcja „Kopie” w miejscu, gdzie serial ma odcinki: jakość, kodek, rozmiar, gdzie leży. ▶ w karcie gra kopię „odtwarzaną domyślnie” (najnowszą, dopóki nie wybierzesz innej). Decyzja właściciela 2026-12-16." : "A “Copies” section where a series has its episodes: quality, codec, size, where. ▶ in the card plays the copy “played by default” (the newest until you pick another). Owner's decision 2026-12-16.", "again0", true],
+    [P ? "C5 · ⋮ przy kopii" : "C5 · ⋮ on a copy", P ? "Odtwórz tę, ustaw jako domyślną, otwórz folder, usuń z dysku (z potwierdzeniem, jak w Duplikatach)." : "Play this one, make it the default, open folder, delete from the disk (confirmed, as in Duplicates).", "again0", "menu"],
   ];
-  document.getElementById("titleC").innerHTML = cols.map(([h, w, st]) =>
-    `<div class="col"><h3>${h}</h3><p class="why">${w}</p><div class="phone tall"><div class="scr">${screen(FILM, { state: st, have: true, wish: true })}</div></div></div>`).join("");
+  document.getElementById("titleC").innerHTML = cols.map(([h, w, st, cp]) => {
+    let html = screen(FILM, { state: st, have: true, wish: true });
+    if (cp) html = withCopies(html, cp === "menu");
+    return `<div class="col"><h3>${h}</h3><p class="why">${w}</p><div class="phone tall"><div class="scr">${html}</div></div></div>`; }).join("");
 }
 function renderStr() {
   const st = document.getElementById("str2");
