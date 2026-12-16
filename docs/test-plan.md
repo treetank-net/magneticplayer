@@ -1666,8 +1666,13 @@ Remote's buttons, Play on "On the phone") shows its name in a tooltip when held 
   and what is still queued (with a search or filter for long lists). `GET /api/tasks` already returns all of it in
   `items` (`state`, `size`, `new_size`, `saved`, `path`); only the screen (app and web) is missing.
   Prototype `docs/ux-task-details.html` (D1 a "Files ›" row on the task card, D2 the details page with filters and
-  search, D3 the file menu, D4 a finished task). Waiting for the owner's answers: per-file progress in the agent, the
-  file menu's actions, the web page, the estimate-vs-result sentence.
+  search, D3 the file menu, D4 a finished task). Owner, 2026-12-16: a "Details" button before "Pause" instead of a
+  "Files ›" row (it doesn't repeat the card's numbers); per-file progress is a natural next step, not required; skip
+  and retry for one file: yes; the estimate-vs-result sentence: fine. A skip reason belongs to the task's goal ("the
+  result was bigger" only where the task saves space; an upscale some day would have its own).
+- [todo] A title's page says when something happens to it in the background or it waits in a task's queue (the
+  owner, 2026-12-16, with the task details): e.g. "Encoding to AV1 · 41%" or "Queued in Encode to AV1", linking to
+  the task's details.
 - [todo] Download again from a title on disk (the owner, 2026-12-16, after downloading a cam recording by mistake).
   On the "on disk" title page every search element disappears (Internet Archive, the sites, Paste magnet). Wanted,
   simply: a "Download again" button on that page that opens the same SEARCH card as a missing title's. The owner's

@@ -77,7 +77,7 @@ const L = {
     open: "Otwórz stronę tytułu", folder: "Otwórz folder", play: "Odtwórz wynik", retryOne: "Spróbuj ponownie ten plik", skipOne: "Pomiń ten plik",
     doneTitle: "Koduj do AV1 · zakończone", retryAll: "Ponów błędy (2)",
     cols: [
-      ["D1 · Praca w tle", "Karta trwającego zadania bez zmian, tylko obok „Wstrzymaj” przycisk „Podgląd” (uwaga właściciela: nie powtarza liczb z karty). Otwiera szczegóły. To samo na kartach zadań w kolejce i zakończonych."],
+      ["D1 · Praca w tle", "Karta trwającego zadania bez zmian, tylko przed „Wstrzymaj” przycisk „Podgląd” (uwaga właściciela: nie powtarza liczb z karty). Otwiera szczegóły. To samo na kartach zadań w kolejce i zakończonych."],
       ["D2 · szczegóły: wszystkie", "Nagłówek: postęp całego zadania, trzy liczby i jedno zdanie, jak wychodzi prognoza na gotowych plikach. Pod spodem filtry z liczbami i wyszukiwarka (przy setkach plików). Grupy w kolejności: teraz, błędy i pominięte, gotowe (najnowsze u góry), w kolejce (w kolejności wykonania)."],
       ["D3 · filtr „Pominięte” + menu pliku", "Każdy pominięty i błędny plik z powodem od agenta. Powód zależy od celu zadania: „wynik większy niż oryginał” to powód zadania, które oszczędza miejsce (dziś: Koduj); zadanie, w którym plik ma prawo urosnąć (np. kiedyś upscaling), go nie zgłosi i poda własny. Dotknięcie wiersza: menu pliku. „Pomiń ten plik” tylko dla czekających, „Spróbuj ponownie” tylko dla błędnych (dziś jest tylko „Ponów błędy” dla całego zakończonego zadania)."],
       ["D4 · zadanie zakończone", "Te same szczegóły, bez „Teraz” i paska. „Ponów błędy” zostaje tu, gdzie widać, co się nie udało."],
@@ -106,7 +106,7 @@ const L = {
     open: "Open the title's page", folder: "Open folder", play: "Play the result", retryOne: "Try this file again", skipOne: "Skip this file",
     doneTitle: "Encode to AV1 · finished", retryAll: "Retry the failed (2)",
     cols: [
-      ["D1 · Background work", "The running card as it is, with a “Details” button next to “Pause” (the owner: it doesn't repeat the card's numbers). It opens the details. The same on queued and finished task cards."],
+      ["D1 · Background work", "The running card as it is, with a “Details” button before “Pause” (the owner: it doesn't repeat the card's numbers). It opens the details. The same on queued and finished task cards."],
       ["D2 · details: all", "Header: the whole task's progress, three numbers and one sentence on how the estimate holds on the done files. Below, filters with counts and a search (hundreds of files). Groups in this order: now, failed and skipped, done (newest first), queued (in run order)."],
       ["D3 · “Skipped” filter + a file's menu", "Every skipped and failed file with the agent's reason. The reason depends on the task's goal: “the result was bigger than the original” belongs to a task that saves space (Encode today); a task where a file may grow (an upscale some day) won't report it and gives its own. Tapping a row: the file's menu. “Skip this file” only for waiting ones, “Try again” only for failed ones (today there is only “Retry the failed” for a whole finished task)."],
       ["D4 · a finished task", "The same details without “Now” and the bar. “Retry the failed” stays here, where you see what failed."],
@@ -126,7 +126,7 @@ const it = (n, d, r, cls = "") => `<div class="it"><div class="n">${n}</div><div
 const runCard = (newRow) => `<div class="card"><h3>${t("enc")}<span>${t("running")}</span></h3>
   <div class="small">${t("files_of")(7, 1659)} · ${t("saved")("10,7 GB")}</div><div class="bar"><i style="width:2%"></i></div>
   <div class="small">${t("now")}: Metropolis.1927.1080p.mkv · ${t("proc")} · ${t("left")("4 d 0 h")}</div>
-  <div class="btns"><span class="btn">${t("pause")}</span>${newRow ? `<span class="btn new">${t("preview")}</span>` : ""}<span class="btn red">${t("cancel")}</span></div></div>`;
+  <div class="btns">${newRow ? `<span class="btn new">${t("preview")}</span>` : ""}<span class="btn">${t("pause")}</span><span class="btn red">${t("cancel")}</span></div></div>`;
 const head = (finished) => `<div class="card new"><div class="small">${finished ? "" : t("progress") + " 2 % · "}${t("files_of")(finished ? 1655 : 7, 1659)}</div>
   ${finished ? "" : `<div class="bar"><i style="width:2%"></i></div>`}
   <div class="nums"><div><i>${t("numDone")}</i><b>${finished ? 1655 : 7}</b></div><div><i>${t("numFreed")}</i><b>${finished ? "611 GB" : "10,7 GB"}</b></div><div><i>${t("numEnd")}</i><b>${finished ? "—" : "4 d"}</b></div></div>
