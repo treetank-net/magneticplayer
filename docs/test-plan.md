@@ -1920,8 +1920,10 @@ must not say "available" while the household is in Poland, with a VPN on the pho
 
 ## Since agent 1.38.1
 
-- [ ] an AV1 file cast with on-the-fly transcoding on a server whose card can't decode AV1 (GTX 970): plays from the
-      start and after a seek. Agent 1.38.0 failed on the first segment (ffmpeg's `av1` decoder with `-hwaccel cuda`);
+- [x] an AV1 file cast with on-the-fly transcoding on a server whose card can't decode AV1 (GTX 970): plays from the
+      start and after a seek (2026-12-16, agent 1.38.1, Chromecast with Google TV, 2-min SVT-AV1 p6 CRF 38 clip: playing
+      ~16 s after the request from the start, ~12 s from a fresh transcode at 30 s, seek to 80 s in ~2 s, transcode
+      ~10x real time, picture sharp per the owner; started through the API, not from the app). Agent 1.38.0 failed on the first segment (ffmpeg's `av1` decoder with `-hwaccel cuda`);
       by hand, dav1d + NVENC transcoded a 2-minute 1080p AV1 clip in 10.5 s (2026-12-16, jmpc). Same for "Prepare"
       of an AV1 file.
 
