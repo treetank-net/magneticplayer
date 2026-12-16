@@ -40,8 +40,20 @@ INIT = 10         # first pieces, spread over the film
 FINE = 120.0      # a cut is located when the two matched lines around it are closer than this (film seconds)
 MATCH = 0.85      # SequenceMatcher ratio of a line's first words against what was heard
 LAM, CAP = 6.0, 3.0  # Viterbi: cost of a new stretch; a line's cost is |error| capped (a wrong match costs at most CAP)
+# the cost of a new stretch is chosen per film (agent 1.40+): the one whose stretches, fitted on every other heard line,
+# best predict the lines left out. One cut costs a lot on a clean copy (a few real cuts, noise elsewhere) and little on a
+# cam recording (dozens of jumps). Measured 2026-12-16 against full-film Whisper: a 1968 horror is best at ~18 stretches
+# (LAM 1.5, held-out lines late by > 0.3 s 8 % instead of 14 % at LAM 6), a cam recording at 36-49 (median 0.37 s
+# instead of 0.8 s).
+LAMS = (12.0, 6.0, 3.0, 1.5, 0.8)
+LATE = 2.0        # a line predicted late costs this many times one predicted early (the owner: late is wrong)
+LISTEN_ALL = 0.85  # fewer held-out lines than this within 1 s of the stretches: listen to the whole film
+MIN_SUPPORT = 3   # lines a stretch needs when it jumps more than SMALL s from both neighbours
+SMALL = 4.0       # (measured 2026-12-16 on lines hidden from the fit: 4 s best on both test films)
+EARLY_Q = 35      # a stretch's offset: this percentile of its lines' offsets (when unsure, a little early)
 MAX_ROUNDS = 25
 WIN = 45.0        # a line is looked for within ±WIN s of where the speech fit put it (cuts of up to ~40 s)
+MIN_AGREE = 0.8   # the share of heard lines that must agree with the fit, else the file is left as it was
 _lock = threading.Lock()  # one Whisper at a time (GPU memory, CPU)
 
 
@@ -230,12 +242,12 @@ def retime(video, srt_text, w, language=None, guess=None, progress=None):
                 out[ci] = (float(WT[best[1]] - a), best[0])
         return out
 
-    def fit(m):
-        idx = sorted(m)
+    def fit(m, lam=LAM, tempo=None, keys=None, merge=True):
+        idx = sorted(keys if keys is not None else m)
         a = np.array([cues[i][0] for i in idx])
         o = np.array([m[i][0] for i in idx])
         best = None
-        for s in np.arange(-0.003, 0.00301, 0.0001):
+        for s in (np.arange(-0.003, 0.00301, 0.0001) if tempo is None else [tempo]):
             y = o - s * a
             G = np.arange(np.floor(y.min()) - 1, np.ceil(y.max()) + 1, 0.05)
             cost = np.minimum(np.abs(y[:, None] - G[None, :]), CAP)
@@ -243,7 +255,7 @@ def retime(video, srt_text, w, language=None, guess=None, progress=None):
             back = np.zeros(cost.shape, np.int32)
             for i in range(1, len(y)):
                 j = int(np.argmin(acc))
-                jump = acc[j] + LAM
+                jump = acc[j] + lam
                 take = jump < acc
                 back[i] = np.where(take, j, np.arange(len(G)))
                 acc = np.where(take, jump, acc) + cost[i]
@@ -256,8 +268,52 @@ def retime(video, srt_text, w, language=None, guess=None, progress=None):
                 best = (acc.min(), s, G[np.array(path[::-1])], idx, y)
         _, s, d, idx, y = best
         seg = np.r_[0, np.cumsum(np.diff(d) != 0)]
-        b = np.array([np.median(y[seg == k]) for k in range(seg.max() + 1)])
+        # the third point (the owner's ax+b): a stretch needs MIN_SUPPORT lines; fewer is a wrong match or a lone line,
+        # which joins the stretch next to it (a lone line heard exactly keeps its own time later, see "alone")
+        # (a small step of up to SMALL s, a few frames cut, may rest on one or two lines)
+        while merge and seg.max() > 0:
+            counts = np.bincount(seg)
+            lvl = np.array([d[seg == k][0] for k in range(len(counts))])
+            step = np.array([min(abs(lvl[k] - lvl[k - 1]) if k else np.inf,
+                                 abs(lvl[k] - lvl[k + 1]) if k < len(lvl) - 1 else np.inf) for k in range(len(lvl))])
+            weak = [k for k in range(len(counts)) if counts[k] < MIN_SUPPORT and step[k] > SMALL]
+            if not weak:
+                break
+            k = min(weak, key=lambda k: counts[k])
+            nb = k - 1 if k > 0 else k + 1
+            if 0 < k < len(counts) - 1 and counts[k + 1] > counts[k - 1]:
+                nb = k + 1
+            d[seg == k] = lvl[nb]
+            seg = np.r_[0, np.cumsum(np.diff(d) != 0)]
+        b = np.array([np.percentile(y[seg == k], EARLY_Q) for k in range(seg.max() + 1)])
         return float(s), seg, b, idx
+
+    def choose(m):
+        """the tempo, then the cost of a cut that best predicts the heard lines left out (every other one)"""
+        s = fit(m)[0]
+        idx = sorted(m)
+        if len(idx) < 30:
+            return s, LAM
+        train, test = idx[::2], idx[1::2]
+        ta = np.array([cues[i][0] for i in train])
+        best = None
+        for lam in LAMS:
+            _, seg, b, _ = fit(m, lam, s, train)
+            loss, near = 0.0, 0
+            for ci in test:
+                j = int(np.argmin(np.abs(ta - cues[ci][0])))
+                e = (b[seg[j]] + s * cues[ci][0]) - m[ci][0]  # + = the line would show late
+                loss += min(abs(e), CAP) * (LATE if e > 0 else 1.0)
+                near += abs(e) <= 1.0
+            if best is None or loss < best[0]:
+                best = (loss, lam, near / len(test))
+        progress["lam"], progress["held_out"] = best[1], round(best[2], 3)
+        return s, best[1]
+
+    def refit(m, merge=True):
+        s, lam = choose(m)
+        return fit(m, lam, s, merge=merge)
+
 
     center = float((guess or {}).get("offset") or 0.0) if (guess or {}).get("ratio", 1.0) == 1.0 else 0.0
     try:
@@ -278,7 +334,10 @@ def retime(video, srt_text, w, language=None, guess=None, progress=None):
             raise RetimeError(f"Whisper recognised only {len(m)} lines: another language or another film?")
         for _ in range(MAX_ROUNDS):
             m = matches()
-            s, seg, bb, idx = fit(m)
+            # every step is listened around, also one resting on a line or two that the result would merge away:
+            # that is either a wrong match or a short stretch, and only hearing the gap tells which (2026-12-16: a
+            # merged step left 2 min of a film unheard and ~15 lines 3-5 s late)
+            s, seg, bb, idx = refit(m, merge=False)
             todo = []
             for p in range(1, len(idx)):
                 if seg[p] == seg[p - 1]:
@@ -325,7 +384,19 @@ def retime(video, srt_text, w, language=None, guess=None, progress=None):
             if not todo or not any([listen(a, b) for a, b in todo[:10]]):
                 break
         m = matches()
-        s, seg, bb, idx = fit(m)
+        s, seg, bb, idx = refit(m)
+        # the stretches don't predict the heard lines left out (a cam recording, a copy cut in many places: the lines
+        # between the pieces heard are guesses): listen to everything else where people talk, as the owner's
+        # restoration of a whole film did
+        if progress.get("held_out", 1.0) < LISTEN_ALL:
+            progress["whole"] = True
+            edges = [0.0] + [x for h in sorted(heard) for x in h] + [dur]
+            for ga, gb in zip(edges[::2], edges[1::2]):  # the gaps between the pieces heard
+                for fa in np.arange(ga, gb, PIECE):
+                    if talk(fa) > 0.05:
+                        listen(fa, min(fa + PIECE, gb))
+            m = matches()
+            s, seg, bb, idx = refit(m)
     finally:
         worker.close()
 
@@ -353,7 +424,10 @@ def retime(video, srt_text, w, language=None, guess=None, progress=None):
                     tot += float(speech[a_:b_].sum())
             return tot
         cand = range(i0, i1)
-        jg = max(cand, key=lambda j: (round(on_speech(j)), cues[j + 1][0] - cues[j][1]))
+        # a cut back (the film lacks a piece) needs a gap of at least its size between the two lines, else the lines
+        # after it would cover the ones before; when the subtitles have such a gap, the cut goes there
+        fits = lambda j: cues[j + 1][0] + o1 >= cues[j][1] + o0 - 0.05
+        jg = max(cand, key=lambda j: (fits(j), round(on_speech(j)), cues[j + 1][0] - cues[j][1]))
         off[i0:jg + 1] = o0
         off[jg + 1:i1] = o1
         cuts.append([round((cues[jg + 1][0] + o1 + s * cues[jg + 1][0]) / 60, 2), round(float(o1 - o0), 2)])
@@ -370,7 +444,7 @@ def retime(video, srt_text, w, language=None, guess=None, progress=None):
             alone += 1
     res = np.array([m[ci][0] - off[ci] for ci in idx])
     good = float((np.abs(res) <= 1.0).mean())
-    if good < 0.8:
+    if good < MIN_AGREE:
         raise RetimeError(f"only {good:.0%} of the lines heard agree with the fit: left as it was")
     lead, extend = float(w["lead"]), float(w["extend"])
     out = [[c[0] + o - lead, c[1] + o - lead, c[2]] for c, o in zip(cues, off)]
@@ -386,6 +460,7 @@ def retime(video, srt_text, w, language=None, guess=None, progress=None):
                "cuts": cuts, "alone": alone, "matched": len(idx), "lines": len(cues),
                "error": round(float(np.median(np.abs(res))), 2), "heard": progress.get("heard"),
                "device": progress.get("device"), "secs": round(time.time() - t0, 1),
+               "lam": progress.get("lam"), "held_out": progress.get("held_out"), "agree": round(good, 3), "whole": bool(progress.get("whole")),
                # the original's line starts and offsets (film = start + offset): a translation written for the same
                # release as these subtitles gets the same cuts (mp_rhythm.translate, agent 1.21+)
                "map": {"ratio": 1.0, "tempo": float(s), "starts": [round(float(c[0]), 3) for c in cues],

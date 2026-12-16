@@ -21,6 +21,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("words"); ap.add_argument("orig"); ap.add_argument("out")
 ap.add_argument("--center", type=float, default=-20.0, help="the expected offset (s), e.g. the agent's fit")
 ap.add_argument("--window", type=float, default=60.0)
+ap.add_argument("--anchors", help="also write the lines heard clearly and unambiguously (TSV: original start, onset, "
+                "text) to measure against single lines instead of stretches (compare.py --anchors)")
 a = ap.parse_args()
 
 norm = lambda w: re.sub(r"[^\w']", "", w.lower())
@@ -49,6 +51,7 @@ def read_srt(p):
 
 cues = read_srt(a.orig)
 match = {}
+anchors = []
 for ci, (st, _, text) in enumerate(cues):
     if ci and cues[ci - 1][0] == st:
         continue
@@ -57,13 +60,20 @@ for ci, (st, _, text) in enumerate(cues):
         continue
     k = min(len(words), 6)
     lo, hi = np.searchsorted(WT, st + a.center - a.window), np.searchsorted(WT, st + a.center + a.window)
-    best = None
+    best, second = None, 0.0
     for i in range(lo, hi):
         s = SequenceMatcher(None, words[:k], spoken[i:i + k + 2]).ratio() + (0.1 if spoken[i] == words[0] else 0)
         if best is None or s > best[0]:
+            if best is not None and abs(WT[i] - WT[best[1]]) > 2:
+                second = max(second, best[0])
             best = (s, i)
+        elif abs(WT[i] - WT[best[1]]) > 2:
+            second = max(second, s)
     if best and best[0] >= 0.85:
         match[ci] = WT[best[1]] - st
+        # an anchor: 4+ words, said exactly, and nothing like it elsewhere in the window
+        if spoken[best[1]:best[1] + k] == words[:k] and k >= 4 and second < 0.8:
+            anchors.append((st, float(WT[best[1]]), text.replace("\n", " ").replace("\t", " ")))
 
 idx = sorted(match); off = np.array([match[i] for i in idx])
 if len(idx) < 15:
@@ -107,3 +117,8 @@ with open(a.out, "w", encoding="utf-8", newline="\n") as f:
     for i, c in enumerate(out):
         f.write(f"{i + 1}\n{ts(c[0])} --> {ts(c[1])}\n{c[2]}\n\n")
 print("written", a.out)
+if a.anchors:
+    with open(a.anchors, "w", encoding="utf-8") as f:
+        for st, on, text in anchors:
+            f.write(f"{st:.3f}\t{on:.3f}\t{text}\n")
+    print("anchors:", len(anchors), "lines heard exactly and unambiguously, written", a.anchors)

@@ -75,6 +75,37 @@ Whisper by pieces 0.29 s (comedy), 0.40 s (horror), 0.23-0.29 s on a noir cut 6 
 on the GPU, 310 s on the CPU); rhythm only 0.14 s (comedy), 0.23 s (noir), 0.35-0.49 s with 16-23 % over 1 s on the
 horror ("unsure"); Polish lines within 0.4 s of the Whisper-timed English ones 69-95 % (one shift: 42-88 %).
 
+**Agent 1.40.0 (2026-12-16)**, measured with `tools/subs-eval/pipeline.py` (the agent's own flow: rhythm, then Whisper
+by pieces) on the 1968 horror and a cam recording, against **anchors** (`truth.py --anchors`: lines whose first 4+
+words are heard exactly and nowhere similar nearby; 455 and 186 lines). The owner's window (2026-12-16): a line shown
+0-1 s before its speech is fine, a late one (more than 0.1 s, the truth's precision) is not.
+
+| | agent 1.39.2 | agent 1.40.0 (3 runs on the horror) |
+|---|---|---|
+| horror: median / over 1 s / over 2 s | 0.34 s / 7 % / 5 | 0.27-0.28 s / 7 % / 3 |
+| horror: in the owner's window / late | 59 % / 32 % | 78-81 % / 11-16 % |
+| cam recording: median / over 1 s | 2.92 s / 69 % | 0.27 s / 11 % |
+| cam recording: in the owner's window / late | 17 % / 30 % | 70 % / 19 % |
+| time (GTX 970, an encode running) | horror 3.4 min, cam 3.5 min | horror 4.3-5.7 min, cam 8 min (74 min heard) |
+
+What changed, and why:
+- **The cost of a cut is chosen per film**: the stretches are fitted on every other heard line for each cost
+  (`LAMS`), and the one that best predicts the lines left out wins (a late miss counts twice). A clean copy needs a
+  few stretches, a cam recording dozens; one fixed cost was wrong for one of them.
+- **A stretch needs 3 lines** when it jumps more than 4 s from both neighbours (a lone wrong match made ±20-40 s
+  stretches), but **only in the result**: while choosing what to hear next every step counts. Merging too early hid a
+  real cut and left 2 minutes of the horror unheard in half of the runs (~15 lines 3-5 s late).
+- **A stretch's offset is the 35th percentile** of its lines (when unsure, a little early).
+- **Listen to the whole film** when the stretches predict fewer than 85 % of the held-out lines within 1 s (a cam
+  recording).
+- **A cut back** (the film lacks a piece) goes where the subtitles have a gap at least that long, else the lines after
+  it cover the ones before (16 overlaps → 4-6 on the cam recording).
+- **The guard stays**: fewer than 80 % of the heard lines agreeing → the file is left as it was.
+
+Tried and dropped: hearing a gap again as one piece when its lines stayed unmatched (it wasn't the cause, and the cam
+recording went over 15 minutes). The run-to-run differences come from Whisper (the same pieces give the same words
+within one process, temperature 0 everywhere; why another process differs slightly was not found), not from sampling.
+
 ## Cases and what the agent does now
 
 | case | what happens |
@@ -82,7 +113,7 @@ horror ("unsure"); Polish lines within 0.4 s of the Whisper-timed English ones 6
 | clean sound, same cut | one shift, then the rhythm; "good" |
 | another cut (scenes shorter, another intro) | the rhythm finds the stretches; Whisper when it isn't sure |
 | noisy sound (old mono, screams, music) | the rhythm says "unsure": Whisper |
-| a cam recording or very noisy sound, the right file | the fit says "bad"; agent 1.39.2+: Whisper decides when the file was found for this film (`whisper_bad`). A cam recording (2026-12-16): z 3.8-3.9, Whisper matched 178 of 1352 lines, 14 stretches of 1-8.6 s, 0.41 s mean error |
+| a cam recording or very noisy sound, the right file | the fit says "bad"; agent 1.39.2+: Whisper decides when the file was found for this film (`whisper_bad`). A cam recording (2026-12-16): z 3.8-3.9; agent 1.40: the whole film heard, ~94 cuts, 0.27 s median against anchors |
 | another film's subtitles | "bad"; Whisper (when allowed) recognises too few lines or they don't agree: left alone |
 | subtitles in another language | fitted to the baseline, never to the sound |
 | Polish speech | Whisper's multilingual model should work but was never measured (no Polish-speaking film with Polish subtitles on the disks); the rhythm is the fallback |
@@ -100,3 +131,10 @@ horror ("unsure"); Polish lines within 0.4 s of the Whisper-timed English ones 6
   search's own signals (hash match, downloads, trusted uploader, frame rate) are used instead, and the baseline
   check (`lift`) does the cross-language part.
 - **Polish speech with Whisper**: to be measured when such material exists.
+- **Time** (owner, 2026-12-16: 4-8 minutes is too long for a user): a stretch needs ~3 points, yet 60 s pieces give
+  13-19 matched lines where the dialogue is dense and 0-1 in music. Next: 15-20 s probes where the subtitles are dense
+  and Silero hears speech, several probes packed into one 30 s Whisper window, only a probe on each side of a cut; and
+  the first version shown at once while the better one is computed.
+- **Line by line** (late lines are 11-19 %, mostly scatter inside a stretch, not a bias: shifting everything earlier
+  helps only up to ~0.2 s): a heard line could take its own time, the others snap to Silero's nearest speech onset.
+  Measured only on lines Whisper didn't hear (on heard ones it would grade Whisper by Whisper).

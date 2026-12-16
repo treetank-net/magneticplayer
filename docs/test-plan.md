@@ -1459,6 +1459,12 @@ Remote's buttons, Play on "On the phone") shows its name in a tooltip when held 
     (up to the next one) when lines don't overlap: a setting (config / MCP agent), not fixed; (d) machines without a
     GPU keep working: the first analysis is the speech-detection fit, Whisper only where it is available and fast
     enough (measure CPU-only too).
+- [ ] Agent 1.40.0: Whisper re-timing for heavily cut copies (cost of a cut chosen per film from held-out lines,
+  weak stretches merged only in the result, whole film when the stretches don't predict, cuts back placed in a long
+  enough gap; numbers in `subtitle-timing.md`). Verified offline on jmpc (2026-12-16, `tools/subs-eval/pipeline.py`,
+  real Whisper): the 1968 horror 3 runs 0.27-0.28 s median, 78-81 % in the owner's window; a cam recording 0.27 s,
+  70 %. Not yet: through the agent itself on the cam recording's file (then the owner's eye on a few scenes), the
+  app's summary fields. Owner (2026-12-16): 4-8 minutes is too long, next step is shorter probes.
 - [ ] Agent 1.22.0: the OpenSubtitles.org archive on archive.org as a provider without limits (`osarchive`, the owner:
   "archive.org is an open source, so we build it in"), first in the automatic subtitles' providers; ads at the start
   and end of downloaded files are removed. Verified on jmpc (2026-11-26, API): index of 5,587,429 subtitles, 725 MB
