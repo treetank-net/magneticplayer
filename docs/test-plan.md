@@ -2012,6 +2012,8 @@ encode, the goal is no processor noise; underclocked processors (the profile fol
       by hand"; Windows shows "Linux only for now"; an older agent keeps the "later version" note.
       Checked so far: unit tests with a fake GitHub, and one real install from GitHub into a scratch folder on the
       laptop (n9.1 autobuild, checksum OK, libsvtav1 + libvmaf, ~200 MB unpacked; card check not run)
+      — deployed on jmpc (2026-12-16): the hand install is recognised (`installed.by: hand`, nothing missing, no
+        Install button), the running encode re-attached after the restart; the app compiled with it (not seen on a phone)
 - [ ] ETA of an AV1 p6 task no longer ~2.2× too short
 - [ ] encode with `setting` (point + CRF), `audio_fix`, `loudness`, height from `options.heights` (240/144 for a
       360p selection)
