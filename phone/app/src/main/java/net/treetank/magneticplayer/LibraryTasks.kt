@@ -688,7 +688,11 @@ private fun PlanContent(api: Api, planId: String, r: JSONObject, onStarted: () -
     val items = remember(planId) { r.objects("items") }
     val skipped = remember(planId) { r.objects("skipped") }
     // fixing the sound copies the picture: no encoder to choose
-    val encoders = remember(planId) { if (kind in ENCODE_KINDS && kind != "audio_fix") r.objects("encoders") else emptyList() }
+    // a plan from the Encode sliders (agent 1.39+) names its encoder and quality in "setting": nothing to switch here
+    val encoders = remember(planId) {
+        if (kind in ENCODE_KINDS && kind != "audio_fix" && r.optJSONObject("options")?.optJSONObject("setting") == null) r.objects("encoders")
+        else emptyList()
+    }
     var picked by remember(planId) { mutableStateOf(items.indices.filter { !items[it].optBoolean("unsure") }.toSet()) }
     var showSkipped by remember { mutableStateOf(false) }
     var starting by remember { mutableStateOf(false) }

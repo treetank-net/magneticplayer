@@ -69,6 +69,8 @@ data class Server(
     val hasConvertAudioMatch get() = features?.optBoolean("convert_audio_match", false) ?: false
     /** Agent 1.38+: casting with on-the-fly transcoding (`/api/media/live`, HLS); 0 = not available. */
     val hasLiveTranscode get() = (features?.optInt("live_transcode", 0) ?: 0) > 0
+    /** Agent 1.39+: the Encode screen by work time, quality and space (`/api/encode/tradeoff`, `/api/encode/profile`). */
+    val hasEncodeTradeoff get() = features?.optBoolean("encode_tradeoff", false) ?: false
     /** GET /api/media/title: a library video's recognised name, as on mpv and the Remote (agent 1.18+). */
     val hasMediaTitle get() = features?.optBoolean("media_title", false) ?: false
     /** Agent 1.8.2+: a plan that re-encodes old picture formats across the library. */

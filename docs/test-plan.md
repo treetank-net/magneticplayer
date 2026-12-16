@@ -1948,6 +1948,11 @@ encode, the goal is no processor noise; underclocked processors (the profile fol
 - [x] web page Encode screen (Library › "Encode…", folder › "Encode this folder"): sliders with locks, picture heights
       of the scope, sound, encoder by hand, measurements page, hours, preview → plan; in a browser against jmpc,
       PL and EN, no JS errors (2026-12-16, headless Chrome, agent 1.39.0). "Start" not pressed (it queues a real task)
+- [ ] app Encode screen (agent with `encode_tradeoff`; older agents keep the old Encode screen): the same sections as
+      the web page, sliders with locks (lock one, move another, the third follows), result card and plot, "Encoder:"
+      sub-page (pick by hand → sliders show its result, "Back to the sliders"), "Measurements" sub-page (polls every
+      5 s, pause/measure/measure again), system Back leaves a sub-page first; Preview → the plan screen without the
+      processor/graphics card switch (a plan with `setting`), Start queues the task with that point and CRF
 - [ ] ETA of an AV1 p6 task no longer ~2.2× too short
 - [ ] encode with `setting` (point + CRF), `audio_fix`, `loudness`, height from `options.heights` (240/144 for a
       360p selection)

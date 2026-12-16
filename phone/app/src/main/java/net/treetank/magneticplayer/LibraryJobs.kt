@@ -728,7 +728,7 @@ private fun JobScreen(c: JobCtx, kind: String) {
         "modernize" -> ModernizeJob(c)
         "downscale" -> DownscaleJob(c)
         "compress" -> CompressJob(c)
-        "encode" -> EncodeJob(c)
+        "encode" -> if (c.api.srv.hasEncodeTradeoff) EncodeTradeoffJob(c) else EncodeJob(c)
         "subs_get" -> SubsGetJob(c)
         "subs" -> SubsFitJob(c)
         "tags" -> TagsJob(c)
@@ -1106,7 +1106,7 @@ private fun CompressJob(c: JobCtx) {
 private val ENCODE_HEIGHTS = listOf(0, 1080, 720, 480, 360)
 
 /** Hours when the encode may run: null = any time, else from-to (whole hours; "to" before "from" = over midnight). */
-private val HOURS_PRESETS = listOf("any" to null, "night" to (22 to 7), "day" to (9 to 17))
+internal val HOURS_PRESETS = listOf("any" to null, "night" to (22 to 7), "day" to (9 to 17))
 
 @Composable
 private fun EncodeJob(c: JobCtx) {
@@ -1206,7 +1206,7 @@ private fun EncodeJob(c: JobCtx) {
 }
 
 @Composable
-private fun HourStepper(label: String, value: Int, onChange: (Int) -> Unit) {
+internal fun HourStepper(label: String, value: Int, onChange: (Int) -> Unit) {
     Text(label, style = MaterialTheme.typography.bodyMedium)
     TipIconButton(stringResource(R.string.job_encode_earlier), { onChange((value + 23) % 24) }) { Icon(Icons.Filled.Remove, stringResource(R.string.job_encode_earlier)) }
     Text("%d:00".format(value), style = MaterialTheme.typography.titleSmall)

@@ -1,6 +1,8 @@
 # Plan: archive encoding by time, quality and space
 
-Status: stage 1 (server) in progress (2026-12-16). Screens approved as the prototype `docs/ux-archive.html`.
+Status (2026-12-16): stage 1 (server, agent 1.39.0) and stage 2 (web page) shipped; stage 3 (the app's Encode
+screen, `LibraryEncode.kt`) built, on hardware next; stage 4 (codec install) not started. Screens approved as the
+prototype `docs/ux-archive.html`.
 
 ## Why
 
