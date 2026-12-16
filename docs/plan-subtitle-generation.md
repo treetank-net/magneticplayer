@@ -35,6 +35,12 @@ at all, in any language → subtitles in its own language, then Polish.
    done yet.
 5. New research asked for: language-specific speech recognition models (section 1), local LLM runners beyond Ollama
    (section 2b), and published evidence on LLMs vs DeepL (section 2e).
+6. **Start with what we already have** (later the same day): the agent's own Whisper worker and `small.en` for
+   generation, and translation through the frontier models (`claude -p`, `codex exec`, a provider API with the user's
+   key). polytrans has shown the owner that GPT-4o-class models translate convincingly between any two languages, so
+   **no benchmarks against DeepL or between frontier models**: the work there is **good prompts** (polytrans-style,
+   section 2a). The open problem is **good local models**: that is the only translation part that needs testing, and
+   language-specific speech models (section 1) come later.
 
 ## Summary
 
@@ -460,7 +466,8 @@ subtitles aren't verbatim, so compare models with each other), cues inside Siler
 7 s; the start error against the existing timing truth (`tools/subs-eval/compare.py`); the owner's eye on 10 minutes of
 each film.
 
-**M3. Translation** (en→pl first): `claude -p` (two models), `codex exec`, one or two provider APIs, and locally
+**M3. Translation** (reduced by decision 6: frontier models aren't benchmarked, only their prompt is checked by the
+owner's eye on a few films; the part below applies to **local models only**) (en→pl first): `claude -p` (two models), `codex exec`, one or two provider APIs, and locally
 TranslateGemma 4B, Gemma 3 4B, Qwen3 4B, Bielik 4.5B on jmpc; Gemma 3 12B / TranslateGemma 12B on the laptop CPU
 (slow, but shows what a bigger card would give). On Night of the Living Dead and His Girl Friday's English (and
 Sintel's, against its official Polish): **the owner's blind rating** of 40 random cues per system (1–5, plus "wrong
@@ -498,24 +505,32 @@ task or a Whisper test holds it; the GPU part waits for a free evening.
 4. Install from the app: speech models (0.5–1.6 GB) and local LLMs (2.5–8 GB) downloaded on a button press?
 5. API keys: may the agent store a provider key in its config (readable by whoever has the PC), or only use the CLIs'
    own logins?
-6. The DeepL bar in M3: is a blind comparison against DeepL's web output on 40 cues per film the right test?
+6. ~~The DeepL bar in M3~~: answered by decision 6, no DeepL benchmark; local models are judged by the owner's eye.
 7. A second speech worker for ONNX models (Parakeet) is worth it only if M1 shows it beats Whisper `medium` on film
    sound: agree to measure first?
 
 ## 7. Order of work
 
-1. **Measure** (M1–M3) with `tools/subs-eval/`, no agent changes; build the curated lists from the results.
-2. **jmpc**: upgrade Ollama (decision 4), or install `llama-server` with a Maxwell build, for the local part of M3.
-3. **Server, generation**: the worker's segment mode, `mp_subgen` (chunks, guards, the segmenter, the per-language model
+Changed by decision 6: what we have first, measurements only where they decide something.
+
+1. **Server, generation with what we have**: the existing worker and `small.en` (other languages: the configured
+   multilingual model), the segmenter; checked on Night of the Living Dead against its subtitles (M2).
+2. **Server, translation through the frontier transports** (`claude -p`, `codex exec`, a provider API): the
+   polytrans-style prompt (KEY per cue, JSON out, context, glossary, placeholders), validators, "needs review"; the
+   owner judges the result on a few films.
+3. **jmpc**: upgrade Ollama (decision 4), or install `llama-server` with a Maxwell build; then look for a **good local
+   model** (M3, local part only): the one open problem.
+4. Language-specific speech models (M1) after that.
+5. **Server, generation (full)**: the worker's segment mode, `mp_subgen` (chunks, guards, the segmenter, the per-language model
    table), `POST /api/subs/generate`, progress in `/api/subs/job`, `features.subs_generate`, MCP; stub tests for the
    segmenter. On request only; no new source in `mp_subflow`'s automatic flow.
-4. **Server, translation**: `mp_translate` with the three transports, batching, glossary, placeholders, validators,
+6. **Server, translation (full)**: `mp_translate` with the three transports, batching, glossary, placeholders, validators,
    "needs review", the QA pass, the usage log; `GET /api/subs/capabilities`, `POST /api/subs/translate`,
    `features.subs_translate`. (Config keys must not clash with `subflow.translate`, which is about timing.)
-5. **HTML prototype** of the sheet rows and the settings; the owner's approval.
-6. **App and web page.**
-7. **Installers**: speech models from the app, Windows (`install.ps1`), CLI detection on Windows.
-8. Hardware test on the phones; `test-plan.md` items per stage.
+7. **HTML prototype** of the sheet rows and the settings; the owner's approval.
+8. **App and web page.**
+9. **Installers**: speech models from the app, Windows (`install.ps1`), CLI detection on Windows.
+10. Hardware test on the phones; `test-plan.md` items per stage.
 
 ## Checked on our computers (2026-12-16, read-only)
 
