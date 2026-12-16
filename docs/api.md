@@ -362,6 +362,16 @@ the screen a curve of size and time per encoder point.
 | `POST /api/encode/profile` | `{"action": "start"\|"pause"\|"reset"}` → the status above; `reset` forgets every measurement and measures again |
 | `GET /api/encode/tradeoff?scope=&height=0&only_high_bitrate=false&skip_efficient=true&skip_seeding=true` | for the files an `encode` plan would take: `files`, `size`, `hours` (video length), `px_seconds`, `threads`, `default` (`{"point": "svt:6", "vmaf": 93}`), `scope_label`, `profile` (`state`, `done_points`, `total_points`, `complete`, `stale`) and `points` `[{id, family, codec, encoder, hw, label, speed, qflag, work_s (seconds of work at this server's clock cap for the files encoded at VMAF 93), files (how many of them), status, curve: [{vmaf: 80…98, q, bytes, files}]}]`; `bytes` is counted file by file as the plan does: the picture from the model plus the sound that stays, and a file that would shrink by less than 15 % (old formats: grow by more than 25 %) at its size now. `files` at the top counts every candidate |
 
+### Codec install (agent 1.41+, `features.encode_codecs`)
+
+Owner only (guests get 403). The agent downloads a static ffmpeg with SVT-AV1 and libvmaf for itself
+(`docs/plan-archive-tradeoff.md`, stage 4); Linux x86_64 (arm64 untried), elsewhere `supported: false`.
+
+| endpoint | what |
+|---|---|
+| `GET /api/encode/codecs` | `{supported, reason (null, or why not on this system, localized), platform ("linux-x86_64"), ffmpeg: {path, version, svtav1, vmaf, local (the agent's own install)}, missing: ["libsvtav1", "libvmaf"] (what the ffmpeg in use lacks), installed: null \| {by: "agent"\|"hand", dir, version, asset, release, installed_at, active}, source: {name, url, license}, adds: ["libsvtav1", "libvmaf"], can_install, can_remove, job: {state: idle\|resolving\|downloading\|verifying\|unpacking\|checking\|done\|error\|cancelled, step (localized text of the state), asset, release, done_bytes, total_bytes, progress (0-100 or null), error (plain words), detail (technical), started, finished}}`. `job` is the last install since the agent started. `installed.by: "hand"`: an ffmpeg in `~/.local/opt/ffmpeg-svt` without the agent's mark (the manual steps of install-and-maintenance.md): no install or remove offered |
+| `POST /api/encode/codecs` | `{"action": "install"\|"cancel"\|"remove"}` → the status above. `install` starts in the background (no-op while one runs; resumes a cancelled download); `cancel` stops it, the `.part` stays; `remove` deletes the agent's install and goes back to the system ffmpeg. 400 for another action, 409 when not supported, with a hand install there (install), while an install runs or with nothing to remove (remove). After an install or remove the encoders are detected again and `GET /api/encode/profile` turns `stale: "hardware"` and measures again |
+
 ### Re-encode, advanced (agent 1.18.1+)
 
 `features.jobs` adds `reencode` (board B6, plan item F3); apps show the screen only when it is listed.

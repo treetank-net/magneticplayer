@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Installing codecs for the agent from the measurements sub-page (agent 1.41+, docs/plan-archive-tradeoff.md stage 4). -->
+<resources>
+    <string name="enc3_codecs_lacks">This server’s ffmpeg lacks %1$s.</string>
+    <string name="enc3_codecs_and">" and "</string>
+    <string name="enc3_codecs_offer">The agent can download a static ffmpeg build with SVT-AV1 and libvmaf (%1$s, about 65 MB) for itself only: no administrator rights, other programs keep the system ffmpeg. After the install the server measures its encoders again.</string>
+    <string name="enc3_codecs_install">Install</string>
+    <string name="enc3_codecs_resume">Resume</string>
+    <string name="enc3_codecs_retry">Try again</string>
+    <string name="enc3_codecs_cancel">Cancel</string>
+    <string name="enc3_codecs_remove">Remove</string>
+    <string name="enc3_codecs_of">%1$s of %2$s</string>
+    <string name="enc3_codecs_by_agent">ffmpeg %1$s installed by the agent from %2$s.</string>
+    <string name="enc3_codecs_by_hand">An ffmpeg installed by hand is in %1$s: update it by hand.</string>
+    <string name="enc3_codecs_remove_q">Remove the ffmpeg the agent installed? The agent goes back to the system ffmpeg and measures its encoders again.</string>
+</resources>

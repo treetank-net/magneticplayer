@@ -396,6 +396,13 @@ Object.assign(T.en, {
   encProfStart: "Measure", encProfPause: "Pause", encProfReset: "Measure again", encProfResetQ: "Forget every measurement and measure again?",
   encEncoders: "Encoders", encFam_measured: "measured", encFam_calibrated: "measured", encFam_borrowed: "estimate", encFam_research: "from research", encFam_queued: "queued",
   encMissing: "This server's ffmpeg lacks SVT-AV1 or libvmaf: installing them from here comes in a later version.",
+  encCodecsLacks: l => "This server's ffmpeg lacks " + l.join(" and ") + ".",
+  encCodecsOffer: src => `The agent can download a static ffmpeg build with SVT-AV1 and libvmaf (${src}, about 65 MB) for itself only: no administrator rights, other programs keep the system ffmpeg. After the install the server measures its encoders again.`,
+  encCodecsInstall: "Install", encCodecsCancel: "Cancel", encCodecsRemove: "Remove", encCodecsResume: "Resume",
+  encCodecsOf: (a, b) => `${a} of ${b}`,
+  encCodecsByAgent: (v, src) => `ffmpeg ${v || ""} installed by the agent from ${src}.`,
+  encCodecsByHand: d => `An ffmpeg installed by hand is in ${d}: update it by hand.`,
+  encCodecsRemoveQ: "Remove the ffmpeg the agent installed? The agent goes back to the system ffmpeg and measures its encoders again.",
 });
 Object.assign(T.pl, {
   encOpen: "Koduj…", encOpenFolder: "Koduj ten folder", encCardTitle: "Koduj: mniejsze pliki",
@@ -464,6 +471,13 @@ Object.assign(T.pl, {
   encProfStart: "Mierz", encProfPause: "Wstrzymaj", encProfReset: "Zmierz od nowa", encProfResetQ: "Zapomnieć wszystkie pomiary i zmierzyć od nowa?",
   encEncoders: "Kodery", encFam_measured: "zmierzony", encFam_calibrated: "zmierzony", encFam_borrowed: "szacunek", encFam_research: "z badań", encFam_queued: "w kolejce",
   encMissing: "ffmpeg tego serwera nie ma SVT-AV1 albo libvmaf: instalacja stąd będzie w następnej wersji.",
+  encCodecsLacks: l => "ffmpeg tego serwera nie ma " + l.join(" ani ") + ".",
+  encCodecsOffer: src => `Agent może pobrać statyczne wydanie ffmpeg z SVT-AV1 i libvmaf (${src}, ok. 65 MB) tylko dla siebie: bez uprawnień administratora, inne programy dalej używają systemowego ffmpeg. Po instalacji serwer zmierzy kodery od nowa.`,
+  encCodecsInstall: "Zainstaluj", encCodecsCancel: "Anuluj", encCodecsRemove: "Usuń", encCodecsResume: "Wznów",
+  encCodecsOf: (a, b) => `${a} z ${b}`,
+  encCodecsByAgent: (v, src) => `ffmpeg ${v || ""} zainstalowany przez agenta z ${src}.`,
+  encCodecsByHand: d => `W ${d} jest ffmpeg zainstalowany ręcznie: aktualizuj go ręcznie.`,
+  encCodecsRemoveQ: "Usunąć ffmpeg zainstalowany przez agenta? Agent wróci do systemowego ffmpeg i zmierzy kodery od nowa.",
 });
 /** UI text in the current language. */
 /** An error in plain words, the agent's `detail` folded, and "Try again" when `retry` is given. */
@@ -1226,10 +1240,49 @@ const Encode = (() => {
               : h("button", { class: "btn", onclick: () => profAct("pause") }, tr("encProfPause")),
             h("button", { class: "btn", onclick: () => { if (confirm(tr("encProfResetQ"))) profAct("reset"); } }, tr("encProfReset")))),
         h("div", { class: "card" }, h("b", {}, tr("encEncoders")), h("table", { class: "enc-tab" }, fams),
-          !(hw.encoders || []).includes("libsvtav1") || !hw.vmaf ? h("p", { class: "muted" }, tr("encMissing")) : null));
+          info?.features?.encode_codecs ? codecsBox()
+            : !(hw.encoders || []).includes("libsvtav1") || !hw.vmaf ? h("p", { class: "muted" }, tr("encMissing")) : null));
     };
-    const poll = async () => { try { prof = await api("/api/encode/profile"); if (page === "hw") draw(); } catch (e) { toast(e.message); } };
+    // agent 1.41+: installing a static ffmpeg with SVT-AV1 and libvmaf for the agent (GET/POST /api/encode/codecs)
+    const codecsBox = () => {
+      const c = codecs;
+      if (!c) return null;
+      const j = c.job || {}, src = (c.source || {}).name || "", run = ["resolving", "downloading", "verifying", "unpacking", "checking"].includes(j.state);
+      const lacks = (c.missing || []).map(x => x === "libsvtav1" ? "SVT-AV1" : x);
+      const out = [];
+      if (lacks.length) out.push(h("p", {}, tr("encCodecsLacks", lacks)));
+      if (run) {
+        out.push(bar((j.progress || 0) / 100, false),
+          h("div", { class: "muted" }, j.step || "", j.total_bytes ? " " + tr("encCodecsOf", bytes(j.done_bytes || 0), bytes(j.total_bytes)) : "",
+            j.asset ? h("div", { style: "overflow-wrap:anywhere" }, j.asset) : null),
+          h("div", { class: "row" }, h("button", { class: "btn", onclick: () => codecsAct("cancel") }, tr("encCodecsCancel"))));
+        return out;
+      }
+      if (j.state === "error") out.push(errBox({ message: j.error || j.step, detail: j.detail }));
+      else if (j.state === "done" || j.state === "cancelled") out.push(h("p", { class: "muted" }, j.step));
+      if (lacks.length && !c.supported) out.push(h("p", { class: "muted" }, c.reason || ""));
+      else if (lacks.length && c.can_install) out.push(h("p", { class: "muted" }, tr("encCodecsOffer", src)),
+        h("div", { class: "row" }, h("button", { class: "btn primary", onclick: () => codecsAct("install") },
+          tr(j.state === "cancelled" ? "encCodecsResume" : j.state === "error" ? "retry" : "encCodecsInstall"))));
+      const inst = c.installed;
+      if (inst && inst.by === "agent") out.push(h("p", { class: "muted" }, tr("encCodecsByAgent", inst.version, src)),
+        c.can_remove ? h("div", { class: "row" }, h("button", { class: "btn", onclick: () => { if (confirm(tr("encCodecsRemoveQ"))) codecsAct("remove"); } }, tr("encCodecsRemove"))) : null);
+      else if (inst && inst.by === "hand" && lacks.length) out.push(h("p", { class: "muted" }, tr("encCodecsByHand", inst.dir)));
+      return out;
+    };
+    let codecs = null;
+    const poll = async () => {
+      try {
+        [prof, codecs] = await Promise.all([api("/api/encode/profile"),
+          info?.features?.encode_codecs ? api("/api/encode/codecs").catch(() => null) : null]);
+        if (page === "hw") draw();
+      } catch (e) { toast(e.message); }
+    };
     async function profAct(a) { try { prof = await api("/api/encode/profile", { action: a }); draw(); } catch (e) { toast(e.message); } }
+    async function codecsAct(a) {
+      try { codecs = await api("/api/encode/codecs", { action: a }); if (a === "remove") prof = await api("/api/encode/profile"); draw(); }
+      catch (e) { toast(e.message); }
+    }
     await poll();
     clearInterval(timer);
     timer = setInterval(() => { if (page === "hw" && tab === "library" && !$("#dlg").open) poll(); else clearInterval(timer); }, 5000);

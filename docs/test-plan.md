@@ -2000,6 +2000,18 @@ encode, the goal is no processor noise; underclocked processors (the profile fol
       — owner on their phone: "looks pretty good" (2026-12-16, v1.261216.1152); the parts above not checked one by one yet
       — owner: the locked slider could still be moved; now the locked line is disabled (app and web, agent 1.39.1;
         web checked in headless Chrome against jmpc, the app compiled only)
+- [ ] codec install from the measurements sub-page (agent 1.41.0, `features.encode_codecs`; web page and app): on a
+      Linux server whose ffmpeg lacks SVT-AV1 or libvmaf (a VM or a throwaway agent, not jmpc: its ffmpeg is a hand
+      install with both), "Install" shows the steps and a progress bar with MB, Cancel stops it and "Resume" goes on
+      from the `.part`; at the end `~/.local/opt/ffmpeg-svt/bin` → the new build (only `ffmpeg`, `ffprobe`,
+      licence), `magneticplayer.json` next to it, the hardware line shows the new ffmpeg with libvmaf "yes", the
+      encoder list gains SVT-AV1, the profile says "hardware or ffmpeg changed" and measures again, "Prepare"/live
+      transcoding still use the card (NVIDIA: a driver too old for the newest branch makes it fall back to the next
+      older one, agent log "doesn't drive the graphics card"); an agent restart keeps using it; "Remove" goes back
+      to the system ffmpeg. An error shows its details. A server with a hand install in that folder shows "update it
+      by hand"; Windows shows "Linux only for now"; an older agent keeps the "later version" note.
+      Checked so far: unit tests with a fake GitHub, and one real install from GitHub into a scratch folder on the
+      laptop (n9.1 autobuild, checksum OK, libsvtav1 + libvmaf, ~200 MB unpacked; card check not run)
 - [ ] ETA of an AV1 p6 task no longer ~2.2× too short
 - [ ] encode with `setting` (point + CRF), `audio_fix`, `loudness`, height from `options.heights` (240/144 for a
       360p selection)

@@ -183,6 +183,8 @@ ROUTES = [
     ("GET", "/api/encode/profile", call("tasks.encode_profile"), {}),
     ("POST", "/api/encode/profile", call("tasks.encode_profile_action", body=True), {}),
     ("GET", "/api/encode/tradeoff", tasks.tradeoff, {}),
+    ("GET", "/api/encode/codecs", call("codecs.status"), {}),  # agent 1.41+: owner only (not in GUEST_ALLOWED)
+    ("POST", "/api/encode/codecs", call("codecs.action", body=True), {}),
     ("POST", "/api/config/shrink", call("tasks.set_shrink_config", body=True), {}),
     ("GET", "/api/config/agent_updates", call("agent_updates.status"), {}),
     ("POST", "/api/config/agent_updates", config.agent_updates_mode, {}),

@@ -471,6 +471,13 @@ class Profiler:
         self._hw = (time.time(), hw)
         return hw
 
+    def ffmpeg_changed(self):
+        """The agent's ffmpeg was installed or removed (mp_codecs): its facts are read again, stale() then sees the
+        changed version and encoders and the profile is measured again."""
+        self.facts, self._hw, self._model = None, None, None
+        if self.thread and self.thread.is_alive():
+            self.wake.set()
+
     @staticmethod
     def _key(hw):
         return {k: hw.get(k) for k in ("cpu", "gpu", "ffmpeg", "encoders", "max_cpus")}

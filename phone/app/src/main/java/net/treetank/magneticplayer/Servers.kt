@@ -71,6 +71,8 @@ data class Server(
     val hasLiveTranscode get() = (features?.optInt("live_transcode", 0) ?: 0) > 0
     /** Agent 1.39+: the Encode screen by work time, quality and space (`/api/encode/tradeoff`, `/api/encode/profile`). */
     val hasEncodeTradeoff get() = features?.optBoolean("encode_tradeoff", false) ?: false
+    /** Agent 1.41+: installing a static ffmpeg with SVT-AV1 and libvmaf for the agent (`/api/encode/codecs`). */
+    val hasEncodeCodecs get() = features?.optBoolean("encode_codecs", false) ?: false
     /** GET /api/media/title: a library video's recognised name, as on mpv and the Remote (agent 1.18+). */
     val hasMediaTitle get() = features?.optBoolean("media_title", false) ?: false
     /** Agent 1.8.2+: a plan that re-encodes old picture formats across the library. */
