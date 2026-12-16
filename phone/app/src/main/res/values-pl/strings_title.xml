@@ -41,4 +41,21 @@
     <string name="title_notif_downloaded">Pobrano: %1$s</string>
     <string name="title_notif_open_title">Dotknij, żeby otworzyć jego stronę</string>
     <string name="title_notif_open_download">Dotknij, żeby zobaczyć w Pobieranych</string>
+    <string name="title_download_again">Pobierz jeszcze raz</string>
+    <string name="title_copies">Kopie</string>
+    <string name="title_copy_default">odtwarzana domyślnie</string>
+    <string name="title_copy_make_default">Odtwarzaj tę domyślnie</string>
+    <string name="title_copy_more">Więcej dla tej kopii</string>
+    <string name="title_copy_delete">Usuń z dysku…</string>
+    <string name="title_copy_delete_q">Usunąć tę kopię?</string>
+    <string name="title_copy_delete_ok">Usuń</string>
+    <string name="title_copy_checking">Sprawdzam…</string>
+    <string name="title_copy_cant">Nie da się jej usunąć: %1$s</string>
+    <string name="title_copy_deleting">Usuwam w tle</string>
+    <plurals name="title_copy_delete_text">
+        <item quantity="one">%1$s, %2$s. Trafia do kosza folderu biblioteki i zniknie na dobre po %3$d dniu.</item>
+        <item quantity="few">%1$s, %2$s. Trafia do kosza folderu biblioteki i zniknie na dobre po %3$d dniach.</item>
+        <item quantity="many">%1$s, %2$s. Trafia do kosza folderu biblioteki i zniknie na dobre po %3$d dniach.</item>
+        <item quantity="other">%1$s, %2$s. Trafia do kosza folderu biblioteki i zniknie na dobre po %3$d dnia.</item>
+    </plurals>
 </resources>

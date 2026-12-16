@@ -41,4 +41,19 @@
     <string name="title_notif_downloaded">Downloaded: %1$s</string>
     <string name="title_notif_open_title">Tap to open its page</string>
     <string name="title_notif_open_download">Tap to see it in Downloads</string>
+    <string name="title_download_again">Download again</string>
+    <string name="title_copies">Copies</string>
+    <string name="title_copy_default">plays by default</string>
+    <string name="title_copy_make_default">Play this one by default</string>
+    <string name="title_copy_more">More for this copy</string>
+    <string name="title_copy_delete">Delete from the disk…</string>
+    <string name="title_copy_delete_q">Delete this copy?</string>
+    <string name="title_copy_delete_ok">Delete</string>
+    <string name="title_copy_checking">Checking…</string>
+    <string name="title_copy_cant">Can\'t delete it: %1$s</string>
+    <string name="title_copy_deleting">Deleting in the background</string>
+    <plurals name="title_copy_delete_text">
+        <item quantity="one">%1$s, %2$s. It goes to the trash of its library folder and is deleted for good after %3$d day.</item>
+        <item quantity="other">%1$s, %2$s. It goes to the trash of its library folder and is deleted for good after %3$d days.</item>
+    </plurals>
 </resources>

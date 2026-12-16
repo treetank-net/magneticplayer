@@ -54,6 +54,9 @@ class Settings(ctx: Context) {
         set(v) = p.edit().putString("audio_choice", v).apply()
     /** The audio picked in a folder (a series): it wins over [audioChoice] there. */
     fun folderAudio(folder: String): String? = p.getString("audio:$folder", null)
+    /** The copy of a film ("root|path") this phone plays by default when a server has several (TitleCopies.kt). */
+    fun defaultCopy(srv: String, imdb: String): String? = p.getString("copy:$srv:$imdb", null)
+    fun setDefaultCopy(srv: String, imdb: String, key: String) = p.edit().putString("copy:$srv:$imdb", key).apply()
     fun setFolderAudio(folder: String, v: String) = p.edit().putString("audio:$folder", v).apply()
 
     /** The folder (a season) where [subChoice] was last picked: missing subtitles there are downloaded without asking;

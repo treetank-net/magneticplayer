@@ -1665,6 +1665,9 @@ Remote's buttons, Play on "On the phone") shows its name in a tooltip when held 
   files with size before → after and the percent saved, the current one with its progress, failures with the reason,
   and what is still queued (with a search or filter for long lists). `GET /api/tasks` already returns all of it in
   `items` (`state`, `size`, `new_size`, `saved`, `path`); only the screen (app and web) is missing.
+  Prototype `docs/ux-task-details.html` (D1 a "Files ›" row on the task card, D2 the details page with filters and
+  search, D3 the file menu, D4 a finished task). Waiting for the owner's answers: per-file progress in the agent, the
+  file menu's actions, the web page, the estimate-vs-result sentence.
 - [todo] Download again from a title on disk (the owner, 2026-12-16, after downloading a cam recording by mistake).
   On the "on disk" title page every search element disappears (Internet Archive, the sites, Paste magnet). Wanted,
   simply: a "Download again" button on that page that opens the same SEARCH card as a missing title's. The owner's
@@ -1672,6 +1675,13 @@ Remote's buttons, Play on "On the phone") shows its name in a tooltip when held 
   Prototype `docs/ux-subs-timing.html`, part C. Owner, 2026-12-16: the copies of a title are listed on its page the
   way a series lists its episodes (a "Copies" section: quality, codec, size, where; ⋮ play this one, make it the
   default, open folder, delete from the disk); nothing is removed by itself (C4, C5).
+  - [ ] built (compiled only, not seen on a phone yet): "Download again" under "Open folder" on an on-disk film
+    (not for guests) opens the same search card as a missing title's; a "Copies · N" section on a film with 2+ copies
+    on the same server, newest first: quality · cam/TS tag from the file name or the codec (probed lazily) · size,
+    server · disk, "plays by default" in green, the file name; tap/▶ plays that copy on the phone; ⋮ Play, Play this
+    one by default (remembered per phone, per server and title; the newest by default; the title page then shows that
+    copy), Open folder, Delete from the disk… (the library trash plan: confirm with the trash days, or the reason it
+    can't, e.g. still in the torrent client); EN and PL. Series keep their episodes list
 - [todo] Subtitle timing by Whisper from the app and the web page (the owner, 2026-12-16). The agent has it
   (`POST /api/subs/retime`, agent 1.20+, Whisper on jmpc's GPU), but neither the app nor the web page calls it, and
   the automatic run only re-times "unsure" fits. A cam recording's subtitles fitted "bad" (z 3.8-3.9, all three
@@ -1972,6 +1982,8 @@ encode, the goal is no processor noise; underclocked processors (the profile fol
 - [ ] tradeoff for a scope: SVT-AV1 p6 default; numbers close to a real encode of the same files (size ± 15%,
       time ± 25%). Sliders vs the plan's preview of the same setting agree (1748 vs 1749 files, 610 vs 613 GB freed,
       jmpc, 2026-12-16); a real encode not compared yet
+      — the running task created before 1.39 (old estimate): its first 7 done files came out 3-60% bigger than
+        estimated, +23% in total (7.0 vs 5.7 GB). Says nothing about the 1.39 model yet; compare once a 1.39 task runs
 - [x] web page Encode screen (Library › "Encode…", folder › "Encode this folder"): sliders with locks, picture heights
       of the scope, sound, encoder by hand, measurements page, hours, preview → plan; in a browser against jmpc,
       PL and EN, no JS errors (2026-12-16, headless Chrome, agent 1.39.0). "Start" not pressed (it queues a real task)

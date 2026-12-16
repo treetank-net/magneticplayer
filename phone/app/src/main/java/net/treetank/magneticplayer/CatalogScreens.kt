@@ -2,6 +2,7 @@ package net.treetank.magneticplayer
 
 import androidx.compose.material.icons.filled.AutoFixHigh
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Downloading
 import androidx.compose.material.icons.filled.DownloadDone
 import androidx.compose.material.icons.filled.DownloadForOffline
@@ -880,6 +881,7 @@ internal fun TitleScreen(c: CatCtx, x: CatItem, focusPath: String? = null, fromP
     val (px, xs) = remember(x, back) { lastWatchedCopy(ctx, x, c.srvOf(x)) }
     val xa = Api.of(ctx, xs) ?: c.apiOf(x)
     val similar = remember(cat, x) { similar(ctx, cat, x) }
+    val copies = remember(cat, x) { titleCopies(cat, x) }
     // a series: its episodes in order (agent 1.10+), where this phone left off, extras apart
     val xsSrv = Servers.get(ctx, xs) ?: xa.srv
     val canEps = x.series && px.dir != null && xsSrv.libraryEpisodes
@@ -1007,6 +1009,8 @@ internal fun TitleScreen(c: CatCtx, x: CatItem, focusPath: String? = null, fromP
                 if (x.dir != null) OutlinedButton({ c.onOpenFolder(x.root, x.dir) }) {
                     Text(stringResource(if (x.series) R.string.cat_episodes_open else R.string.cat_open_folder))
                 }
+                // "Download again" (the owner, 2026-12-16): the same SEARCH as a missing title's, nothing automatic
+                if (x.imdb != null && !xsSrv.isGuest) DownloadAgain(c, x)
             }
         }
         // 3. "Want to watch" + "What next?", at the same place on every state
@@ -1021,6 +1025,9 @@ internal fun TitleScreen(c: CatCtx, x: CatItem, focusPath: String? = null, fromP
             EpisodeList(c, px, list, eps?.extras.orEmpty(), cont, settings, back + phoneTick, focusPath, xa, x.title,
                 onFocusY = { if (focusY == null) focusY = it }, onChanged = { phoneTick++ }, jobs = jobs, selecting = selecting,
                 selected = selected, onSelect = onSelect)
+        } else if (copies.size > 1) item(key = "episodes") {
+            // a film's copies on this server (C4, C5): where a series lists its episodes
+            CopiesSection(c, x, copies, x, xsSrv.isGuest)
         } else item(key = "episodes") { Spacer(Modifier.height(0.dp)) }
         // 5. where to watch (agent 1.26+): also for a title on the disks (a better copy, another language)
         if (x.imdb != null) item(key = "where") {
@@ -1456,5 +1463,20 @@ private fun WantTile(c: CatCtx) {
             }
             Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null)
         }
+    }
+}
+
+/** "Download again" under a title on the disks (docs/ux-subs-timing.html, C): the same SEARCH card as a missing title's. */
+@Composable
+private fun DownloadAgain(c: CatCtx, x: CatItem) {
+    var open by rememberSaveable(x.id) { mutableStateOf(false) }
+    var engines by remember { mutableStateOf<List<SearchEngine>>(emptyList()) }
+    val imdb = x.imdb ?: return
+    if (!open) OutlinedButton({ open = true }) {
+        Icon(Icons.Filled.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp))
+        Text(stringResource(R.string.title_download_again))
+    } else {
+        LaunchedEffect(Unit) { engines = withContext(Dispatchers.IO) { runCatching { c.api.searchEngines() }.getOrDefault(emptyList()) } }
+        SearchCard(c, x.title, x.year, imdb, x.kind, engines, R.string.title_download_again)
     }
 }

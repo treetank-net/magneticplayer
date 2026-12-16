@@ -72,7 +72,12 @@ import java.util.Locale
 internal fun TitlePage(c: CatCtx, id: String?, imdb: String?, why: String?, focusPath: String?, fromPhone: Boolean) {
     val ctx = LocalContext.current
     val cat = c.cat
-    val x = id?.let { cat?.byId(it) } ?: imdb?.let { cat?.byImdb(it) }
+    val x0 = id?.let { cat?.byId(it) } ?: imdb?.let { cat?.byImdb(it) }
+    // a film with several copies on its server shows the one played by default (C4); picking another re-binds the page
+    val dcv by DefaultCopies.version
+    val x = remember(x0, cat, dcv) {
+        if (x0 == null || cat == null) x0 else titleCopies(cat, x0).takeIf { it.size > 1 }?.let { defaultCopy(ctx, c.srvOf(x0), it) } ?: x0
+    }
     val tt = imdb ?: x?.imdb
     val listState = rememberLazyListState()
     val dver by CatDownloads.version
@@ -178,7 +183,8 @@ private fun MissingBody(c: CatCtx, imdb: String, why: String?, listState: LazyLi
                         Text(stringResource(R.string.cat_open_title))
                     }
                 } else if (dl == null || dl.state == "error" || CatDownloads.stalled(dl)) {
-                    SearchCard(c, t, engines, again = dl != null)
+                    SearchCard(c, t.title, t.year, t.imdb, t.kind, engines,
+                        if (dl != null) R.string.title_search_again else R.string.cat_search)
                 }
             }
         }
@@ -222,20 +228,20 @@ private fun MissingBody(c: CatCtx, imdb: String, why: String?, listState: LazyLi
 /** SEARCH: Internet Archive (films), the household's sites, "Set up search engines ›", the phrase, "Paste magnet".
  *  Opening any of them remembers this page, so the magnet found next says "For: <title>" ([MagnetHint]). */
 @Composable
-private fun SearchCard(c: CatCtx, t: TitleInfo, engines: List<SearchEngine>, again: Boolean) {
+internal fun SearchCard(c: CatCtx, title: String, year: Int?, imdb: String, kind: String?, engines: List<SearchEngine>, header: Int) {
     val ctx = LocalContext.current
-    val phrase = listOfNotNull(t.title, t.year?.toString()).joinToString(" ")
+    val phrase = listOfNotNull(title, year?.toString()).joinToString(" ")
     val srv = Servers.get(ctx, c.api.srv.key) ?: c.api.srv
     val hint = {
-        MagnetHint.remember(ctx, TitleHint(c.srv, t.imdb, t.title, t.year, t.kind?.takeIf { it == "movie" || it == "series" },
+        MagnetHint.remember(ctx, TitleHint(c.srv, imdb, title, year, kind?.takeIf { it == "movie" || it == "series" },
             null, null, null, null, System.currentTimeMillis()))
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(stringResource(if (again) R.string.title_search_again else R.string.cat_search).uppercase(Locale.getDefault()),
+        Text(stringResource(header).uppercase(Locale.getDefault()),
             style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
         // the built-in Internet Archive site (agent 1.19+): films only, searched by this server
-        EngineRow(engines, phrase, t.imdb, onSetUp = { c.push(Nav.engines()) },
-            onArchive = if (srv.archiveSearch && !srv.isGuest && t.kind != "series") { { hint(); ArchiveSearch.open(srv.key, phrase, fromTitle = true) } } else null,
+        EngineRow(engines, phrase, imdb, onSetUp = { c.push(Nav.engines()) },
+            onArchive = if (srv.archiveSearch && !srv.isGuest && kind != "series") { { hint(); ArchiveSearch.open(srv.key, phrase, fromTitle = true) } } else null,
             onOpen = hint)
         if (engines.isNotEmpty() || (srv.archiveSearch && !srv.isGuest)) Text(stringResource(R.string.d2_phrase, phrase),
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

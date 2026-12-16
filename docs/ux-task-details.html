@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Prototyp: szczegóły trwającego zadania</title>
+<style>
+  :root { --bg:#0f1115; --card:#1b1f27; --card2:#232937; --fg:#e6e8ee; --dim:#9aa3b2; --acc:#a8c7fa; --ok:#7fd49b; --warn:#f2c46d; --bad:#f28b82; --line:#2c3342; }
+  body { margin:0; background:#07080b; color:var(--fg); font:15px/1.4 system-ui, sans-serif; }
+  header { padding:20px 24px 4px; max-width:1300px; margin:auto; }
+  header h1 { font-size:20px; margin:0 0 6px; }
+  header p { color:var(--dim); margin:4px 0; max-width:980px; }
+  .lang { float:right; }
+  .lang span { cursor:pointer; padding:4px 8px; border-radius:8px; border:1px solid var(--line); margin-left:4px; font-size:13px; }
+  .lang span.on { border-color:var(--acc); color:var(--acc); }
+  .row { display:flex; flex-wrap:wrap; gap:28px; padding:16px 24px 24px; max-width:1300px; margin:auto; }
+  .col { width:360px; }
+  .col h2 { font-size:15px; margin:0 0 4px; }
+  .col .why { color:var(--dim); font-size:13px; margin:0 0 10px; min-height:90px; }
+  .phone { width:360px; height:780px; border-radius:28px; background:var(--bg); border:1px solid var(--line); overflow:hidden; }
+  .scr { padding:14px 14px 30px; height:100%; box-sizing:border-box; overflow:auto; }
+  .top { display:flex; align-items:center; gap:10px; margin-bottom:10px; }
+  .top .back { font-size:20px; color:var(--dim); }
+  .top b { font-size:17px; flex:1; }
+  .small { font-size:12px; color:var(--dim); }
+  .card { background:var(--card); border-radius:14px; padding:12px; margin-bottom:10px; }
+  .card h3 { margin:0 0 4px; font-size:14px; display:flex; gap:8px; } .card h3 span { margin-left:auto; font-weight:400; font-size:12px; color:var(--dim); }
+  .bar { height:4px; background:#2c3342; border-radius:2px; margin:8px 0; } .bar i { display:block; height:100%; background:var(--acc); border-radius:2px; }
+  .btns { display:flex; gap:8px; align-items:center; margin-top:8px; } .btn { border:1px solid #5b6578; border-radius:18px; padding:5px 14px; font-size:13px; }
+  .btn.red { border:none; color:var(--bad); margin-left:auto; }
+  .link { display:flex; align-items:center; border-top:1px solid var(--line); margin-top:10px; padding-top:9px; font-size:13.5px; cursor:pointer; }
+  .link span { flex:1; } .link b { color:var(--acc); font-weight:600; }
+  .new { outline:2px dashed var(--warn); outline-offset:3px; border-radius:6px; }
+  .chips { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 8px; }
+  .chip { border:1px solid #5b6578; border-radius:10px; padding:4px 9px; font-size:12.5px; }
+  .chip.on { background:#2d3a52; border-color:var(--acc); color:var(--acc); }
+  .search { background:var(--card2); border-radius:22px; padding:8px 14px; color:var(--dim); font-size:13.5px; margin-bottom:6px; }
+  .it { padding:8px 2px; border-bottom:1px solid var(--line); }
+  .it .n { font-size:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .it .d { font-size:12.5px; color:var(--dim); display:flex; gap:6px; }
+  .it .d .r { margin-left:auto; }
+  .ok { color:var(--ok) !important; } .warn { color:var(--warn) !important; } .bad { color:var(--bad) !important; }
+  .grp { font-size:12px; letter-spacing:.06em; color:var(--dim); margin:12px 2px 2px; text-transform:uppercase; }
+  .nums { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:6px; }
+  .nums div { background:var(--card2); border-radius:10px; padding:6px 8px; } .nums i { display:block; font-style:normal; font-size:11px; color:var(--dim); } .nums b { font-size:14px; }
+  .sheet { background:var(--card2); border-radius:16px 16px 0 0; padding:12px 14px; margin:10px -14px -30px; }
+  .sheet div { padding:9px 0; font-size:14px; }
+  section.notes { max-width:1250px; margin:0 auto 40px; padding:0 24px; color:var(--dim); }
+  section.notes h2 { color:var(--fg); font-size:16px; } section.notes li { margin:4px 0; }
+  table.k { border-collapse:collapse; font-size:13px; } table.k td { border-bottom:1px solid var(--line); padding:4px 10px 4px 0; vertical-align:top; }
+</style>
+</head>
+<body>
+<header>
+  <div class="lang"><span data-l="pl" class="on">Polski</span><span data-l="en">English</span></div>
+  <h1 id="h1"></h1>
+  <p id="intro"></p>
+</header>
+<div class="row" id="row"></div>
+<section class="notes" id="notes"></section>
+<script>
+// Public-domain examples only (the repo is public).
+const L = {
+  pl: {
+    h1: "Prototyp: szczegóły trwającego zadania (Praca w tle)",
+    intro: "Życzenie właściciela z 2026-12-16, podczas kodowania archiwum na 1659 plików: karta trwającego zadania pokazuje tylko licznik, zaoszczędzone miejsce i bieżący plik. Dotknięcie karty ma otwierać listę plików zadania. Dane są już w agencie (GET /api/tasks/<id>, pole items); brakuje tylko ekranu, w aplikacji i na stronie. Przykłady z domeny publicznej. Żółta przerywana ramka = to, co nowe.",
+    work: "Praca w tle", running: "Trwa", enc: "Koduj do AV1", files_of: (a, b) => `${a} z ${b} plików`, saved: s => `zaoszczędzono ${s}`,
+    now: "Teraz", left: t => `zostało ${t}`, pause: "Wstrzymaj", cancel: "Anuluj", proc: "Procesor (av1)",
+    filesRow: "Pliki", filesSum: "7 gotowe · 1 teraz · 1651 w kolejce", queued: "W kolejce", tidy: "Porządki: 3 foldery",
+    all: "Wszystkie", done: "Gotowe", nowc: "Teraz", skipped: "Pominięte", failed: "Błędy", queue: "W kolejce",
+    search: "Szukaj w plikach zadania", progress: "postęp", freed: "zwolni", est: "prognoza",
+    numDone: "gotowe", numFreed: "zwolnione", numEnd: "do końca",
+    vsEst: "Gotowe pliki: 7,0 GB zamiast 5,7 GB z prognozy (+23%).",
+    skipBig: "wynik był większy niż oryginał, oryginał został", skipSmall: "wynik nie był wyraźnie mniejszy, oryginał został",
+    failRead: "wyniku nie da się odczytać: Invalid data found", failDisk: "dysk jest odłączony",
+    encoding: "koduje", checking: "sprawdza wynik…", queuedTo: e => `→ ok. ${e}`,
+    open: "Otwórz stronę tytułu", folder: "Otwórz folder", play: "Odtwórz wynik", retryOne: "Spróbuj ponownie ten plik", skipOne: "Pomiń ten plik",
+    doneTitle: "Koduj do AV1 · zakończone", retryAll: "Ponów błędy (2)",
+    cols: [
+      ["D1 · Praca w tle", "Karta trwającego zadania bez zmian, tylko na dole wiersz „Pliki ›” z liczbami. Dotknięcie wiersza (albo tytułu karty) otwiera szczegóły. To samo na kartach zadań w kolejce i zakończonych."],
+      ["D2 · szczegóły: wszystkie", "Nagłówek: postęp całego zadania, trzy liczby i jedno zdanie, jak wychodzi prognoza na gotowych plikach. Pod spodem filtry z liczbami i wyszukiwarka (przy setkach plików). Grupy w kolejności: teraz, błędy i pominięte, gotowe (najnowsze u góry), w kolejce (w kolejności wykonania)."],
+      ["D3 · filtr „Pominięte” + menu pliku", "Każdy pominięty i błędny plik z powodem od agenta. Dotknięcie wiersza: menu pliku. „Pomiń ten plik” tylko dla czekających, „Spróbuj ponownie” tylko dla błędnych (dziś jest tylko „Ponów błędy” dla całego zakończonego zadania)."],
+      ["D4 · zadanie zakończone", "Te same szczegóły, bez „Teraz” i paska. „Ponów błędy” zostaje tu, gdzie widać, co się nie udało."],
+    ],
+    notes: `<h2>Do decyzji właściciela</h2><ol>
+      <li><b>Postęp bieżącego pliku.</b> Agent podaje dziś tylko postęp całego zadania. Proponuję dodać do bieżącej pozycji <code>pct</code> i <code>eta</code> (ffmpeg już to raportuje). Bez tego wiersz „Teraz” ma tylko nazwę i etap.</li>
+      <li><b>Menu pliku (D3).</b> Strona tytułu, folder, odtworzenie wyniku, a dla czekających „Pomiń ten plik” i dla błędnych „Spróbuj ponownie”. Dwie ostatnie to nowe wywołania w agencie. Wystarczą na start strona tytułu i folder?</li>
+      <li><b>Strona WWW.</b> Proponuję to samo pod kartą zadania na stronie (rozwijane „Pliki”).</li>
+      <li><b>Prognoza vs wynik.</b> Zdanie w nagłówku (D2) mówi, o ile gotowe pliki rozjechały się z prognozą. To od razu pokazuje, czy szacunek czasu i miejsca jest wiarygodny.</li>
+    </ol>
+    <h2>Co jest już w agencie</h2><p><code>GET /api/tasks/&lt;id&gt;</code>: <code>items</code> z <code>state</code> (pending, running, done, skipped, error), <code>name</code>, <code>size</code>, <code>new_size</code>, <code>saved</code>, <code>est</code>, <code>error</code> (powód, po polsku lub angielsku), <code>root_name</code>, <code>path</code>. Lista na Praca w tle używa <code>brief=1</code> (bez pozycji), więc szczegóły pobierają jedno zadanie co 5 s tylko na otwartym ekranie.</p>`,
+  },
+  en: {
+    h1: "Prototype: details of a running task (Background work)",
+    intro: "The owner's wish of 2026-12-16, during a 1659-file archive encode: the running card shows only the count, the space saved and the current file. Tapping the card should open the task's file list. The data is in the agent already (GET /api/tasks/<id>, items); only the screen is missing, in the app and on the web page. Public-domain examples. A dashed yellow frame = what is new.",
+    work: "Background work", running: "Running", enc: "Encode to AV1", files_of: (a, b) => `${a} of ${b} files`, saved: s => `${s} saved`,
+    now: "Now", left: t => `${t} left`, pause: "Pause", cancel: "Cancel", proc: "Processor (av1)",
+    filesRow: "Files", filesSum: "7 done · 1 now · 1651 queued", queued: "Queued", tidy: "Tidy: 3 folders",
+    all: "All", done: "Done", nowc: "Now", skipped: "Skipped", failed: "Failed", queue: "Queued",
+    search: "Search the task's files", progress: "progress", freed: "frees", est: "estimate",
+    numDone: "done", numFreed: "freed", numEnd: "to go",
+    vsEst: "Done files: 7.0 GB instead of the estimated 5.7 GB (+23%).",
+    skipBig: "the result was bigger than the original, the original was kept", skipSmall: "the result wasn't much smaller, the original was kept",
+    failRead: "the result can't be read: Invalid data found", failDisk: "a disk is disconnected",
+    encoding: "encoding", checking: "checking the result…", queuedTo: e => `→ about ${e}`,
+    open: "Open the title's page", folder: "Open folder", play: "Play the result", retryOne: "Try this file again", skipOne: "Skip this file",
+    doneTitle: "Encode to AV1 · finished", retryAll: "Retry the failed (2)",
+    cols: [
+      ["D1 · Background work", "The running card as it is, with one row at the bottom: “Files ›” with the counts. Tapping it (or the card's title) opens the details. The same on queued and finished task cards."],
+      ["D2 · details: all", "Header: the whole task's progress, three numbers and one sentence on how the estimate holds on the done files. Below, filters with counts and a search (hundreds of files). Groups in this order: now, failed and skipped, done (newest first), queued (in run order)."],
+      ["D3 · “Skipped” filter + a file's menu", "Every skipped and failed file with the agent's reason. Tapping a row: the file's menu. “Skip this file” only for waiting ones, “Try again” only for failed ones (today there is only “Retry the failed” for a whole finished task)."],
+      ["D4 · a finished task", "The same details without “Now” and the bar. “Retry the failed” stays here, where you see what failed."],
+    ],
+    notes: `<h2>For the owner to decide</h2><ol>
+      <li><b>The current file's progress.</b> Today the agent reports only the whole task's progress. Proposal: add <code>pct</code> and <code>eta</code> to the running item (ffmpeg reports them already). Without it the “Now” row has only the name and the step.</li>
+      <li><b>A file's menu (D3).</b> Title page, folder, play the result; “Skip this file” for waiting ones and “Try again” for failed ones are new agent calls. Are the title page and folder enough to start?</li>
+      <li><b>Web page.</b> Proposal: the same under the task card on the web page (a “Files” fold).</li>
+      <li><b>Estimate vs result.</b> The sentence in the header (D2) says how far the done files are from the estimate: it shows at once whether the time and space estimate can be trusted.</li>
+    </ol>
+    <h2>What the agent has already</h2><p><code>GET /api/tasks/&lt;id&gt;</code>: <code>items</code> with <code>state</code> (pending, running, done, skipped, error), <code>name</code>, <code>size</code>, <code>new_size</code>, <code>saved</code>, <code>est</code>, <code>error</code> (the reason, localized), <code>root_name</code>, <code>path</code>. Background work lists tasks with <code>brief=1</code> (no items), so the details ask for one task every 5 s, only while the screen is open.</p>`,
+  },
+};
+let lang = "pl";
+const t = k => L[lang][k];
+const it = (n, d, r, cls = "") => `<div class="it"><div class="n">${n}</div><div class="d"><span class="${cls}">${d}</span>${r ? `<span class="r ${cls}">${r}</span>` : ""}</div></div>`;
+const runCard = (newRow) => `<div class="card"><h3>${t("enc")}<span>${t("running")}</span></h3>
+  <div class="small">${t("files_of")(7, 1659)} · ${t("saved")("10,7 GB")}</div><div class="bar"><i style="width:2%"></i></div>
+  <div class="small">${t("now")}: Metropolis.1927.1080p.mkv · ${t("proc")} · ${t("left")("4 d 0 h")}</div>
+  <div class="btns"><span class="btn">${t("pause")}</span><span class="btn red">${t("cancel")}</span></div>
+  ${newRow ? `<div class="link new"><span>${t("filesRow")} · <b>${t("filesSum")}</b></span>›</div>` : ""}</div>`;
+const head = (finished) => `<div class="card new"><div class="small">${finished ? "" : t("progress") + " 2 % · "}${t("files_of")(finished ? 1655 : 7, 1659)}</div>
+  ${finished ? "" : `<div class="bar"><i style="width:2%"></i></div>`}
+  <div class="nums"><div><i>${t("numDone")}</i><b>${finished ? 1655 : 7}</b></div><div><i>${t("numFreed")}</i><b>${finished ? "611 GB" : "10,7 GB"}</b></div><div><i>${t("numEnd")}</i><b>${finished ? "—" : "4 d"}</b></div></div>
+  <div class="small" style="margin-top:6px">${t("vsEst")}</div></div>`;
+const chips = (on, finished) => `<div class="chips new">${[["all", finished ? 1659 : 1659], ...(finished ? [] : [["nowc", 1]]), ["done", finished ? 1655 : 7], ["skipped", 2], ["failed", 2], ...(finished ? [] : [["queue", 1647]])]
+  .map(([k, n]) => `<span class="chip${k === on ? " on" : ""}">${t(k)} ${n}</span>`).join("")}</div><div class="search new">🔍 ${t("search")}</div>`;
+const S = {
+  d1: () => `<div class="top"><b>${t("work")}</b></div>${runCard(true)}<div class="grp">${t("queued")}</div><div class="card"><h3>${t("tidy")}<span>${t("queued")}</span></h3></div>`,
+  d2: () => `<div class="top"><span class="back">←</span><b>${t("enc")}</b></div>${head(false)}${chips("all")}
+    <div class="grp">${t("nowc")}</div>${it("Metropolis.1927.1080p.mkv", "6,2 GB · " + t("encoding") + " 41 %", "", "")}<div class="bar new" style="margin:0 2px 6px"><i style="width:41%"></i></div>
+    <div class="grp">${t("failed")} · ${t("skipped")}</div>
+    ${it("The.General.1926.720p.mkv", t("failRead"), "", "bad")}${it("Duck.and.Cover.1951.avi", t("skipBig"), "", "warn")}
+    <div class="grp">${t("done")}</div>
+    ${it("Nosferatu.1922.1080p.mkv", "2,7 GB → 1,5 GB", "−43 %", "ok")}${it("Sintel.2010.1080p.mkv", "4,9 GB → 1,1 GB", "−77 %", "ok")}${it("Night.of.the.Living.Dead.1968.mkv", "3,0 GB → 1,2 GB", "−59 %", "ok")}
+    <div class="grp">${t("queue")}</div>
+    ${it("His.Girl.Friday.1940.mkv", "1,5 GB " + t("queuedTo")("0,6 GB"), "", "")}${it("Charade.1963.1080p.mkv", "3,1 GB " + t("queuedTo")("1,1 GB"), "", "")}`,
+  d3: () => `<div class="top"><span class="back">←</span><b>${t("enc")}</b></div>${chips("skipped")}
+    ${it("Duck.and.Cover.1951.avi", t("skipBig"), "", "warn")}${it("Big.Buck.Bunny.2008.mkv", t("skipSmall"), "", "warn")}
+    <div class="sheet new"><div class="small">Big.Buck.Bunny.2008.mkv</div><div>${t("open")}</div><div>${t("folder")}</div><div>${t("retryOne")}</div></div>`,
+  d4: () => `<div class="top"><span class="back">←</span><b>${t("doneTitle")}</b></div>${head(true)}${chips("failed", true)}
+    ${it("The.General.1926.720p.mkv", t("failRead"), "", "bad")}${it("Plan.9.from.Outer.Space.1957.mkv", t("failDisk"), "", "bad")}
+    <div class="btns new"><span class="btn">${t("retryAll")}</span></div>`,
+};
+function draw() {
+  document.getElementById("h1").textContent = t("h1");
+  document.getElementById("intro").textContent = t("intro");
+  document.getElementById("row").innerHTML = ["d1", "d2", "d3", "d4"].map((k, i) => `<div class="col"><h2>${t("cols")[i][0]}</h2><p class="why">${t("cols")[i][1]}</p><div class="phone"><div class="scr">${S[k]()}</div></div></div>`).join("");
+  document.getElementById("notes").innerHTML = t("notes");
+  document.querySelectorAll(".lang span").forEach(s => s.classList.toggle("on", s.dataset.l === lang));
+}
+document.querySelectorAll(".lang span").forEach(s => s.onclick = () => { lang = s.dataset.l; draw(); });
+draw();
+</script>
+</body>
+</html>
