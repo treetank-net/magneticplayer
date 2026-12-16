@@ -22,6 +22,9 @@ the phone as a remote. The human-facing description is in `README.md` and `docs/
   list; hand-off to the service's app; playback with credentials is out of scope), designed, not started.
 - `docs/plan-archive-tradeoff.md`: archive encoding by time, quality and space (three sliders, server-side profiling of
   every encoder on the user's own films, codec install); owner decisions of 2026-12-16, designed, not started.
+- `docs/plan-subtitle-generation.md`: generating subtitles with Whisper when none are found and translating them
+  (local MT, Ollama, the user's own claude/codex CLIs; relay through English for local models, polytrans-style
+  workflow), designed, owner decisions pending.
 - `docs/subtitle-timing.md`: how subtitle timing was developed (the owner's rules, the restoration procedure, how a
   result is measured with `tools/subs-eval/`, what is open); read it before touching subtitle timing.
 - `docs/test-plan.md`: what the next release must be checked for on hardware, and the user's wishes noted while
