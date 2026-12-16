@@ -69,8 +69,11 @@ from their own server and their own films.
   a release branch, checksum verified, a drop-in PATH for the agent's service only), checks its encoders and the card's
   driver, then re-profiles. No root, nothing changed for other programs.
 
-## Open questions for the owner
+## Owner answers (2026-12-16, later)
 
-- Quality slider in VMAF, PSNR or both?
-- How long may profiling take in total (it competes with real encodes for idle time)?
-- Should the research encoder (the GPU hybrid) appear here later as one more encoder?
+- **Quality measure:** one measure (or one averaged), cheap to compute; it is relative, for choosing the encoder
+  settings worth picking, and the settings already measured on this hardware are remembered.
+- **Profiling:** after the server is installed or its configuration changes, without loading the processor; much of the
+  data can be inferred from what the SVT-AV1 research already collected, so only a few points need measuring on the
+  server itself.
+- **The research encoder (GPU hybrid):** probably later, not while it isn't ready.
