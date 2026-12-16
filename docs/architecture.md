@@ -408,7 +408,13 @@ lines show `lead` early as with Whisper. The film's language (`original: "auto"`
 then (1.21.1+) the original language Wikidata gives for the film's IMDb id (P364 with a two-letter code, only when
 there's one) and an archive.org item's `language`, else `fallback`. **Confidence**: the pieces and the lines must agree (`max_disagree`: at most 6%
 of lines more than 1 s apart) and the cost must have a clear minimum (`min_sharp`); otherwise "unsure". A file whose
-whole-film fit is "bad" (another film's subtitles) isn't timed at all. Measured against full-film Whisper (2026-11-26):
+whole-film fit is "bad" (another film's subtitles) isn't timed by the rhythm. Agent 1.39.2+ (subflow `whisper_bad`,
+default `"identified"`): when such a file was found for this very film (a search keeps only results matching the file's
+hash, its IMDb id or title; a file next to the video counts when this agent downloaded it), Whisper decides instead,
+with the fit's offset as the first guess. Noisy sound (a cam recording, an old mono track, screams) makes speech
+detection call the right subtitles "bad" (a cam recording: z 3.8-3.9 for all three right files); Whisper's own guard
+(15 lines, 80 % agreeing) still rejects another film's. `"never"` keeps the old rule. The same goes for a fit after a
+download or by hand (`retime_later`). Measured against full-film Whisper (2026-11-26):
 a fast comedy 0.14 s median, a noir 0.21 s, a thriller 0.20-0.24 s with no line over 1 s (also subtitles made for another
 frame rate); a horror with noisy sound and screams 0.49 s with 23% over 1 s, marked "unsure": there the speech detector
 itself prefers a wrong fit (more line starts on speech onsets than the true times), so only Whisper helps. The sound
@@ -442,7 +448,9 @@ downloader's (`sub_langs` sent with the torrent), then the `target` language ("l
 picked on purpose, by downloading subtitles, making a version the default, or a phone's choice synced later). A subtitle file of another language added later (a download, a fit) goes to the baseline too
 (`translate: "baseline"`; `"speech"` = the old one-shift fit). State in `subflow.json` (the baseline's starts and cut
 map per video, the last result). All settings: `GET/POST /api/config/subtitles` and the MCP tools
-`get_subtitle_settings` / `set_subtitle_settings`, `subtitle_status`, `prepare_subtitles`.
+`get_subtitle_settings` / `set_subtitle_settings`, `subtitle_status`, `prepare_subtitles`. A re-timing by hand (`POST /api/subs/retime`) of a
+file in the film's language becomes the baseline too (agent 1.39.2+; before, the film was left without one and a
+later translation had nothing to fit to).
 
 **The OpenSubtitles.org archive as a provider (agent 1.22+, `mp_osdump.py`, provider `osarchive`, config
 `"osarchive"`).** archive.org keeps a copy of OpenSubtitles.org as of July 2022 (5.6 million subtitles of one CD):

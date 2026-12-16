@@ -72,7 +72,7 @@ import mp_subfiles
 import mp_watch
 import mp_where
 
-VERSION = "1.39.1"
+VERSION = "1.39.2"
 API_LEVEL = 2  # /api/info: id, features, power; device tokens, tickets, player/open with a url
 
 
@@ -263,7 +263,7 @@ class App:
             return {"verdict": "error", "error": str(e), "name": name}
         res["locked"] = locked
         if not elsewhere and not locked:
-            self.retime_later(full, name, res)
+            self.retime_later(full, name, res, identified=self.subsources.get(path) is not None)
         if res.get("changed") and not elsewhere:
             try:
                 if self.mpv.running() and self.mpv.prop("path") == full:
@@ -273,11 +273,15 @@ class App:
                 pass
         return res
 
-    def retime_later(self, full, name, fit):
+    def retime_later(self, full, name, fit, identified=False):
         """An "unsure" fit (often a copy cut differently: `cuts`) is re-timed by Whisper in the background when this
-        computer has it (agent 1.20+, mp_retime; config "whisper": {"auto": false} turns that off)."""
+        computer has it (agent 1.20+, mp_retime; config "whisper": {"auto": false} turns that off). Agent 1.39.2+: a
+        "bad" one too when the subtitles were found for this film (`identified`, subflow "whisper_bad"): noisy sound
+        makes the right file look "bad", and Whisper's own guard rejects another film's."""
         w = mp_retime.settings(self.cfg)
-        if fit.get("verdict") != "unsure" or not w["auto"] or not mp_retime.available(self.cfg):
+        verdict = fit.get("verdict")
+        bad_ok = verdict == "bad" and identified and mp_subflow.settings(self.cfg)["whisper_bad"] == "identified"
+        if (verdict != "unsure" and not bad_ok) or not w["auto"] or not mp_retime.available(self.cfg):
             return
         fit["retime"] = "pending"
         threading.Thread(target=bind(self.retime_subs), args=(full, name), daemon=True).start()
@@ -302,6 +306,7 @@ class App:
                 new, res = mp_retime.retime(full, text, mp_retime.settings(self.cfg), mp_retime.language_of(name),
                                             self.subsync.get_any(path), progress)
                 self.subsync.replace(path, new, res)
+                self.subflow.adopt(full, name, res, new)
             except (mp_retime.RetimeError, mp_subsync.SyncError, OSError, ValueError) as e:
                 log("subtitle re-timing:", name, e)
                 return {"verdict": "error", "error": str(e), "name": name}
@@ -356,10 +361,11 @@ class App:
         if fit and not wait:
             threading.Thread(target=bind(self.fit_subs), args=(full, res["name"]), daemon=True).start()
             res["fit"] = {"verdict": "pending"}
-        elif res.get("name") and (res.get("fit") or {}).get("verdict") == "unsure" and own_prepare is None \
+        elif res.get("name") and (res.get("fit") or {}).get("verdict") in ("unsure", "bad") and own_prepare is None \
                 and (res.get("fit") or {}).get("by") not in ("baseline", "rhythm") and not self.tasks.torrent_owned(
                 os.path.join(os.path.dirname(full), res["name"])):
-            self.retime_later(full, res["name"], res["fit"])  # fitted in a temporary folder: re-timed in place now
+            # fitted in a temporary folder: re-timed in place now (a search result: found for this film)
+            self.retime_later(full, res["name"], res["fit"], identified=True)
         elif (res.get("fit") or {}).get("reason") == "incomplete" and res.get("name"):
             self.refit_later(full, res["name"])  # fitted in a temporary folder: wait under the name it got here
         return res

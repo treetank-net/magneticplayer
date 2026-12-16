@@ -45,6 +45,11 @@ DEFAULTS = {
     "backup": ["opensubtitlescom"],
     "backup_max": 1,
     "whisper": "unsure",      # "never", "unsure" (when the rhythm isn't sure) or "always"
+    # subtitles whose one-shift fit says "bad" (another film's?): "identified" = Whisper still decides when they were
+    # found for this very film (the file's hash, its IMDb id or title), because noisy sound (a cam recording, an old
+    # mono track, screams) makes the right subtitles look "bad"; Whisper's own guard (15 lines heard, 80 % agreeing)
+    # rejects another film's. "never" = such files are left alone (before agent 1.39.2)
+    "whisper_bad": "identified",
     "target": "last",         # the second language: "last" (picked last in the app), a code, or "" for none
     "translate": "baseline",  # other languages: "baseline" (to the baseline's lines) or "speech" (one shift, as before)
     "snap": 0.35,             # a translated line within this many seconds of a baseline line takes its time
@@ -68,7 +73,7 @@ def all_settings(cfg):
             "osarchive": dict(mp_osdump.settings(cfg), status=mp_osdump.status())}
 
 
-CHOICES = {("subflow", "whisper"): ("never", "unsure", "always"), ("subflow", "translate"): ("baseline", "speech"),
+CHOICES = {("subflow", "whisper"): ("never", "unsure", "always"), ("subflow", "whisper_bad"): ("never", "identified"), ("subflow", "translate"): ("baseline", "speech"),
            ("whisper", "device"): ("auto", "cuda", "cpu")}
 
 
@@ -457,7 +462,8 @@ class SubFlow:
                     p = self._sidecar(full, lang)
                     b = self._from_file(full, p, lang) if p else None
                 elif src == "search":
-                    got = self._download(full, lang, prepare=lambda tmp: self._prepare_baseline(full, tmp, lang))
+                    got = self._download(full, lang, prepare=lambda tmp, r: self._prepare_baseline(
+                        full, tmp, lang, identified=bool(r.get("hash_match") or r.get("title_match"))))
                     b = self.baseline(full) if got else None
                 else:
                     b = None
@@ -524,8 +530,20 @@ class SubFlow:
             if res["verdict"] != "good" or res["cuts"] or abs(res["offset"]) > 0.5:
                 return None
             return self._keep(full, self._record(lang, os.path.basename(path), res, None))
-        self._prepare_baseline(full, path, lang, in_place=True)
+        # downloaded by this agent (for this film: searches keep only results matching its hash, IMDb id or title)
+        self._prepare_baseline(full, path, lang, in_place=True, identified=a.subsources.get(path) is not None)
         return self.baseline(full)
+
+    def adopt(self, full, name, res, text):
+        """A file re-timed by hand (`POST /api/subs/retime`): in the film's language it becomes the baseline, so the
+        translations fit to it (before agent 1.39.2 a re-timing by hand left the film without one)."""
+        lang = mp_retime.language_of(name)
+        try:
+            if not lang or lang != self.film_language(full):
+                return None
+        except Exception:  # noqa: BLE001 — the language unknown: nothing to adopt
+            return None
+        return self._keep(full, self._record(lang, name, res, text))
 
     def _record(self, lang, name, res, text):
         onsets = res.get("onsets")
@@ -536,21 +554,38 @@ class SubFlow:
         return {"lang": lang, "name": name, "by": res.get("by"), "verdict": res.get("verdict"),
                 "cuts": len(res.get("cuts") or []), "onsets": onsets, "map": res.get("map")}
 
-    def _prepare_baseline(self, full, path, lang, in_place=False):
+    def _prepare_baseline(self, full, path, lang, in_place=False, identified=False):
         """Fit (one shift) → rhythm → Whisper when needed; writes the file (the original kept), keeps the baseline.
-        → {"name", "verdict", "by"} as a download's `prepare` expects."""
+        `identified`: found for this film (see "whisper_bad"). → {"name", "verdict", "by"} as a download's `prepare`
+        expects."""
         a, s = self.app, self.cfg
         text = mp_subs.readable_srt(path, full)
-        new, res = mp_rhythm.retime(full, text, a.cfg)
-        use_whisper = s["whisper"] == "always" or (s["whisper"] == "unsure" and res["verdict"] != "good")
-        if use_whisper and mp_retime.available(a.cfg):
+        try:
+            new, res = mp_rhythm.retime(full, text, a.cfg)
+        except mp_rhythm.RhythmError as e:
+            # "bad" by speech detection alone: with noisy sound that is often the right file; Whisper decides
+            if not (e.guess and identified and s["whisper_bad"] == "identified" and s["whisper"] != "never"
+                    and mp_retime.available(a.cfg)):
+                raise
             try:
                 with mp_retime._lock:
-                    new2, res2 = mp_retime.retime(full, text, mp_retime.settings(a.cfg), lang,
-                                                  {"offset": res["offset"]}, {})
-                new, res = new2, dict(res2, onsets=None)
-            except (mp_retime.RetimeError, mp_subsync.SyncError) as e:
-                res["whisper_error"] = str(e)
+                    new, res = mp_retime.retime(full, text, mp_retime.settings(a.cfg), lang,
+                                                {"offset": float(e.guess.get("offset") or 0.0)}, {})
+            except (mp_retime.RetimeError, mp_subsync.SyncError) as e2:
+                raise mp_rhythm.RhythmError(f"{e}; Whisper: {e2}")
+            res = dict(res, onsets=None, after="bad")
+            self.log("subtitles (auto):", os.path.basename(path), "fit said bad, Whisper matched",
+                     res.get("matched"), "of", res.get("lines"), "lines")
+        else:
+            use_whisper = s["whisper"] == "always" or (s["whisper"] == "unsure" and res["verdict"] != "good")
+            if use_whisper and mp_retime.available(a.cfg):
+                try:
+                    with mp_retime._lock:
+                        new2, res2 = mp_retime.retime(full, text, mp_retime.settings(a.cfg), lang,
+                                                      {"offset": res["offset"]}, {})
+                    new, res = new2, dict(res2, onsets=None)
+                except (mp_retime.RetimeError, mp_subsync.SyncError) as e:
+                    res["whisper_error"] = str(e)
         if in_place:
             a.subsync.replace(path, new, res)
         else:
@@ -579,7 +614,7 @@ class SubFlow:
                 self.log("subtitles (auto): nothing fitted from the free services, trying", r["provider"])
             try:
                 got = a.download_subs(full, {"id": r["id"], "provider": r["provider"], "languages": lang,
-                                             "auto": True}, prepare=prepare)
+                                             "auto": True}, prepare=lambda tmp, r=r: prepare(tmp, r))
             except Exception as e:  # noqa: BLE001 — a limit, an empty file, another film's subtitles: the next one
                 self.log("subtitles (auto): download failed or didn't fit", r["provider"], e)
                 continue
@@ -598,7 +633,7 @@ class SubFlow:
             if r.get("by") == "baseline" and r.get("base_at") == base.get("at"):
                 return {"name": os.path.basename(p), "verdict": r.get("verdict"), "kept": True}
             return self.translate_file(full, p, in_place=True)
-        got = self._download(full, lang, prepare=lambda tmp: self.translate_file(full, tmp))
+        got = self._download(full, lang, prepare=lambda tmp, _r: self.translate_file(full, tmp))
         return (got or {}).get("fit") or {"verdict": "none", "error": "no subtitles found"}
 
     def translate_file(self, full, path, in_place=False):

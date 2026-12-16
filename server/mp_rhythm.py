@@ -42,7 +42,10 @@ MIN_LIFT = 0.10   # a translation fits when its lines land on the baseline's thi
 
 
 class RhythmError(Exception):
-    pass
+    """`guess`: the one-shift fit when it said "bad" (its offset still helps Whisper look in the right place)."""
+    def __init__(self, msg, guess=None):
+        super().__init__(msg)
+        self.guess = guess
 
 
 def settings(cfg):
@@ -231,7 +234,7 @@ def retime(video, srt_text, cfg, guess=None, track=None):
     if guess is None or "offset" not in guess:
         guess = mp_subsync.align(sp, [(c[0], c[1]) for c in cues])
     if guess.get("verdict") == "bad":  # another film's subtitles (or a wildly different cut): nothing to time
-        raise RhythmError("these subtitles don't fit this film")
+        raise RhythmError("these subtitles don't fit this film", guess)
     ratio = float(guess.get("fixed_ratio") or guess.get("ratio") or 1.0)
     center = float(guess.get("fixed_offset") if guess.get("fixed_offset") is not None else guess.get("offset") or 0.0)
     if guess.get("fixed_ratio") is not None:
