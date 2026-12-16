@@ -72,6 +72,8 @@ data class Server(
     /** Agent 1.39+: the Encode screen by work time, quality and space (`/api/encode/tradeoff`, `/api/encode/profile`). */
     val hasEncodeTradeoff get() = features?.optBoolean("encode_tradeoff", false) ?: false
     /** Agent 1.41+: installing a static ffmpeg with SVT-AV1 and libvmaf for the agent (`/api/encode/codecs`). */
+    /** Agent 1.42+: one file of a task skipped / tried again (`POST /api/tasks/<id>/item`), a title's tasks (`/api/tasks/touching`). */
+    val hasTaskItems get() = features?.optBoolean("task_items", false) ?: false
     val hasEncodeCodecs get() = features?.optBoolean("encode_codecs", false) ?: false
     /** GET /api/media/title: a library video's recognised name, as on mpv and the Remote (agent 1.18+). */
     val hasMediaTitle get() = features?.optBoolean("media_title", false) ?: false

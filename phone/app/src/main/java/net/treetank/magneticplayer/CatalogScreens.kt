@@ -1002,6 +1002,8 @@ internal fun TitleScreen(c: CatCtx, x: CatItem, focusPath: String? = null, fromP
                 // "All": where the copies are; another copy plays from its server (it opens its own title screen)
                 // only with a choice to make: one copy says nothing ("Available" says where it is)
                 if (x.srv.isNotEmpty() && x.alsoOn.isNotEmpty()) CopiesOnServers(c, x, px)
+                // what happens to its files in the background, or that they wait in a task (agent 1.42+, the owner 2026-12-16)
+                if (xsSrv.hasTaskItems && !xsSrv.isGuest) TitleTasksLine(xa, px.root, px.dir ?: px.path)
                 // which server and disk (D6)
                 MetaRow(stringResource(R.string.cat_where)) {
                     Text(listOfNotNull(Servers.get(ctx, xs)?.name, px.rootName, humanBytes(x.size)).joinToString(" · "))

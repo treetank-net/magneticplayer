@@ -1670,9 +1670,23 @@ Remote's buttons, Play on "On the phone") shows its name in a tooltip when held 
   "Files ›" row (it doesn't repeat the card's numbers); per-file progress is a natural next step, not required; skip
   and retry for one file: yes; the estimate-vs-result sentence: fine. A skip reason belongs to the task's goal ("the
   result was bigger" only where the task saves space; an upscale some day would have its own).
+  - [ ] built (agent 1.42.0 + app; agent unit tests, the app compiled only): "Details" before "Pause" on a running
+    card, a tap on a queued card or a finished line opens the task's files: progress, done / freed / left, "Done
+    files: X instead of Y estimated (±N %)", filter chips with counts (only the non-empty ones), a search over 8
+    files, groups Now / Failed · skipped / Done (newest first) / Queued (size → about the estimate); a waiting file's
+    menu "Skip this file" (the task goes on, the bar still ends at 100 %, the time left keeps its pace), a failed or
+    skipped file's "Try this file again" (a new task of one file); "Retry the failed (N)" on a finished task; system
+    Back returns to Background work; EN and PL. The file menu has no "open the title / folder" yet (Background work
+    has no route to the catalog). The web page has no Background work view at all, so nothing there
+- [todo] The web page shows no tasks at all: after "Start" a task can only be followed in the app. A Background work
+  view (running, queued, finished, the same details) would be the web counterpart (noticed 2026-12-16).
 - [todo] A title's page says when something happens to it in the background or it waits in a task's queue (the
   owner, 2026-12-16, with the task details): e.g. "Encoding to AV1 · 41%" or "Queued in Encode to AV1", linking to
   the task's details.
+  - [ ] built (agent 1.42.0 `GET /api/tasks/touching` + app; compiled only): under the copy's actions on an on-disk
+    title's page, "In the background: <task> · encoding", "Waiting in a task: <task>" or "In a paused task: <task>"
+    (owner only); the task's own percent is left out (2 % of a 1659-file task would read as the file's). Not a link
+    to the details yet
 - [todo] Download again from a title on disk (the owner, 2026-12-16, after downloading a cam recording by mistake).
   On the "on disk" title page every search element disappears (Internet Archive, the sites, Paste magnet). Wanted,
   simply: a "Download again" button on that page that opens the same SEARCH card as a missing title's. The owner's

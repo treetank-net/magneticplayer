@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="td_details">Podgląd</string>
+    <string name="td_finished">%1$s · zakończone</string>
+    <string name="td_progress">postęp %1$d %%</string>
+    <string name="td_s_done">gotowe</string>
+    <string name="td_s_freed">zwolnione</string>
+    <string name="td_s_left">do końca</string>
+    <string name="td_estimate">Gotowe pliki: %1$s zamiast %2$s z prognozy (%3$s).</string>
+    <string name="td_f_all">Wszystkie %1$d</string>
+    <string name="td_f_now">Teraz %1$d</string>
+    <string name="td_f_done">Gotowe %1$d</string>
+    <string name="td_f_skipped">Pominięte %1$d</string>
+    <string name="td_f_failed">Błędy %1$d</string>
+    <string name="td_f_queued">W kolejce %1$d</string>
+    <string name="td_search">Szukaj w plikach zadania</string>
+    <string name="td_none">Żaden plik nie pasuje.</string>
+    <string name="td_g_now">Teraz</string>
+    <string name="td_g_problems">Błędy · pominięte</string>
+    <string name="td_g_done">Gotowe</string>
+    <string name="td_g_queued">W kolejce</string>
+    <string name="td_queued_to">%1$s → ok. %2$s</string>
+    <string name="td_skip">Pomiń ten plik</string>
+    <string name="td_retry">Spróbuj ponownie ten plik</string>
+    <string name="td_skipped">Pominięty; zadanie idzie dalej z następnym plikiem</string>
+    <string name="td_retried">Dodane ponownie jako nowe zadanie</string>
+    <string name="td_retry_all">Ponów błędy (%1$d)</string>
+    <string name="td_title_running">W tle: %1$s</string>
+    <string name="td_title_queued">Czeka w zadaniu: %1$s</string>
+    <string name="td_title_held">We wstrzymanym zadaniu: %1$s</string>
+</resources>

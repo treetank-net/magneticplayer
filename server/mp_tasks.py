@@ -478,6 +478,66 @@ class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin
             raise TaskError(T("nothing failed in this task", "w tym zadaniu żaden plik nie skończył się błędem"))
         return self.public(self._add_task(res, items))
 
+    def item_action(self, tid, index, action):
+        """One file of a task (agent 1.42+): "skip" a file that hasn't started yet (the task goes on with the next
+        ones), or "retry" a failed or skipped file as a new task of its own (like "Retry the failed" for one file)."""
+        if action not in ("skip", "retry"):
+            raise TaskError(T("action must be skip or retry", "action to skip albo retry"))
+        with self.lock:
+            t = self._find(tid)
+            if not isinstance(index, int) or isinstance(index, bool) or not 0 <= index < len(t["items"]):
+                raise TaskError(T("no such file in this task", "nie ma takiego pliku w tym zadaniu"), 404)
+            i = t["items"][index]
+            if action == "skip":
+                if t["state"] not in ("queued", "running") or i.get("state") not in (None, "pending"):
+                    raise TaskError(T("only a file that hasn't started yet can be skipped",
+                                      "pominąć można tylko plik, który jeszcze się nie zaczął"), 409)
+                i["state"], i["error"], i["by_hand"] = "skipped", T("skipped by hand", "pominięty ręcznie"), True
+                if t["state"] == "running" and t.get("_run"):
+                    # counted as done so the bar ends at 100 %, and out of the pace so the time left stays right
+                    t["done_bytes"] = t.get("done_bytes", 0) + i["size"]
+                    t["pct"] = int(100 * t["done_bytes"] / max(t.get("total", 0), 1))
+                    t0, b0, h0 = t["_run"]
+                    t["_run"] = (t0, b0 + i["size"], h0)
+                self._save()
+                return self.public(t)
+            if i.get("state") not in ("error", "skipped"):
+                raise TaskError(T("only a failed or skipped file can be tried again",
+                                  "ponowić można tylko plik z błędem albo pominięty"), 409)
+            drop = ("state", "error", "job", "saved", "new_size", "new_path", "note", "result", "trash_on", "by_hand")
+            item = {k: v for k, v in i.items() if k not in drop and not k.startswith("_")}
+            res = {"kind": t["kind"], "title": t["title"], "titles": t.get("titles"), "encoder_id": t.get("enc"),
+                   "scope_labels": t.get("scope_labels"), "run_hours": t.get("hours"), "codec": t.get("codec")}
+        return self.public(self._add_task(res, [item]))
+
+    def touching(self, root, path):
+        """The waiting and running tasks with a file at or under `path` of library folder `root` (or the folder that
+        holds it), for a title's page (agent 1.42+): [{"id", "title", "state", "item", "queue", "pct", "phase_label"}]."""
+        path = (path or "").strip("/")
+        if not path:
+            return []
+        out = []
+        with self.lock:
+            for t in self.items:
+                if t["state"] not in ("queued", "running"):
+                    continue
+                hit = None
+                for i in t["items"]:
+                    if i.get("root") != root or i.get("state") not in (None, "pending", "running"):
+                        continue
+                    p = (i.get("path") or "").strip("/")
+                    if p and (p == path or p.startswith(path + "/") or path.startswith(p + "/")):
+                        if hit is None or i.get("state") == "running":
+                            hit = i
+                if hit is None:
+                    continue
+                pub = self.public(t, True)
+                out.append({"id": t["id"], "title": pub.get("title"), "state": t["state"],
+                            "item": hit.get("state") or "pending", "queue": pub.get("queue"), "held": pub.get("held"),
+                            "pct": pub.get("pct") if hit.get("state") == "running" else None,
+                            "phase_label": pub.get("phase_label") if hit.get("state") == "running" else None})
+        return out
+
     def cancel(self, tid):
         with self.lock:
             t = next((t for t in self.items if t["id"] == tid), None)

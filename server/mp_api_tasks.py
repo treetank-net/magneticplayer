@@ -144,6 +144,19 @@ def task_move(req, a, tid, **_):
     return req.send_json({"queue": a.tasks.move(tid, str(req.body().get("to") or "up"))})
 
 
+def task_item_action(req, a, tid, **_):
+    b = req.body()
+    return req.send_json(a.tasks.item_action(tid, b.get("index"), str(b.get("action") or "")))
+
+
+def task_touching(req, a, q, **_):
+    try:
+        root = int(q.get("root", [""])[0])
+    except ValueError:
+        raise ApiError(T("root must be a number", "root to liczba"), 400) from None
+    return req.send_json(a.tasks.touching(root, q.get("path", [""])[0]))
+
+
 def task_hours(req, a, tid, **_):
     return req.send_json(a.tasks.set_hours(tid, req.body().get("hours")))
 

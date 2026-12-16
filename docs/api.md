@@ -339,6 +339,8 @@ Task routes (`features.task_queue`):
 | `POST /api/tasks/<id>/move` | `{"to": "up"\|"down"\|"top"}`: a queued task in the queue → `{"queue": [ids]}` |
 | `POST /api/tasks/order` | `{"ids": [...]}`: the queued tasks in this order (others keep theirs after them) → `{"queue": [ids]}` |
 | `POST /api/tasks/<id>/retry` | a new task with the failed items of a finished or cancelled one (after emptying the trash) → the new task |
+| `POST /api/tasks/<id>/item` | agent 1.42+ (`features.task_items`): `{"index": n, "action": "skip"\|"retry"}` for one file of a task (`n` = its place in `items`). `skip`: a file that hasn't started yet in a queued or running task becomes `skipped` (`error` "skipped by hand", `by_hand: true`) and the task goes on with the next ones; its size counts as done, so the bar still ends at 100 % and the time left keeps its pace → the task. `retry`: a failed or skipped file as a new task of its own (in any state of the old task, which keeps its record) → the new task. 409 for any other state, 404 for a bad index |
+| `GET /api/tasks/touching?root=&path=` | agent 1.42+: the queued and running tasks with a file still to do at `path` of library folder `root`, under it or holding it (a title's folder or video) → `[{"id", "title", "state", "item" (`pending`/`running`), "queue", "held", "pct", "phase_label"}]` (`pct`/`phase_label` only while that file runs); for a title's page |
 | `POST /api/tasks/<id>/hours` | agent 1.35+: `{"hours": {"from": 22, "to": 7}}` or `{"hours": null}` (any time) for a queued or running task → the task (with `hours`) |
 
 `/api/tasks` adds per task: `held`, `paused` (true also when held), `quick`, `queue` (1-based place of a queued task),

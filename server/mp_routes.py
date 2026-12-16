@@ -132,6 +132,8 @@ ROUTES = [
     ("POST", "/api/tasks/<tid:id8>/resume", call("tasks.resume", "tid"), {}),
     ("POST", "/api/tasks/<tid:id8>/move", tasks.task_move, {}),
     ("POST", "/api/tasks/<tid:id8>/retry", call("tasks.retry", "tid"), {}),
+    ("POST", "/api/tasks/<tid:id8>/item", tasks.task_item_action, {}),  # agent 1.42+: skip / retry one file
+    ("GET", "/api/tasks/touching", tasks.task_touching, {}),  # agent 1.42+: tasks with a title's file
     ("POST", "/api/tasks/<tid:id8>/hours", tasks.task_hours, {}),
     ("POST", "/api/tasks/order", tasks.task_order, {}),
     (("GET", "HEAD"), "/api/library/cover", library.cover, {}),

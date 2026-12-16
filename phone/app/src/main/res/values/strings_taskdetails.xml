@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A running task's details (docs/ux-task-details.html) and a title's tasks on its page (agent 1.42+). -->
+<resources>
+    <string name="td_details">Details</string>
+    <string name="td_finished">%1$s · finished</string>
+    <string name="td_progress">progress %1$d %%</string>
+    <string name="td_s_done">done</string>
+    <string name="td_s_freed">freed</string>
+    <string name="td_s_left">left</string>
+    <string name="td_estimate">Done files: %1$s instead of %2$s estimated (%3$s).</string>
+    <string name="td_f_all">All %1$d</string>
+    <string name="td_f_now">Now %1$d</string>
+    <string name="td_f_done">Done %1$d</string>
+    <string name="td_f_skipped">Skipped %1$d</string>
+    <string name="td_f_failed">Failed %1$d</string>
+    <string name="td_f_queued">Queued %1$d</string>
+    <string name="td_search">Search the task\'s files</string>
+    <string name="td_none">No file matches.</string>
+    <string name="td_g_now">Now</string>
+    <string name="td_g_problems">Failed · skipped</string>
+    <string name="td_g_done">Done</string>
+    <string name="td_g_queued">Queued</string>
+    <string name="td_queued_to">%1$s → about %2$s</string>
+    <string name="td_skip">Skip this file</string>
+    <string name="td_retry">Try this file again</string>
+    <string name="td_skipped">Skipped; the task goes on with the next file</string>
+    <string name="td_retried">Queued again as a new task</string>
+    <string name="td_retry_all">Retry the failed (%1$d)</string>
+    <string name="td_title_running">In the background: %1$s</string>
+    <string name="td_title_queued">Waiting in a task: %1$s</string>
+    <string name="td_title_held">In a paused task: %1$s</string>
+</resources>

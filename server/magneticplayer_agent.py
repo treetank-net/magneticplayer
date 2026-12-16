@@ -73,7 +73,7 @@ import mp_subfiles
 import mp_watch
 import mp_where
 
-VERSION = "1.41.0"
+VERSION = "1.42.0"
 API_LEVEL = 2  # /api/info: id, features, power; device tokens, tickets, player/open with a url
 
 
@@ -658,6 +658,9 @@ class App:
                 # GET/POST /api/encode/codecs: a static ffmpeg with SVT-AV1 and libvmaf installed for the agent from
                 # the app (agent 1.41+); the status says whether this system is supported
                 "encode_codecs": True,
+                # POST /api/tasks/<id>/item (skip / retry one file) and GET /api/tasks/touching (a title's tasks),
+                # for a task's details and a title's page (agent 1.42+)
+                "task_items": True,
             },
             "power": {"suspend": mp_power.POWER and platform.can_power(), "poweroff": mp_power.POWER and platform.can_power(),
                       "wake": self.wake_info(net)},

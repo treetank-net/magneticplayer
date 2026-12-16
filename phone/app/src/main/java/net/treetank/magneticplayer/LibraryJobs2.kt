@@ -403,6 +403,8 @@ internal fun BackgroundWork2(api: Api, snack: SnackbarHostState, onBack: (() -> 
     val cs = rememberCoroutineScope()
     var list by remember { mutableStateOf<List<JSONObject>?>(null) }
     var fix by remember { mutableStateOf<Pair<JSONObject, JSONObject>?>(null) }  // task, error group
+    var details by remember { mutableStateOf<String?>(null) }  // a task's files (docs/ux-task-details.html)
+    details?.let { id -> return TaskDetails(api, id, snack) { details = null } }
     suspend fun refresh() {
         runCatching { withContext(Dispatchers.IO) { JSONArray(api.request("GET", "/api/tasks?brief=1")) } }.getOrNull()
             ?.let { a -> list = List(a.length()) { a.getJSONObject(it) } }
@@ -445,7 +447,7 @@ internal fun BackgroundWork2(api: Api, snack: SnackbarHostState, onBack: (() -> 
                 items(running, key = { "run/" + it.optString("id") }) { t ->
                     val id = t.optString("id")
                     RunningCard(t, api.srv.key, onPause = { act("/api/tasks/$id/pause") }, onResume = { act("/api/tasks/$id/resume") },
-                        onCancel = { act("/api/tasks/$id/cancel") },
+                        onCancel = { act("/api/tasks/$id/cancel") }, onDetails = { details = id },
                         onAnyTime = { act("/api/tasks/$id/hours", JSONObject().put("hours", JSONObject.NULL)) })
                 }
             }
@@ -454,7 +456,7 @@ internal fun BackgroundWork2(api: Api, snack: SnackbarHostState, onBack: (() -> 
                 items(queued, key = { "q/" + it.optString("id") }) { t ->
                     val id = t.optString("id")
                     QueuedCard(t, canUp = queued.firstOrNull() !== t, onUp = { act("/api/tasks/$id/move", JSONObject().put("to", "up")) },
-                        onRemove = { act("/api/tasks/$id/remove") })
+                        onRemove = { act("/api/tasks/$id/remove") }, onDetails = { details = id })
                 }
             }
             if (recent.isNotEmpty()) {
@@ -476,7 +478,7 @@ internal fun BackgroundWork2(api: Api, snack: SnackbarHostState, onBack: (() -> 
                     }
                 }
                 items(recent, key = { "done/" + it.optString("id") }) { t ->
-                    RecentLine(t, onFix = { g -> fix = t to g }, onRemove = null)
+                    RecentLine(t, onFix = { g -> fix = t to g }, onRemove = null, onDetails = { details = t.optString("id") })
                 }
             }
         }
@@ -516,7 +518,7 @@ private fun taskTitle(t: JSONObject): String {
 
 @Composable
 private fun RunningCard(t: JSONObject, srvKey: String, onPause: () -> Unit, onResume: () -> Unit, onCancel: () -> Unit,
-                        onAnyTime: () -> Unit = {}) {
+                        onDetails: () -> Unit, onAnyTime: () -> Unit = {}) {
     val id = t.optString("id")
     var asking by remember(id) { mutableStateOf(false) }
     var cancelling by remember(id) { mutableStateOf(false) }
@@ -561,7 +563,9 @@ private fun RunningCard(t: JSONObject, srvKey: String, onPause: () -> Unit, onRe
                     TextButton(onAnyTime) { Text(stringResource(R.string.job_encode_when_any)) }
                 }
             }
-            if (!cancelling) Row(verticalAlignment = Alignment.CenterVertically) {
+            if (!cancelling) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                // "Details" before "Pause" (the owner, 2026-12-16): the task's files, without repeating the card's numbers
+                OutlinedButton(onDetails) { Text(stringResource(R.string.td_details)) }
                 OutlinedButton(if (held) onResume else onPause) {
                     Text(stringResource(if (held) R.string.j2_resume else R.string.j2_pause))
                 }
@@ -600,9 +604,9 @@ private fun WatchToggle(srvKey: String, id: String) {
 }
 
 @Composable
-private fun QueuedCard(t: JSONObject, canUp: Boolean, onUp: () -> Unit, onRemove: () -> Unit) {
+private fun QueuedCard(t: JSONObject, canUp: Boolean, onUp: () -> Unit, onRemove: () -> Unit, onDetails: () -> Unit) {
     val n = t.optInt("item_count")
-    Card(Modifier.fillMaxWidth()) {
+    Card(onDetails, Modifier.fillMaxWidth()) {
         Row(Modifier.padding(start = 14.dp, end = 4.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(taskTitle(t) + if (n > 0) " · " + pluralStringResource(R.plurals.lib_files, n, n) else "",
@@ -617,7 +621,7 @@ private fun QueuedCard(t: JSONObject, canUp: Boolean, onUp: () -> Unit, onRemove
 }
 
 @Composable
-private fun RecentLine(t: JSONObject, onFix: (JSONObject) -> Unit, onRemove: (() -> Unit)?) {
+private fun RecentLine(t: JSONObject, onFix: (JSONObject) -> Unit, onRemove: (() -> Unit)?, onDetails: () -> Unit) {
     val ctx = LocalContext.current
     val fin = t.optDouble("finished", 0.0).takeIf { !it.isNaN() && it > 0 }
     val day = fin?.let {
@@ -637,7 +641,7 @@ private fun RecentLine(t: JSONObject, onFix: (JSONObject) -> Unit, onRemove: (()
     }
     Column(Modifier.fillMaxWidth()) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(listOfNotNull(day, taskTitle(t)).joinToString(" · ") + ": " + what, Modifier.weight(1f),
+            Text(listOfNotNull(day, taskTitle(t)).joinToString(" · ") + ": " + what, Modifier.weight(1f).clickable(onClick = onDetails),
                 style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             onRemove?.let { TipIconButton(stringResource(R.string.lib_task_remove), it) { Icon(Icons.Filled.Close, stringResource(R.string.lib_task_remove)) } }
         }
