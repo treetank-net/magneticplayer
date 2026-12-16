@@ -22,6 +22,8 @@ ap.add_argument("out")
 ap.add_argument("--language", default="en")
 ap.add_argument("--whisper", default="auto", choices=["auto", "always", "never"])
 ap.add_argument("--no-guard", action="store_true")
+ap.add_argument("--record-parts", action="store_true",
+                help="save live Whisper requests and words in a new parts.jsonl for offline experiments")
 ap.add_argument("--hide", help="with --words: an anchors TSV (truth.py --anchors); every other anchor line's words are "
                 "removed from what Whisper 'hears', and those anchors are written to <out>/hidden.tsv, so the timing "
                 "is measured on lines it could not match (compare.py --anchors <out>/hidden.tsv)")
@@ -66,6 +68,21 @@ if a.words:
                 gone.append((on - 0.05, on + 0.4 * n + 0.5))
         WORDS = [(t, w) for t, w in WORDS if not any(g0 <= t < g1 for g0, g1 in gone)]
 os.makedirs(a.out, exist_ok=True)
+if a.record_parts:
+    if a.words:
+        ap.error("--record-parts requires live Whisper")
+    recording = os.path.join(a.out, "parts.jsonl")
+    with open(recording, "x", encoding="utf-8"):
+        pass
+
+    class RecordingWorker(mp_retime.Worker):
+        def words(self, start, end):
+            words = super().words(start, end)
+            with open(recording, "a", encoding="utf-8") as f:
+                print(json.dumps([start, end, words]), file=f)
+            return words
+
+    mp_retime.Worker = RecordingWorker
 text = mp_subs.readable_srt(a.subs, a.video)
 summary = {}
 

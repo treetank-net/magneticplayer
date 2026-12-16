@@ -32,6 +32,7 @@ import threading
 import time
 from difflib import SequenceMatcher
 
+import mp_refine
 import mp_subs
 import mp_subsync
 
@@ -73,6 +74,7 @@ def settings(cfg):
     w.setdefault("auto", True)    # re-time "unsure" fits by itself
     w.setdefault("lead", 0.15)    # seconds a line shows before its speech
     w.setdefault("extend", 0.0)   # a line may stay this much longer, up to the next one (0 = as in the original)
+    w.setdefault("refine", "hard")  # second pass, each line by its own heard phrase (mp_refine): hard|always|never
     return w
 
 
@@ -184,7 +186,7 @@ def retime(video, srt_text, w, language=None, guess=None, progress=None):
         i, j = int(max(0, fa) * mp_subsync.SAMPLE), int(max(0, fa + PIECE) * mp_subsync.SAMPLE)
         return float(speech[i:j].mean()) if j > i else 0.0
 
-    heard, words = [], []
+    heard, words, parts = [], [], []
     worker = Worker(w, video, language)
     progress.update(device=worker.device, heard=0.0)
 
@@ -197,7 +199,9 @@ def retime(video, srt_text, w, language=None, guess=None, progress=None):
                 b = h0
         if b - a < 3:
             return False
-        for t, x in worker.words(a, b):
+        got = worker.words(a, b)
+        parts.append((a, b, got))
+        for t, x in got:
             if norm(x):
                 words.append((t, norm(x)))
         words.sort()
@@ -397,8 +401,9 @@ def retime(video, srt_text, w, language=None, guess=None, progress=None):
                         listen(fa, min(fa + PIECE, gb))
             m = matches()
             s, seg, bb, idx = refit(m)
-    finally:
+    except BaseException:
         worker.close()
+        raise
 
     # every line: its stretch's offset; a cut between two matched lines goes where the lines in between land on the
     # film's speech best (Silero), else into the largest gap between them
@@ -445,6 +450,7 @@ def retime(video, srt_text, w, language=None, guess=None, progress=None):
     res = np.array([m[ci][0] - off[ci] for ci in idx])
     good = float((np.abs(res) <= 1.0).mean())
     if good < MIN_AGREE:
+        worker.close()
         raise RetimeError(f"only {good:.0%} of the lines heard agree with the fit: left as it was")
     lead, extend = float(w["lead"]), float(w["extend"])
     out = [[c[0] + o - lead, c[1] + o - lead, c[2]] for c, o in zip(cues, off)]
@@ -453,7 +459,49 @@ def retime(video, srt_text, w, language=None, guess=None, progress=None):
         if cues[i][1] <= cues[i + 1][0]:  # didn't overlap in the original: must not now
             if out[i][1] > nxt - 0.05:
                 out[i][1] = max(out[i][0] + 0.3, nxt - 0.05)
-            elif extend > 0:
+    # second pass (agent 1.43+): on a hard copy (the stretches didn't predict, the whole film was heard) each line
+    # takes the time of its own heard phrase; gaps Silero skipped but the subtitles fill are probed first
+    refined = None
+    mode = w.get("refine", "hard")
+    try:
+        if mode == "always" or (mode == "hard" and progress.get("whole")):
+            progress["refining"] = True  # not "phase": the job's phase is the app's
+            cands = mp_refine.gaps(out, heard, dur)
+            probes = 0
+            while True:
+                batch = mp_refine.next_probes(cues, out, parts, cands, probes)
+                if not batch:
+                    break
+                try:
+                    for a, b in batch:
+                        got = worker.words(a, b)
+                        parts.append((a, b, got))
+                        heard.append((a, b))
+                        probes += 1
+                except RetimeError:  # the worker died: refine with what was heard
+                    break
+                progress["heard"] = round(sum(h1 - h0 for h0, h1 in heard) / 60, 1)
+            new, hits = mp_refine.refine(cues, out, parts)
+            start = [c[0] for c in out]
+            before, after = mp_refine.window_score(out, hits, start), mp_refine.window_score(new, hits, start)
+            refined = {"probes": probes, "phrases": len(hits), "before": round(before, 3), "after": round(after, 3),
+                       "kept": bool(after >= before)}
+            # in order, no line moved more than a cut could move it, and closer to what was heard: else first pass
+            rev = lambda xs: sum(a[0] > b[0] for a, b in zip(xs, xs[1:]))
+            if (after >= before and rev(new) <= rev(out)
+                    and all(abs(x[0] - y[0]) <= WIN for x, y in zip(new, out))):
+                out = new
+                off = np.array([o[0] + lead - c[0] for o, c in zip(out, cues)])
+            else:
+                refined["kept"] = False
+    except (ValueError, ArithmeticError, IndexError) as e:  # the first pass stands
+        refined = {"error": str(e)}
+    finally:
+        worker.close()
+    if extend > 0:
+        for i in range(len(out) - 1):
+            nxt = out[i + 1][0]
+            if cues[i][1] <= cues[i + 1][0] and out[i][1] < nxt - 0.05:
                 out[i][1] = min(out[i][1] + extend, nxt - 0.05)
     text = "".join(f"{i + 1}\n{mp_subs._ts(max(0.0, a))} --> {mp_subs._ts(max(0.0, b))}\n{t}\n\n" for i, (a, b, t) in enumerate(out))
     summary = {"verdict": "good", "by": "whisper", "tempo": round(s * 100, 3), "offset": round(float(bb[0]), 2),
@@ -461,6 +509,7 @@ def retime(video, srt_text, w, language=None, guess=None, progress=None):
                "error": round(float(np.median(np.abs(res))), 2), "heard": progress.get("heard"),
                "device": progress.get("device"), "secs": round(time.time() - t0, 1),
                "lam": progress.get("lam"), "held_out": progress.get("held_out"), "agree": round(good, 3), "whole": bool(progress.get("whole")),
+               "refined": refined,
                # the original's line starts and offsets (film = start + offset): a translation written for the same
                # release as these subtitles gets the same cuts (mp_rhythm.translate, agent 1.21+)
                "map": {"ratio": 1.0, "tempo": float(s), "starts": [round(float(c[0]), 3) for c in cues],

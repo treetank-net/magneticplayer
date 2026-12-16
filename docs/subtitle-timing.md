@@ -106,6 +106,35 @@ Tried and dropped: hearing a gap again as one piece when its lines stayed unmatc
 recording went over 15 minutes). The run-to-run differences come from Whisper (the same pieces give the same words
 within one process, temperature 0 everywhere; why another process differs slightly was not found), not from sampling.
 
+## Agent 1.43.0: the second pass on hard copies (2026-12-16)
+
+When the first pass had to listen to the whole film (the stretches don't predict: a cam recording, dozens of cuts),
+`mp_refine` moves every line by its own heard phrase. Developed offline in `tools/subs-eval/` (`refine.py`,
+`recover.py`, `probe_budget.py`, `probe-budget.md`; the agent's module has no dependency on them):
+
+- a line heard as 3+ consecutive words inside one Whisper request, near where the first pass put it, takes the
+  phrase's time; words repeated by another line nearby, or two equally good places more than 1 s apart, don't count;
+- a line without its own phrase follows the closest heard lines of the same stretch (a pair within 15 s beats a
+  dense scene behind a pause); a correction over 4 s needs two agreeing lines, one heard as 5+ words;
+- the starts stay in order with room to read (weighted isotonic regression); lines that overlapped in the original
+  (two speakers) move together and still overlap; others never run into the next one;
+- gaps the first pass skipped because Silero heard no speech, but the subtitles have lines of 4+ words: 29 s probes,
+  3 first by subtitle density, then one at a time where the heard lines disagree most around a gap, at most 12;
+- a refined line shows 0.17 s earlier than the first pass (late lines are the owner's worst case);
+- the result is kept only when more heard phrases fall in the owner's window than before, it has no more
+  reversals and no line moved over 45 s; otherwise the first pass stands (`refined.kept` false).
+
+Clean copies (the stretches predict) don't run it: on the 1968 horror it gains in sample (341 → 363 of 455 anchors)
+but withheld minutes don't confirm it. Config `"whisper": {"refine": "always"|"never"}` overrides.
+
+The agent's port gives the same starts as `refine.py` to the millisecond on the archived requests. Same 186 anchors
+of the cam recording (from `probe-budget.md`): owner's window 128 → 153 without probes, 159 with 12 probes; over 2 s
+off 9 → 1; with whole minutes withheld the gain is small (132), so most of it is where lines were heard.
+
+Live on jmpc with agent 1.43.0 code (`pipeline.py`, real Whisper, 2026-12-16): the cam recording 161 and 165 of 186
+in the owner's window (agent 1.40: 126), 16-20 late, 5 early, 1 over 2 s, no reversals or overlaps; 543 s with 10
+probes (1.40: ~440 s). The 1968 horror doesn't run it: 349 of 455, as its earlier runs (348-356).
+
 ## Cases and what the agent does now
 
 | case | what happens |

@@ -1459,6 +1459,12 @@ Remote's buttons, Play on "On the phone") shows its name in a tooltip when held 
     (up to the next one) when lines don't overlap: a setting (config / MCP agent), not fixed; (d) machines without a
     GPU keep working: the first analysis is the speech-detection fit, Whisper only where it is available and fast
     enough (measure CPU-only too).
+- [ ] Agent 1.43.0: second pass of the Whisper re-timing on hard copies (`mp_refine`: every line by its own heard
+  phrase, up to 12 probes into gaps Silero skipped, original overlaps kept, the first pass stands when it isn't
+  better; `refined` in the result). Verified offline on jmpc (2026-12-16, `pipeline.py` with live Whisper): cam
+  recording 126 → 161-165 of 186 anchors in the owner's window (two runs, 9 min, 10 probes), over 2 s 9 → 1, no
+  reversals or overlaps; deployed on jmpc 21:11; the 1968 horror
+  doesn't run it (349 of 455, as before). Not yet: the owner's eye on the cam recording, the app showing the result.
 - [ ] Agent 1.40.0: Whisper re-timing for heavily cut copies (cost of a cut chosen per film from held-out lines,
   weak stretches merged only in the result, whole film when the stretches don't predict, cuts back placed in a long
   enough gap; numbers in `subtitle-timing.md`). Verified offline on jmpc (2026-12-16, `tools/subs-eval/pipeline.py`,
