@@ -69,6 +69,11 @@
     <!-- nazwy zadań i ich jednolinijkowe opisy na liście -->
     <string name="job_dupes_row">Te same pliki i ten sam film w kilku wersjach</string>
     <string name="job_free_row">Usuwa obejrzane, gdy dysk się zapełnia</string>
+    <string name="job_verify">Sprawdź pliki</string>
+    <string name="job_errors_only">Pokaż tylko błędy</string>
+    <string name="job_show_all">Pokaż wszystkie pliki</string>
+    <string name="job_verify_row">Wykryj błędy obrazu i dźwięku</string>
+    <string name="job_verify_desc">Serwer odczyta obraz i dźwięk w wybranych filmach bez zmiany plików. Duża biblioteka może zająć wiele godzin. Pliki z błędami znajdziesz w szczegółach zadania.</string>
     <string name="job_audio">Napraw dźwięk</string>
     <string name="job_audio_row">Uszkodzone MP3, telefon na nich staje</string>
     <string name="job_modern">Unowocześnij stary obraz</string>

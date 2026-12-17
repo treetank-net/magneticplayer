@@ -29,6 +29,8 @@ def plan(req, a, **_):
     except mp_scope.ScopeError as e:
         raise ApiError(str(e), 400) from None
     m = a.tasks._matcher(scope) if scope else None
+    if kind == "verify":
+        return req.send_json(a.tasks.plan_verify(scope))
     if kind == "free" and scope:
         raise ApiError(T("this task works on whole disks only", "to zadanie działa tylko na całych dyskach"), 400)
     if kind == "free":
@@ -80,9 +82,9 @@ def plan(req, a, **_):
         return req.send_json(a.tasks.plan_cast_ready(b, scope))
     if kind == "reencode":  # agent 1.18.1+: steps, encoder, name
         return req.send_json(a.tasks.plan_reencode(b, scope))
-    raise ApiError(T("kind must be free, shrink, modernize, audio_fix, downscale, compress, encode, move, tidy, dupes, "
+    raise ApiError(T("kind must be free, shrink, modernize, verify, audio_fix, downscale, compress, encode, move, tidy, dupes, "
                      "subs, subs_get, trash, layout, balance, cast_ready or reencode",
-                     "kind to free, shrink, modernize, audio_fix, downscale, compress, encode, move, tidy, dupes, "
+                     "kind to free, shrink, modernize, verify, audio_fix, downscale, compress, encode, move, tidy, dupes, "
                      "subs, subs_get, trash, layout, balance, cast_ready albo reencode"), 400)
 
 

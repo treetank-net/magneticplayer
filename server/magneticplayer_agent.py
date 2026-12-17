@@ -73,7 +73,7 @@ import mp_subfiles
 import mp_watch
 import mp_where
 
-VERSION = "1.43.0"
+VERSION = "1.44.0"
 API_LEVEL = 2  # /api/info: id, features, power; device tokens, tickets, player/open with a url
 
 
@@ -609,7 +609,7 @@ class App:
                 "catalog_downloads": True,
                 # GET/POST /api/catalog/interest: what the household opens, for the order of Discover's rows (1.36+)
                 "catalog_interest": True,
-                "jobs": ["free", "dupes", "audio_fix", "modernize", "downscale", "compress", "subs_get", "subs", "tags", "trash",
+                "jobs": ["free", "dupes", "verify", "audio_fix", "modernize", "downscale", "compress", "subs_get", "subs", "tags", "trash",
                          "layout", "balance", "cast_ready",  # agent 1.17+: folder layout, balance, ready for Chromecast
                          "reencode",  # agent 1.18.1+: re-encode (advanced), steps and saved sets
                          "encode"],  # agent 1.35+: codec (HEVC/AV1/H.264), quality, height and hours in one task

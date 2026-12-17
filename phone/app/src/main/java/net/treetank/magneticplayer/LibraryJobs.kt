@@ -244,11 +244,11 @@ fun JobsArea(api: Api, snack: SnackbarHostState, scopeStr: String?, onScope: (St
 // screens in LibraryJobs2.kt); "reencode" (B6, under "Advanced", last in Renovation) is stage 6 (agent 1.18.1+,
 // LibraryReencode.kt).
 private val TIDY = listOf("layout", "balance", "dupes", "free")
-private val RENOVATION = listOf("audio_fix", "modernize", "encode", "downscale", "compress", "cast_ready", "reencode")
+private val RENOVATION = listOf("verify", "audio_fix", "modernize", "encode", "downscale", "compress", "cast_ready", "reencode")
 /** Agent 1.35+: "Encode" (codec, quality, size, hours in one task) replaces "Downscale" and "Compression". */
 private val ENCODE_REPLACES = setOf("downscale", "compress")
 /** Shown only when the agent lists them in `features.jobs` (an older agent's counters lack them anyway). */
-private val STAGE2 = setOf("layout", "balance", "cast_ready", "reencode")
+private val STAGE2 = setOf("layout", "balance", "cast_ready", "reencode", "verify")
 private val SUBTITLES = listOf("subs_get", "subs")
 private val CATALOG = listOf("tags")
 /** Whole disks only: not on the scoped list, replaced there by one note. */
@@ -261,6 +261,7 @@ private fun jobName(kind: String) = when (kind) {
     "dupes" -> stringResource(R.string.lib_dupes)
     "free" -> stringResource(R.string.lib_free_up)
     "trash" -> stringResource(R.string.lib_trash)
+    "verify" -> stringResource(R.string.job_verify)
     "audio_fix" -> stringResource(R.string.job_audio)
     "modernize" -> stringResource(R.string.job_modern)
     "downscale" -> stringResource(R.string.job_down)
@@ -280,6 +281,7 @@ private fun jobName(kind: String) = when (kind) {
 private fun jobRowText(kind: String) = when (kind) {
     "dupes" -> stringResource(R.string.job_dupes_row)
     "free" -> stringResource(R.string.job_free_row)
+    "verify" -> stringResource(R.string.job_verify_row)
     "audio_fix" -> stringResource(R.string.job_audio_row)
     "modernize" -> stringResource(R.string.job_modern_row)
     "downscale" -> stringResource(R.string.job_down_row)
@@ -724,6 +726,9 @@ private fun JobScreen(c: JobCtx, kind: String) {
         "dupes" -> DupesJob(c)
         "free" -> FreeJob(c)
         "trash" -> TrashJob(c)
+        "verify" -> JobFrame(c, stringResource(R.string.job_verify), stringResource(R.string.job_verify_desc),
+            loadJobs(c.api, c.scopeJson).info?.scopeLabel, stringResource(R.string.lib_preview),
+            onPrimary = { c.onPlan(planBody("verify", c.scopeJson)) }) {}
         "audio_fix" -> AudioFixJob(c)
         "modernize" -> ModernizeJob(c)
         "downscale" -> DownscaleJob(c)

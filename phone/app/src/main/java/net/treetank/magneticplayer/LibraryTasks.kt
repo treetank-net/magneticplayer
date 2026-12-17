@@ -506,6 +506,7 @@ internal fun TaskCard(t: LibTask, srvKey: String, loadItems: suspend () -> List<
     var open by remember { mutableStateOf(false) }
     // the list comes without items (brief): an opened card reads its own, again only when the counts change
     var items by remember(t.id) { mutableStateOf(t.items) }
+    var errorsOnly by remember(t.id) { mutableStateOf(false) }
     LaunchedEffect(open, t.state, t.itemsDone, t.errors) {
         if (open && t.items.isEmpty() && t.itemCount > 0) loadItems()?.let { items = it }
     }
@@ -575,9 +576,14 @@ internal fun TaskCard(t: LibTask, srvKey: String, loadItems: suspend () -> List<
                     Icon(if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore, null, Modifier.size(18.dp))
                     Text(pluralStringResource(R.plurals.lib_items, t.itemCount, t.itemCount), style = MaterialTheme.typography.labelMedium)
                 }
+                if (open && t.errors > 0) TextButton(onClick = { errorsOnly = !errorsOnly }) {
+                    Text(stringResource(if (errorsOnly) R.string.job_show_all else R.string.job_errors_only))
+                }
                 if (open) (if (t.items.isNotEmpty()) t.items else items).forEach { i ->
+                    if (errorsOnly && t.errors > 0 && i.state != "error") return@forEach
                     Column(Modifier.padding(start = 18.dp, bottom = 4.dp)) {
-                        Text(i.name, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        if (i.state == "error") Text(i.path.ifEmpty { i.name }, style = MaterialTheme.typography.bodySmall)
+                        else Text(i.name, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         val extra = buildList {
                             add(itemState(i.state))
                             if (i.size > 0) add(humanBytes(i.size))
@@ -663,6 +669,7 @@ private fun planKindTitle(kind: String) = when (kind) {
     "subs" -> stringResource(R.string.lib_subs)
     "subs_get" -> stringResource(R.string.subs_get_title)
     // agent 1.16+ (jobs_v2), one kind per task screen
+    "verify" -> stringResource(R.string.job_verify)
     "audio_fix" -> stringResource(R.string.job_audio)
     "downscale" -> stringResource(R.string.job_down)
     "compress" -> stringResource(R.string.job_comp)
@@ -751,6 +758,7 @@ private fun PlanContent(api: Api, planId: String, r: JSONObject, onStarted: () -
                     }
                 }, enabled = picked.isNotEmpty() && !starting) {
                     Text(when (kind) {
+                        "verify" -> stringResource(R.string.job_verify)
                         "shrink" -> stringResource(R.string.lib_shrink)
                         "audio_fix", "modernize", "downscale", "compress", "cast_ready", "reencode", "encode" -> stringResource(R.string.job_start)
                         "subs" -> stringResource(R.string.lib_subs_go)
@@ -928,7 +936,7 @@ private fun PlanItem(kind: String, it: JSONObject) {
         // agent 1.17+: what the file gets ("DTS 5.1 sound · subtitles in the file") and its size after
         "cast_ready" -> Text(it.optString("why") + " · " + humanBytes(it.optLong("size")) + " → " + humanBytes(it.optLong("est")),
             style = small, color = dim, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        "trash" -> Text(listOf(it.optString("root_name"), it.optString("path").substringBeforeLast('/', "")).filter { s -> s.isNotEmpty() }
+        "verify", "trash" -> Text(listOf(it.optString("root_name"), it.optString("path").substringBeforeLast('/', "")).filter { s -> s.isNotEmpty() }
             .joinToString(" / ") + " · " + humanBytes(it.optLong("size")), style = small, color = dim, maxLines = 2, overflow = TextOverflow.StartEllipsis)
         else -> {
             val to = it.optString("to_name") + (it.optStr("to_sub")?.let { s -> " / $s" } ?: "")

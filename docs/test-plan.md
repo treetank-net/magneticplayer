@@ -2037,3 +2037,12 @@ encode, the goal is no processor noise; underclocked processors (the profile fol
 - [ ] ETA of an AV1 p6 task no longer ~2.2× too short
 - [ ] encode with `setting` (point + CRF), `audio_fix`, `loudness`, height from `options.heights` (240/144 for a
       360p selection)
+
+### File integrity
+
+- [ ] Check files on a phone in Polish and English. Limit the scope to one folder, select a subset and confirm
+      that only those files run. An older server hides the action.
+- [ ] Include a clean clip, damaged H.264 and AAC, and an unreadable container. Check the errors-only filter,
+      paths and reasons. Cancel a long check. Compare original hashes before and after.
+- [ ] Encode a clip with broken NAL units. Even if FFmpeg exits successfully the original stays in place.
+      An encoder failure on a clean file should have its own reason.

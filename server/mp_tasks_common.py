@@ -125,17 +125,56 @@ def _no_space():
     return T("no space left on the disk", "brak miejsca na dysku")
 
 
-def _ffmpeg_reason(tail):
+def _decode_damage(lines):
+    """Only explicit input bitstream errors. Muxer timestamps and encoder errors are separate."""
+    video = audio = unknown = False
+    for line in lines:
+        if not re.search(r"Invalid NAL unit size|Error splitting the input into NAL units|"
+                         r"error while decoding MB|channel element .* is not allocated|"
+                         r"Error (?:submitting packet to decoder|while decoding stream .*?): Invalid data|"
+                         r"corrupt decoded frame|Packet corrupt|Invalid frame marker", line, re.I):
+            continue
+        if re.search(r"\[(?:vist#|h26[45] |hevc |av1 |vp9 |mpeg2video |libdav1d )", line):
+            video = True
+        elif re.search(r"\[(?:aist#|aac |mp3\w* |ac3 |opus |flac )", line):
+            audio = True
+        else:
+            unknown = True
+    if video:
+        return "both" if audio else "video"
+    if audio:
+        return "audio"
+    return "unknown" if unknown else None
+
+
+def _damage_reason(damage):
+    damage = {"both": T("video and audio", "obraz i dźwięk"), "video": T("video", "obraz"),
+              "audio": T("audio", "dźwięk"), "unknown": T("media data", "dane multimedialne")}[damage]
+    return T(f"Source decode errors ({damage}). Verify the file or restore a good copy.",
+             f"Błędy dekodowania źródła ({damage}). Sprawdź integralność pliku lub przywróć poprawną kopię.")
+
+
+def _ffmpeg_reason(tail, rc=None):
     """ffmpeg's last lines as a reason a person can read: known causes in words, otherwise the last line without
     paths (hidden temp files), cut at the end."""
     text = " ".join(tail)
     if "No space left on device" in text:
         return _no_space()
-    last = next((ln for ln in reversed(tail) if ln.strip()), "").strip()
+    if "Input/output error" in text:
+        return T("I/O error. Check the drive and connection.", "Błąd odczytu lub zapisu. Sprawdź dysk i połączenie.")
+    if "moov atom not found" in text:
+        return T("Missing MP4/MOV index. Check whether the download finished.",
+                 "Brak indeksu MP4/MOV. Sprawdź, czy pobieranie się zakończyło.")
+    if "Permission denied" in text:
+        return T("Access denied. Check file and folder permissions.", "Brak dostępu. Sprawdź uprawnienia pliku i folderu.")
+    last = next((ln.strip() for ln in reversed(tail) if ln.strip() and
+                 not ln.lstrip().startswith(("Last message repeated", "Conversion failed!", "Svt[info]"))), "")
+    last = re.sub(r" @ 0x[0-9a-fA-F]+", "", last)
     last = re.sub(r"(?:^|(?<=\s))/[^:]*/([^/:]+)", r"\1", last)
     if len(last) > 160:
         last = last[:160].rsplit(" ", 1)[0] + "…"
-    return T("ffmpeg failed: ", "ffmpeg się nie udał: ") + last
+    code = f" ({rc})" if rc is not None else ""
+    return T("FFmpeg failed", "Błąd FFmpeg") + code + (": " + last if last else "")
 
 
 def _mount(path):

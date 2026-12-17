@@ -249,6 +249,7 @@ class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin
         out["phase"] = ph
         out["phase_label"] = {"encode": T("encoding", "koduję"),
                               "verify": T("checking the result", "sprawdzam wynik"),
+                              "check_source": T("checking video and audio", "sprawdzam obraz i dźwięk"),
                               "replace": T("replacing the original", "podmieniam oryginał"),
                               "end_seeding": T("ending seeding", "kończę seedowanie")}.get(ph)
         out["estimate"] = (T("Quick: starts in a break between files", "Szybkie: ruszy w przerwie między plikami")
@@ -762,6 +763,8 @@ class Tasks(PlanMixin, JobsMixin, LayoutMixin, FactsMixin, OpsMixin, ShrinkMixin
                     self._record_move(i)
                     if i.get("prune"):
                         self._prune(i)
+                elif i["op"] == "verify":
+                    self._verify_source(i, t)
                 elif i["op"] == "cast_ready":
                     self._cast_ready(i, progress, t)
                 elif i["op"] == "subs":

@@ -123,7 +123,7 @@ class Detached:
 
     def _read(self, name):
         try:
-            with open(os.path.join(self.dir, name)) as f:
+            with open(os.path.join(self.dir, name), errors="replace") as f:
                 return f.read()
         except OSError:
             return None
@@ -203,7 +203,8 @@ class Detached:
         return out
 
     def err_tail(self, n=5):
-        return (self._read("err") or "").strip().splitlines()[-n:]
+        lines = (self._read("err") or "").strip().splitlines()
+        return lines if n is None else lines[-n:]
 
     # ---- control
 

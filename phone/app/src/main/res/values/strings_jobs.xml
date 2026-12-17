@@ -55,6 +55,11 @@
     <!-- task names and their one-line descriptions on the list -->
     <string name="job_dupes_row">Same files and the same film in several versions</string>
     <string name="job_free_row">Deletes watched titles when a disk fills up</string>
+    <string name="job_verify">Check files</string>
+    <string name="job_errors_only">Show errors only</string>
+    <string name="job_show_all">Show all files</string>
+    <string name="job_verify_row">Detect video and audio errors</string>
+    <string name="job_verify_desc">The server decodes video and audio in the selected films without changing any files. A large library can take many hours. See task details for files with errors.</string>
     <string name="job_audio">Fix sound</string>
     <string name="job_audio_row">Damaged MP3s the phone stops on</string>
     <string name="job_modern">Modernise old picture</string>

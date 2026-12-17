@@ -19,7 +19,8 @@ from mp_i18n import T
 from mp_tasks_reencode import LOUDNORM
 from mp_tasks_common import (
     ENCODERS, MIN_SAVING, MODERN, OLD_GROWTH, PROFILES, RESERVE, TaskError, _Cancelled, _Held, _audio_codec,
-    _audio_errors, _audio_keep, _dev, _ffmpeg_reason, _nice, _readable_length, _rm, _signal, _torrent_of, in_hours
+    _audio_errors, _audio_keep, _damage_reason, _decode_damage, _dev, _ffmpeg_reason, _nice, _readable_length,
+    _rm, _signal, _torrent_of, in_hours
 )
 
 
@@ -465,17 +466,23 @@ class ShrinkMixin:
             t.update(paused=False, hold=None)
             with self.lock:
                 self.proc = None
-        err_tail = p.err_tail()
+        errors = p.err_tail(None)
+        err_tail = errors[-40:]
         p.remove()
         i.pop("job", None)
         if self.cancel_ev.is_set():
             _rm(part)
             raise _Cancelled()
+        damage = _decode_damage(errors)
         if p.returncode != 0:
             _rm(part)
             if p.returncode == -1:
                 raise TaskError(T("the encode was interrupted (the computer restarted?)", "kodowanie zostało przerwane (restart komputera?)"))
-            raise TaskError(_ffmpeg_reason(err_tail))
+            reason = _ffmpeg_reason(err_tail, p.returncode)
+            raise TaskError((_damage_reason(damage) + " " if damage else "") + reason)
+        if damage in ("video", "both"):
+            _rm(part)
+            raise TaskError(_damage_reason(damage) + T(" Original kept.", " Oryginał zachowany."))
         t["phase"] = "verify"  # the result is probed and decoded whole: minutes on a long film, the bar stands at the end
         new = os.path.getsize(part)
         try:
@@ -542,19 +549,43 @@ class ShrinkMixin:
             self._walked = time.time()
             self.library.invalidate()
 
+    def _verify_source(self, i, t):
+        root = os.path.realpath(self._root_path(i["root_id"]))
+        full = os.path.realpath(os.path.join(root, i["path"]))
+        if os.path.commonpath([root, full]) != root or not os.path.isfile(full):
+            raise TaskError(T("file unavailable", "plik niedostępny"))
+        st = os.stat(full)
+        if (st.st_size, int(st.st_mtime)) != (i["size"], i["mtime"]):
+            raise TaskError(T("file changed since preview", "plik zmienił się od podglądu"))
+        t["phase"] = "check_source"
+        cmd = _nice(["ffmpeg", "-nostdin", "-v", "error", "-threads", "2", "-i", full,
+                     "-map", "0:V", "-map", "0:a?", "-f", "null", "-"])
+        dec = self._check_run(mp_idle.limit_cmd(cmd, self._cpu_cap()), t, None)
+        lines = [ln for ln in dec.stderr.splitlines() if ln.strip() and
+                 not ln.lstrip().startswith(("[null @", "Last message repeated"))]
+        damage = _decode_damage(lines)
+        if damage:
+            raise TaskError(_damage_reason(damage))
+        if dec.returncode or lines:
+            raise TaskError(T("Check inconclusive. ", "Nie udało się potwierdzić poprawności pliku. ") +
+                            _ffmpeg_reason(lines, dec.returncode or None))
+
     def _check_run(self, cmd, t, part):
         """The decode check of a result (minutes of processor time on a long film). With "only when idle" it is
         stopped while the computer is busy and goes on after the idle time, like the encode; a cancel ends it."""
         w = getattr(self, "idlewatch", None)
-        if not w or sys.platform == "win32" or not self._idle_settings()["on"]:
+        govern = w and sys.platform != "win32" and self._idle_settings()["on"]
+        if part and not govern:
             return subprocess.run(cmd, capture_output=True, text=True)
-        with tempfile.TemporaryFile("w+") as err:
+        with tempfile.TemporaryFile("w+", errors="replace") as err:
             p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err, text=True)
             stopped = False
             try:
                 while p.poll() is None:
-                    if self.cancel_ev.wait(2):
+                    if self.cancel_ev.wait(1):
                         raise _Cancelled()
+                    if not govern:
+                        continue
                     s = self._idle_settings()
                     if not s["on"]:
                         stopped = False
@@ -565,10 +596,12 @@ class ShrinkMixin:
                     t["hold"], t["paused"] = ("busy", True) if stopped else (None, False)
                     p.send_signal(signal.SIGSTOP if stopped else signal.SIGCONT)
             except _Cancelled:
-                p.send_signal(signal.SIGCONT)
+                if stopped:
+                    p.send_signal(signal.SIGCONT)
                 p.kill()
                 p.wait()
-                _rm(part)
+                if part:
+                    _rm(part)
                 raise
             finally:
                 t["hold"], t["paused"] = None, False

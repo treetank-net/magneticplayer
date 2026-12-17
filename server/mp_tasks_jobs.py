@@ -347,6 +347,19 @@ class JobsMixin:
                 out.append((r, f, full))
         return out
 
+    def plan_verify(self, scope=None):
+        m = self._matcher(scope)
+
+        def run(p):
+            # Include files even when ffprobe could not index them.
+            items = [{"op": "verify", "root_id": r["id"], "root": r["index"], "root_name": r["name"],
+                      "path": f["rel"], "name": os.path.basename(f["rel"]), "size": f["size"], "mtime": f["mtime"]}
+                     for r, f, _ in self._plan_facts(m, p, probe=False)]
+            p["progress"] = 100
+            return {"kind": "verify", **_title("Check files", "Sprawdź pliki"),
+                    "items": items, "skipped": [], "bytes": sum(i["size"] for i in items)}
+        return self._plan("verify", run, m)
+
     def _encoder_choices(self, codec="hevc"):
         return [e["id"] for e in self.encoders(codec)]
 
@@ -848,6 +861,8 @@ class JobsMixin:
                             options={"same_files": {"groups": sf_groups, "saving": sf_saving},
                                      "same_title": {"titles": len(st), "saving": st_saving}, "seeding": seeding})
 
+        jobs["verify"] = job(count=len(lst) if listing else len(inscope), eta=None,
+                             size=sum(s for _, _, s in lst) if listing else sum(f["size"] for _, _, f in inscope))
         # fix sound
         ex = []
         c = count("audio_fix", {}, ex)
