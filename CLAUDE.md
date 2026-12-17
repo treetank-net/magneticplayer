@@ -46,27 +46,12 @@ Answer the user in Polish.
 
 ## Everyday work
 
-```bash
-# agent: deploy after a change in server/
-python3 -m py_compile server/*.py
-python3 -m unittest discover -s server/tests      # stub-based tests (not in the agent bundle)
-rsync -a server/ jmpc:.local/src/MagneticPlayer/server/
-scp -q server/*.py server/*.sh jmpc:.local/share/magneticplayer/ && scp -q server/web/index.html jmpc:.local/share/magneticplayer/web/
-ssh jmpc systemctl --user restart magneticplayer
-ssh jmpc journalctl --user -u magneticplayer -n 50
+Use the [shared working agreements](AGENTS.md) and open the relevant procedure before starting.
+Keep workflow changes in these shared files so both agents use the same commands and checks.
 
-# app: the phones have the treetank key, so an update = a CI release (a local build has the debug key, for the
-# emulator). Tag → CI builds and publishes on GitHub → agents fetch it themselves (mp_appupdate, every hour and one
-# minute after an agent restart). Right away, without waiting (or in "manual" mode):
-phone/tools/tag-release.sh            # after commit and push; CI ~10 min
-phone/tools/publish.sh --release latest
-```
-
-API tests on the PC, without taking the token off the machine:
-
-```bash
-ssh jmpc 'T=$(cat .config/magneticplayer/cli-token); curl -s -H "Authorization: Bearer $T" localhost:8765/api/player/status'
-```
+- [Live diagnostics and API queries](.agents/skills/magneticplayer-diagnosis/SKILL.md)
+- [Android compilation and device testing](.agents/skills/magneticplayer-android/SKILL.md)
+- [Agent deployment and signed app releases](.agents/skills/magneticplayer-release/SKILL.md)
 
 Commands in the graphical session over ssh need `DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus DISPLAY=:0`.
 
