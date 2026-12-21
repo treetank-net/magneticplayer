@@ -84,13 +84,25 @@ deletes it. A file with a name that already exists on the server ends up there a
 - **The server remembers finished uploads for a week,** so a repeated request (the response got lost) gets "done"
   instead of creating a copy. Abandoned `.part` files are removed after a month.
 
+## Sending by hand (2026-12-21)
+
+The owner noticed that with the setting off there was no way to send a file at all, and with it on, none for a file
+downloaded earlier. Added: picking files in Downloads, sharing them to the app, sending from the web page, and a link the
+server downloads itself (how each works: [architecture.md](architecture.md)). Decisions:
+
+- "Paste magnet" stays one tap; "File or link" is a second button above it with two choices.
+- The files stay on the phone: a picked file may come from anywhere, and deleting it would need write access.
+- Files stored only in a cloud (no size, no seeking) are skipped; the picker shows local files only.
+- At most two files are sent at once.
+- A link is downloaded by the server without going through the phone; sites that need a login don't work.
+
 ## What we don't do
 
 - **Intercepting downloads in the browser.** Android doesn't let an app peek at or take over another app's stream,
   and Chrome on the phone has no extensions. What remains is watching MediaStore after the download finishes.
 - Uploading over mobile data (unmetered networks only) and from outside the LAN (a separate topic:
   Tailscale/WireGuard).
-- Files from the camera (`DCIM/`) and folders other than `Download/`.
+- Asking about files from the camera (`DCIM/`) and folders other than `Download/` (they can be sent by hand).
 - Asking about files downloaded before the setting was turned on.
 
 ## To test on the phone

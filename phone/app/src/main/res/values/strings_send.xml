@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Sending files and links to a server (SendActivity.kt, UploadsUi.kt). English. -->
+<resources>
+    <string name="send_to_server">Send to server</string>
+    <string name="send_add">File or link</string>
+    <string name="send_file">Send a file from the phone</string>
+    <string name="send_file_desc">One or more videos from any folder; they stay on the phone</string>
+    <string name="send_link">Download from a link</string>
+    <string name="send_link_desc">The server downloads the video itself, straight from the internet</string>
+    <string name="send_title_one">Send to a server?</string>
+    <string name="send_title_many">Send %1$d files to a server?</string>
+    <string name="send_go">Send</string>
+    <string name="send_to">To: %1$s</string>
+    <string name="send_skipped">Skipped, not a video or not stored on the phone: %1$s</string>
+    <string name="send_nothing">There is no video file here that can be sent.</string>
+    <string name="send_no_server">No paired server takes files (an old agent, a guest pass, or no library folder).</string>
+    <string name="send_note">The files go over Wi-Fi and then wait in Downloads, under “To put away”.</string>
+    <string name="send_note_short">Android gives access to a shared file only for a moment: keep the app running until it is sent. A file picked in the app (Downloads → File or link) has no such limit.</string>
+    <string name="send_started">Sending to %1$s. Progress is in Downloads.</string>
+    <string name="send_err_access">The file is gone or Android took back access to it. Pick it in the app: Downloads → File or link.</string>
+    <string name="send_from_this_phone">Sending from this phone</string>
+    <string name="send_from_links">From links</string>
+    <string name="send_progress">%1$s of %2$s</string>
+    <string name="send_waiting">%1$s · waiting for %2$s</string>
+    <string name="send_link_queued">queued</string>
+    <string name="send_link_waiting">will try again</string>
+    <string name="send_link_retry">Try again</string>
+    <string name="send_link_remove">Remove</string>
+    <string name="send_link_field">Link to a video file</string>
+    <string name="send_link_note">Links that need you to be logged in to a site won’t work.</string>
+    <string name="send_link_bad">This isn’t a link (https://…)</string>
+    <string name="send_link_go">Download</string>
+    <string name="send_link_started">%1$s is downloading it. Progress is in Downloads.</string>
+    <string name="send_link_no_server">No paired server can download links (agent 1.45 or newer is needed).</string>
+</resources>

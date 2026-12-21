@@ -56,6 +56,13 @@ class MagnetActivity : ComponentActivity() {
         val magnet = extractMagnet(intent)
         val archive = ArchivePick.from(intent)  // the Internet Archive search: a .torrent address instead of a magnet
         val archiveSrv = intent.getStringExtra(ArchivePick.EXTRA_SERVER)
+        // an ordinary link shared from the browser: a server with agent 1.45+ can download the video itself
+        val link = if (magnet == null && archive == null) SendActivity.linkIn(intent.getStringExtra(Intent.EXTRA_TEXT)) else null
+        if (link != null && Servers.all(this).any { it.hasFetchLink }) {
+            startActivity(SendActivity.forLink(this, link, null))
+            finish()
+            return
+        }
         setContent {
             AppTheme {
                 MagnetDialog(

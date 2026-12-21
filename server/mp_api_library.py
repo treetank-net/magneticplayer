@@ -101,6 +101,19 @@ def uploads(req, a, **_):
     return req.send_json({"items": items, "new": sum(h["state"] == "new" for h in items)})
 
 
+# ---- videos the server downloads itself from a link (mp_fetch.py, agent 1.45+); finished ones join the uploads
+def fetches(req, a, **_):
+    return req.send_json({"items": a.fetches.list()})
+
+
+def fetches_add(req, a, **_):
+    return req.send_json(a.fetches.add(req.body().get("url"), req.device_name()))
+
+
+def fetches_action(req, a, fid, **_):
+    return req.send_json(a.fetches.action(fid, req.body().get("action")))
+
+
 def uploads_keep(req, a, **_):
     return req.send_json(a.uploads.keep(str(req.body().get("id") or "")))
 

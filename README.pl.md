@@ -33,7 +33,9 @@ docs/     dokumentacja
   - przekazanie filmu z telefonu na komputer od tego samego miejsca;
   - telewizory Chromecast i DLNA, z napisami; filmy, których telewizor nie odtworzy, można najpierw przekodować
     („Przygotuj”, sprzętowo, gdzie się da);
-  - pobieranie filmów na telefon do oglądania offline i wysyłanie ich z telefonu na komputer.
+  - pobieranie filmów na telefon do oglądania offline i wysyłanie ich z telefonu na komputer;
+  - wysyłanie dowolnego pliku wideo (z telefonu albo, przez stronę WWW, z innego komputera), a wklejony link do pliku
+    serwer pobiera sam.
 - **Pilot** do mpv, Chromecasta i DLNA: pauza, przewijanie, głośność (też klawiszami telefonu), ścieżki audio,
   napisów i wideo, przesunięcie napisów, włączenie ekranu komputera.
 - **Napisy:** wyszukiwanie po hashu pliku i po nazwie przez subliminal (OpenSubtitles.com, BSPlayer, Podnapisi,

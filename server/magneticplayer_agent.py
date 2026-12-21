@@ -32,6 +32,7 @@ import mp_platform as platform
 from mp_cast import Casts, CastError
 import mp_renderers
 from mp_announce import Announcer
+import mp_fetch
 import mp_upload
 import mp_install
 import mp_access
@@ -73,7 +74,7 @@ import mp_subfiles
 import mp_watch
 import mp_where
 
-VERSION = "1.44.0"
+VERSION = "1.45.0"
 API_LEVEL = 2  # /api/info: id, features, power; device tokens, tickets, player/open with a url
 
 
@@ -138,6 +139,9 @@ class App:
         self.announce.start()
         # uploading videos from the phone, with a history of what landed where (Downloads screen)
         self.uploads = mp_upload.Uploads(cfg, self.library, log, os.path.join(CONFIG_DIR, "uploads.json"))
+        # videos the server downloads itself from an http(s) link; finished ones join the uploads (agent 1.45+)
+        self.fetches = mp_fetch.Fetches(self.uploads, os.path.join(CONFIG_DIR, "fetches.json"), log)
+        self.fetches.start()
         # magnet identification (movie/series/kids' show → folder): a small IMDb index refreshed in the background + Wikidata
         self.ident = mp_ident.Service(cfg, os.path.join(CONFIG_DIR, "ident-memory.json"), log)
         self.ident.start()
@@ -516,6 +520,8 @@ class App:
                 return "stream"
         if self.live.busy():
             return "stream"
+        if self.fetches.active():
+            return "download"
         if any(j["state"] == "queued" for j in self.convert.all()):
             return "conversion"
         if self.tasks.busy():
@@ -557,7 +563,7 @@ class App:
         out = self._info(client_ip, device)
         out["role"] = role
         if role == "guest":
-            out["features"].update(upload=False, install=False, unlock=False, apk=out["features"]["apk"])
+            out["features"].update(upload=False, fetch_link=False, install=False, unlock=False, apk=out["features"]["apk"])
             out["power"].update(suspend=False, poweroff=False)
         return out
 
@@ -646,6 +652,7 @@ class App:
                 # the value is the segment length in seconds
                 "live_transcode": mp_live.SEG if mp_media.encoder_info() else 0,
                 "upload": self.uploads.available(),  # PUT /api/upload/<id> (mp_upload.py)
+                "fetch_link": self.uploads.available(),  # /api/fetches (mp_fetch.py, agent 1.45+)
                 "install": self.installs.available(),  # /api/install/* and /i/<code> (mp_install.py)
                 "access_requests": True,  # /api/access/* (mp_access.py)
                 "mcp": True,  # /mcp for an AI assistant, OAuth approved on the phone (agent 1.6+)

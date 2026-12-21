@@ -503,6 +503,24 @@ landed on the server. Video files in the upload folder without an entry (sent ea
 | `POST /api/uploads/move` | `{"id", "root", "sub"?, "learn"?, "guess"?}` moves the file and its subtitles into the library folder in the background (another disk: a copy, `state: "moving"` meanwhile); `learn` remembers the folder for this title like a magnet does |
 | `POST /api/uploads/keep` | `{"id"}`: leave it where it is (no longer "new") |
 
+A file downloaded from a link (below) is listed here too, with `host` (the site); its `device` is who asked for it.
+
+## Videos from a link (agent 1.45+, `features.fetch_link`)
+
+The server downloads an ordinary http(s) link to a video file itself. One at a time, in order; a finished file joins
+"Files sent from phones" as `new`. Household members only.
+
+| request | answer |
+|---|---|
+| `GET /api/fetches` | `{"items"}`: `id`, `name`, `host`, `device`, `size` (null when the site doesn't say), `received`, `rate` (bytes/s), `at`, `state` (`queued`/`running`/`waiting`: tries again by itself/`error`), `error` (text). The address itself is never returned: it may carry a secret |
+| `POST /api/fetches` | `{"url"}` → the new item; the same address while it is still listed → that item (a failed one starts again). `400`: not http(s), a user name or password in the address, a home network address; `409`: no folder for files or 100 waiting |
+| `POST /api/fetches/<id>/action` | `{"action": "retry"\|"remove"}`; `remove` also stops a running one and deletes its part |
+
+What counts as a video: the name's extension (from `Content-Disposition`, else the address) or the `Content-Type`; a
+web page in place of the file is an error. A dropped connection waits 10 s to 30 min between attempts and continues with
+`Range` + `If-Range` when the site sent a strong `ETag` or `Last-Modified`, else it starts over. Address rules:
+[network-and-security.md](network-and-security.md).
+
 ## MCP for an AI assistant (agent 1.6+, `features.mcp`)
 
 | method and path | description |
@@ -516,7 +534,8 @@ landed on the server. Video files in the upload folder without an entry (sent ea
 
 ## Uploading from the phone
 
-Resumable file upload (app: videos downloaded by the browser, [plan-upload.md](plan-upload.md)).
+Resumable file upload (app: videos downloaded by the browser, picked or shared by hand; the web page: files from that
+computer; [plan-upload.md](plan-upload.md)).
 `<id>` is chosen by the phone (8–80 characters `A-Za-z0-9_-`, fixed per file). Works without Deluge and
 Transmission.
 

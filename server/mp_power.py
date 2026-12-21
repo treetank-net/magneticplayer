@@ -51,6 +51,8 @@ class SleepGuard(threading.Thread):
                                   if t["state"] in ("Downloading", "Checking", "Allocating", "Moving")]
                         if active:
                             why = f"downloading ({len(active)})"
+                        elif self.app.fetches.active():
+                            why = "downloading from a link"
                 if why:
                     self.hold(why)
                 else:

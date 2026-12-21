@@ -110,6 +110,8 @@ data class UpTarget(val root: Int, val name: String, val sub: String, val free: 
 data class UploadItem(
     val id: String, val name: String, val device: String?, val size: Long, val at: Double, val state: String,
     val to: String?, val movedAt: Double?, val error: String?, val guess: JSONObject?, val targets: List<UpTarget>, val pick: Int?,
+    /** the site it was downloaded from (agent 1.45+), null for a file sent by a device */
+    val host: String? = null,
 ) {
     val guessTag get() = guess?.optStr("tag")
     val guessTitle get() = guess?.optStr("title")
@@ -244,9 +246,22 @@ fun Api.uploads(): PhoneUploads {
             objects(x.optJSONArray("targets")).map { t ->
                 UpTarget(t.optInt("root"), t.optString("name"), t.optString("sub"), t.optLong("free"),
                     t.optJSONArray("tags").strings(), t.optBoolean("here"))
-            }, x.optIntOrNull("pick"))
+            }, x.optIntOrNull("pick"), x.optStr("host"))
     })
 }
+
+/** A video the server downloads from a link (agent 1.45+, `/api/fetches`): `state` queued, running, waiting (tries again
+ *  by itself) or error. A finished one is in [Api.uploads] instead. */
+data class LinkFetch(val id: String, val name: String, val host: String, val size: Long?, val received: Long, val rate: Long,
+                     val state: String, val error: String?)
+
+fun Api.fetches(): List<LinkFetch> =
+    objects(JSONObject(request("GET", "/api/fetches", timeout = 15000)).optJSONArray("items")).map { x ->
+        LinkFetch(x.optString("id"), x.optString("name"), x.optString("host"), if (x.isNull("size")) null else x.optLong("size"),
+            x.optLong("received"), x.optLong("rate"), x.optString("state"), x.optStr("error"))
+    }
+fun Api.fetchLink(url: String) { request("POST", "/api/fetches", JSONObject().put("url", url), 20000) }
+fun Api.fetchAction(id: String, action: String) { request("POST", "/api/fetches/$id/action", JSONObject().put("action", action)) }
 
 /** Moves a file sent from a phone into a library folder; `learn`: next time this title goes to a folder with this tag. */
 fun Api.uploadMove(u: UploadItem, t: UpTarget, learn: Boolean) {

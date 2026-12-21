@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Wysyłanie plików i linków na serwer (SendActivity.kt, UploadsUi.kt). Polski. -->
+<resources>
+    <string name="send_to_server">Wyślij na serwer</string>
+    <string name="send_add">Plik lub link</string>
+    <string name="send_file">Wyślij plik z telefonu</string>
+    <string name="send_file_desc">Jeden lub kilka filmów z dowolnego folderu; zostają też na telefonie</string>
+    <string name="send_link">Pobierz z linku</string>
+    <string name="send_link_desc">Serwer sam pobiera film, prosto z internetu</string>
+    <string name="send_title_one">Wysłać na serwer?</string>
+    <string name="send_title_many">Wysłać pliki na serwer (%1$d)?</string>
+    <string name="send_go">Wyślij</string>
+    <string name="send_to">Na: %1$s</string>
+    <string name="send_skipped">Pominięte, bo to nie wideo albo nie ma ich w pamięci telefonu: %1$s</string>
+    <string name="send_nothing">Nie ma tu pliku wideo, który da się wysłać.</string>
+    <string name="send_no_server">Żaden sparowany serwer nie przyjmuje plików (stary agent, dostęp gościa albo brak folderu biblioteki).</string>
+    <string name="send_note">Pliki idą przez Wi-Fi, a potem czekają w Pobieraniu, w „Do odłożenia”.</string>
+    <string name="send_note_short">Android daje dostęp do udostępnionego pliku tylko na chwilę: nie zamykaj apki, dopóki się nie wyśle. Plik wybrany w apce (Pobieranie → Plik lub link) nie ma tego ograniczenia.</string>
+    <string name="send_started">Wysyłam na %1$s. Postęp jest w Pobieraniu.</string>
+    <string name="send_err_access">Pliku już nie ma albo Android odebrał do niego dostęp. Wybierz go w apce: Pobieranie → Plik lub link.</string>
+    <string name="send_from_this_phone">Wysyłanie z tego telefonu</string>
+    <string name="send_from_links">Z linków</string>
+    <string name="send_progress">%1$s z %2$s</string>
+    <string name="send_waiting">%1$s · czeka na %2$s</string>
+    <string name="send_link_queued">w kolejce</string>
+    <string name="send_link_waiting">spróbuje ponownie</string>
+    <string name="send_link_retry">Spróbuj ponownie</string>
+    <string name="send_link_remove">Usuń</string>
+    <string name="send_link_field">Link do pliku wideo</string>
+    <string name="send_link_note">Linki wymagające zalogowania na stronie nie zadziałają.</string>
+    <string name="send_link_bad">To nie jest link (https://…)</string>
+    <string name="send_link_go">Pobierz</string>
+    <string name="send_link_started">%1$s już to pobiera. Postęp jest w Pobieraniu.</string>
+    <string name="send_link_no_server">Żaden sparowany serwer nie umie pobierać z linków (potrzebny agent 1.45 lub nowszy).</string>
+</resources>

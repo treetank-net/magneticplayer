@@ -117,6 +117,10 @@ data class Server(
     /** How many search engines the user set on the server (`/api/config/search`); 0 = no "Search" button. */
     val searchEngines get() = features?.optInt("search_engines", 0) ?: 0
     /** The built-in "Internet Archive" search site: `/api/archive/search`, `torrent_url` in POST /api/torrents (agent 1.19+). */
+    /** agent 1.45+: the server downloads a video from an ordinary link itself (`/api/fetches`) */
+    val hasFetchLink get() = !isGuest && (features?.optBoolean("fetch_link", false) ?: false)
+    /** takes files from this phone (`/api/upload`) */
+    val takesFiles get() = !isGuest && (features?.optBoolean("upload", false) ?: false)
     val archiveSearch get() = features?.optBoolean("archive_search", false) ?: false
     /** Where to watch: GET/POST /api/catalog/where, /api/config/where (agent 1.26+). */
     /** GET/POST /api/catalog/interest: what the household opens, the order of Discover's rows (agent 1.36+). */

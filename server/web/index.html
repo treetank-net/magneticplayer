@@ -180,6 +180,15 @@ const T = {
     loadingFiles: "Loading files…",
     readyAll: "ready to watch in full", readyNone: "can't watch yet — the beginning hasn't downloaded",
     readySec: (a, b, pct) => `ready to watch: about ${a} of ${b} (${pct}%)`, readyPct: pct => `ready to watch: ${pct}% from the start`,
+    addPh: "magnet:?… or https://…/film.mkv", addPhMagnet: "magnet:?xt=urn:btih:…", addPhLink: "https://…/film.mkv",
+    notLink: "That's neither a magnet nor a link to a file", linkAdded: "The server is downloading it",
+    linkHelp: "A link to a video file: the server downloads it itself. Links that need you to be logged in to a site won't work.",
+    sendFile: "Send files from this computer…", sendHelp: "or drop them here", sendNotVideo: names => "Not a video: " + names,
+    sending: "Sending from this computer", sendWaiting: "waiting", sendDone: "Sent", sendRetry: "No connection, trying again…",
+    sendLeave: "Files are still being sent.",
+    fromLinks: "From links", fQueued: "queued", fWaiting: "will try again", remove: "Remove",
+    putAway: "To put away", upSuggest: where => "Suggested: " + where, upNoSuggest: "Not recognised: pick a folder.",
+    upMove: "Move", upOther: "Other folder…", upKeep: "Keep here", upMoving: where => `Moving to: ${where}…`, upDevice: "phone",
     noTorrents: "No torrents.", earlier: n => `Earlier requests from the phone (${n})`,
     downloadingAgain: "Downloading again", downloadAgain: "Download again",
     iaOpen: "Internet Archive (public domain)", iaTitle: "Internet Archive: public-domain films",
@@ -277,6 +286,15 @@ const T = {
     loadingFiles: "Wczytuję pliki…",
     readyAll: "do obejrzenia całość", readyNone: "jeszcze nie da się oglądać — początek się nie pobrał",
     readySec: (a, b, pct) => `do obejrzenia: ok. ${a} z ${b} (${pct}%)`, readyPct: pct => `do obejrzenia: ${pct}% od początku`,
+    addPh: "magnet:?… albo https://…/film.mkv", addPhMagnet: "magnet:?xt=urn:btih:…", addPhLink: "https://…/film.mkv",
+    notLink: "To nie jest ani magnet, ani link do pliku", linkAdded: "Serwer już to pobiera",
+    linkHelp: "Link do pliku wideo: serwer pobierze go sam. Linki wymagające zalogowania na stronie nie zadziałają.",
+    sendFile: "Wyślij pliki z tego komputera…", sendHelp: "albo upuść je tutaj", sendNotVideo: names => "To nie wideo: " + names,
+    sending: "Wysyłanie z tego komputera", sendWaiting: "czeka", sendDone: "Wysłano", sendRetry: "Brak połączenia, próbuję ponownie…",
+    sendLeave: "Pliki jeszcze się wysyłają.",
+    fromLinks: "Z linków", fQueued: "w kolejce", fWaiting: "spróbuje ponownie", remove: "Usuń",
+    putAway: "Do odłożenia", upSuggest: where => "Proponuję: " + where, upNoSuggest: "Nie rozpoznano: wybierz folder.",
+    upMove: "Przenieś", upOther: "Inny folder…", upKeep: "Zostaw tu", upMoving: where => `Przenoszę do: ${where}…`, upDevice: "telefon",
     noTorrents: "Brak torrentów.", earlier: n => `Wcześniejsze zlecenia z telefonu (${n})`,
     downloadingAgain: "Pobieram znowu", downloadAgain: "Pobierz znowu",
     iaOpen: "Internet Archive (domena publiczna)", iaTitle: "Internet Archive: filmy z domeny publicznej",
@@ -668,9 +686,9 @@ function applyInfo() {
   document.body.classList.toggle("noplayer", !f.player);
   document.body.classList.toggle("guest", info.role === "guest");  // guest: no adding torrents (the agent would refuse anyway)
   const tb = document.querySelector('nav button[data-tab="torrents"]');
-  tb.hidden = !f.torrent;
+  tb.hidden = !f.torrent && !f.upload;  // without a torrent client: sending files and links (agent 1.45+)
   if (!f.torrent && tab === "torrents") setTab("library");
-  else if (tab === "torrents" && f.archive_search) Torrents.show();
+  else if (tab === "torrents" && (f.archive_search || f.upload)) Torrents.show();
   if (f.encode_tradeoff) Library.infoArrived();  // the form drawn before /api/info lacked the Internet Archive button
 }
 /** A new token (pairing, access request): role and capabilities right away, not at the next ping. */
@@ -761,18 +779,125 @@ const CastUi = (() => {
   return { open };
 })();
 
+// ---------------------------------------------------------------- Sending files from this computer
+/** Files picked or dropped here go to the server one by one in 64 MB pieces (PUT /api/upload/<id>), so a dropped
+ *  connection, or the same file picked again after closing the page, carries on where it stopped. */
+const Sender = (() => {
+  const CHUNK = 64 * 1024 * 1024, VIDEO = /\.(mkv|mp4|avi|m4v|mov|webm|wmv|mpe?g|m2?ts|flv|ogv)$/i;
+  const list = [], box = h("div", {});
+  let busy = false, onDone = () => {};
+  // crypto.subtle doesn't exist on a plain http page, so an ordinary string hash; the salt keeps browsers apart
+  function idOf(f) {
+    let salt = store.get("mp_salt");
+    if (!salt) store.set("mp_salt", salt = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, "0")).join(""));
+    let a = 0xdeadbeef, b = 0x41c6ce57;
+    for (const ch of `${f.name}|${f.size}|${f.lastModified}`) {
+      const c = ch.codePointAt(0);
+      a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677);
+    }
+    return `web-${salt}-${(a >>> 0).toString(16)}${(b >>> 0).toString(16)}`;
+  }
+  /** Resolves with the HTTP code and the answer; rejects only when there was no answer. */
+  function call(s, method, path, body) {
+    return new Promise((ok, fail) => {
+      const x = s.xhr = new XMLHttpRequest();
+      x.open(method, path);
+      x.setRequestHeader("Authorization", "Bearer " + token);
+      x.setRequestHeader("Accept-Language", LANG);
+      const base = s.sent;
+      x.upload.onprogress = e => { s.sent = base + e.loaded; draw(s); };
+      x.onload = () => { let j = {}; try { j = JSON.parse(x.responseText); } catch {} ok([x.status, j]); };
+      x.onerror = x.onabort = () => fail(new Error());
+      x.send(body);
+    });
+  }
+  async function send(s) {
+    const f = s.file, path = "/api/upload/" + idOf(f);
+    let clashes = 0;
+    while (!s.gone) {
+      try {
+        s.note = ""; s.sent = 0;
+        let [code, r] = await call(s, "GET", path);
+        if (code !== 200 && code !== 404) throw Object.assign(new Error(r.error || "HTTP " + code), { final: true });
+        while (!r.done) {
+          const at = s.sent = r.received || 0;
+          [code, r] = await call(s, "PUT", `${path}?${q({ name: f.name, size: f.size, offset: at })}`, f.slice(at, at + CHUNK));
+          if (code === 409 && r.received != null && ++clashes < 5) continue;  // the server has a different amount: go on from there
+          if (code !== 200) throw Object.assign(new Error(r.error || "HTTP " + code), { final: true });
+        }
+        s.sent = f.size; s.state = "done";
+        return;
+      } catch (e) {
+        if (s.gone) return;
+        if (e.final) { s.state = "error"; s.note = e.message; return; }
+        s.note = tr("sendRetry"); draw(s);
+        await new Promise(r => setTimeout(r, 5000));
+      }
+    }
+  }
+  async function run() {
+    if (busy) return;
+    busy = true;
+    for (let s; (s = list.find(x => x.state === "queued"));) {
+      s.state = "sending"; draw(s);
+      await send(s);
+      draw(s);
+      if (s.state === "done") { onDone(); setTimeout(() => drop(s), 8000); }
+    }
+    busy = false;
+  }
+  function drop(s) { s.gone = true; s.xhr?.abort(); if (s.state !== "done") s.state = "gone"; list.splice(list.indexOf(s) >>> 0, 1); draw(); }
+  function draw(s) {
+    if (!s) return put(box, list.length ? h("div", { class: "card" }, h("p", { class: "name" }, tr("sending")), list.map(x => { draw(x); return x.el; })) : null);
+    const status = s.state === "done" ? tr("sendDone") : s.state === "queued" ? tr("sendWaiting") : s.note || `${bytes(s.sent)} / ${bytes(s.file.size)}`;
+    put(s.el, h("div", { class: "row" }, h("span", { class: "grow name" }, s.file.name),
+      s.state === "error" ? h("button", { class: "btn", onclick: () => { s.state = "queued"; draw(s); run(); } }, tr("retry")) : null,
+      s.state === "done" ? null : h("button", { class: "btn", onclick: () => drop(s) }, tr("cancel"))),
+      bar(s.sent / s.file.size, s.state === "done"), h("div", { class: s.state === "error" ? "err" : "muted" }, status));
+  }
+  function add(files) {
+    const bad = [];
+    for (const f of files) {
+      if (!VIDEO.test(f.name) || !f.size) { bad.push(f.name); continue; }
+      if (list.some(s => idOf(s.file) === idOf(f))) continue;
+      list.push({ file: f, sent: 0, state: "queued", note: "", el: h("div", { class: "list-item" }) });
+    }
+    if (bad.length) toast(tr("sendNotVideo", bad.join(", ")));
+    draw(); run();
+  }
+  const pick = h("input", { type: "file", multiple: true, hidden: true, accept: "video/*,.mkv,.avi,.ts,.m2ts,.flv,.ogv,.wmv",
+    onchange: () => { add([...pick.files]); pick.value = ""; } });
+  addEventListener("beforeunload", e => { if (busy) { e.preventDefault(); e.returnValue = tr("sendLeave"); } });
+  const allowed = () => !!info?.features?.upload;
+  addEventListener("dragover", e => { if (allowed() && e.dataTransfer?.types.includes("Files")) e.preventDefault(); });
+  addEventListener("drop", e => {
+    if (!allowed() || !e.dataTransfer?.files.length) return;
+    e.preventDefault(); setTab("torrents"); add([...e.dataTransfer.files]);
+  });
+  return {
+    box,
+    row: done => { onDone = done; return h("div", { class: "row muted", style: "margin-top:8px" }, pick,
+      h("button", { class: "btn", onclick: () => pick.click() }, "⬆ " + tr("sendFile")), tr("sendHelp")); },
+  };
+})();
+
 // ---------------------------------------------------------------- Torrents
 const Torrents = (() => {
   let timer, openId = null;
   const root = $("#torrents");
   function form() {
-    const inp = h("input", { type: "text", placeholder: "magnet:?xt=urn:btih:…" });
+    const f = info?.features || {}, torrent = !info || !!f.torrent, link = !!f.fetch_link;
+    const inp = h("input", { type: "text", placeholder: tr(!link ? "addPhMagnet" : torrent ? "addPh" : "addPhLink") });
     const seq = h("input", { type: "checkbox", checked: store.get("mp_seq") !== "0" });
     const after = h("select", {}, Object.entries(AFTER).map(([k, v]) => h("option", { value: k }, v)));
     after.value = store.get("mp_after") || "none";
     const add = async () => {
       const magnet = inp.value.trim();
-      if (!magnet.startsWith("magnet:?")) return toast(tr("notMagnet"));
+      if (link && /^https?:\/\//i.test(magnet)) {  // agent 1.45+: the server downloads an ordinary link itself
+        if (await act(() => api("/api/fetches", { url: magnet }), tr("linkAdded"))) { inp.value = ""; refresh(); }
+        return;
+      }
+      if (!torrent || !magnet.startsWith("magnet:?")) return toast(tr(link ? "notLink" : "notMagnet"));
       store.set("mp_seq", seq.checked ? "1" : "0"); store.set("mp_after", after.value);
       await act(() => api("/api/torrents", { magnet, sequential: seq.checked, after: after.value }), tr("added"));
       inp.value = ""; refresh();
@@ -780,9 +905,11 @@ const Torrents = (() => {
     inp.addEventListener("keydown", e => { if (e.key === "Enter") add(); });
     return h("div", { class: "card owner-only" },
       h("div", { class: "row" }, inp, h("button", { class: "btn primary", onclick: add }, tr("download"))),
-      h("div", { class: "row muted", style: "margin-top:8px" },
+      torrent ? h("div", { class: "row muted", style: "margin-top:8px" },
         h("label", {}, seq, tr("sequential")),
-        h("span", { style: "margin-left:auto" }, tr("afterLabel")), after),
+        h("span", { style: "margin-left:auto" }, tr("afterLabel")), after) : null,
+      link ? h("p", { class: "muted", style: "margin:8px 0 0" }, tr("linkHelp")) : null,
+      f.upload ? Sender.row(() => refresh()) : null,
       // agent 1.19+: the built-in "Internet Archive" search site
       info?.features?.archive_search ? h("div", { class: "row", style: "margin-top:8px" },
         h("button", { class: "btn", onclick: () => archive(seq.checked, after.value) }, "🔎 " + tr("iaOpen"))) : null);
@@ -825,6 +952,42 @@ const Torrents = (() => {
     inp.focus();
     if (iaQuery) search();
   }
+  /** Videos the server downloads from links (agent 1.45+, GET /api/fetches). */
+  function fetchCard(j) {
+    const go = action => act(() => api(`/api/fetches/${j.id}/action`, { action })).then(refresh);
+    const state = j.state === "running" ? (j.rate ? ` · ↓ ${bytes(j.rate)}/s` : "") : j.state === "queued" ? " · " + tr("fQueued") : j.state === "waiting" ? " · " + tr("fWaiting") : "";
+    return h("div", { class: "card owner-only" },
+      h("div", { class: "row" }, h("span", { class: "grow name" }, j.name),
+        j.state === "error" || j.state === "waiting" ? h("button", { class: "btn", onclick: () => go("retry") }, tr("retry")) : null,
+        h("button", { class: "btn", onclick: () => go("remove") }, j.state === "error" ? tr("remove") : tr("cancel"))),
+      j.size ? bar(j.received / j.size) : null,
+      h("div", { class: "muted" }, `${j.host} · ${bytes(j.received)}${j.size ? " / " + bytes(j.size) : ""}${state}`),
+      j.error ? h("div", { class: "err" }, j.error) : null);
+  }
+  /** Files that landed on the server and wait for a folder: the phone's "To put away" (GET /api/uploads). */
+  function awayCard(u) {
+    const label = t => t.name + (t.sub ? " / " + t.sub : "");
+    const move = t => act(() => api("/api/uploads/move", { id: u.id, root: t.root, sub: t.sub, guess: u.guess,
+      learn: !u.guess?.tag || !(t.tags || []).includes(u.guess.tag) })).then(refresh);
+    const pick = u.pick != null ? u.targets[u.pick] : null;
+    return h("div", { class: "card owner-only" }, h("div", { class: "name" }, u.name),
+      h("div", { class: "muted" }, [u.host || u.device || tr("upDevice"), bytes(u.size)].join(" · ")),
+      u.error ? h("div", { class: "err" }, u.error) : null,
+      u.state === "moving" ? h("div", { class: "muted" }, tr("upMoving", u.to || "")) : [
+        h("div", { class: "muted" }, pick ? tr("upSuggest", label(pick)) : tr("upNoSuggest")),
+        h("div", { class: "row", style: "margin-top:8px" },
+          pick ? h("button", { class: "btn primary", onclick: () => move(pick) }, tr("upMove")) : null,
+          u.targets?.length ? h("button", { class: "btn", onclick: () => openDialog(tr("upOther"), u.targets.filter(t => !t.here).map(t =>
+            h("div", { class: "dir", onclick: () => { $("#dlg").close(); move(t); } }, "📁 ", h("b", {}, label(t)), h("span", { class: "muted" }, " " + bytes(t.free))))) }, tr("upOther")) : null,
+          h("button", { class: "btn", onclick: () => act(() => api("/api/uploads/keep", { id: u.id })).then(refresh) }, tr("upKeep")))]);
+  }
+  async function incoming() {
+    const f = info?.features || {}, none = { items: [] };
+    const [fe, up] = await Promise.all([f.fetch_link ? api("/api/fetches").catch(() => none) : none, f.upload ? api("/api/uploads").catch(() => none) : none]);
+    const away = up.items.filter(u => u.state === "new" || u.state === "moving");
+    return [fe.items.length ? [h("p", { class: "name owner-only" }, tr("fromLinks")), fe.items.map(fetchCard)] : null,
+      away.length ? [h("p", { class: "name owner-only" }, tr("putAway")), away.map(awayCard)] : null];
+  }
   function card(t) {
     const done = t.progress >= 100;
     const after = h("select", { class: "owner-only", title: tr("afterTitle"), onchange: e => act(() => api(`/api/torrents/${t.id}/after`, { after: e.target.value }), tr("saved")) },
@@ -866,7 +1029,8 @@ const Torrents = (() => {
     try {
       const list = await api("/api/torrents");
       const keepScroll = scrollY;
-      put(root, form(), ...(list.length ? list.map(card) : [h("p", { class: "muted" }, tr("noTorrents"))]), await history(list));
+      const inc = await incoming(), past = await history(list);
+      put(root, form(), Sender.box, inc, list.length ? list.map(card) : info && !info.features?.torrent ? null : h("p", { class: "muted" }, tr("noTorrents")), past);
       scrollTo(0, keepScroll);
     } catch (e) { put(root, form(), h("p", { class: "err" }, e.message)); }
   }

@@ -95,6 +95,16 @@ goes to its model provider.
 Plain HTTP in the LAN: OAuth 2.1 expects HTTPS outside localhost. The flow works with clients that accept an
 `http://` issuer on a private address; the fallback is to pair a token by hand and pass it as a header.
 
+### Videos from a link (agent 1.45+)
+
+The server downloads an address a household member typed or copied, so the address must not lead back into the home
+network (the router's panel, a NAS, another service on the computer). `mp_fetch.py` accepts only http and https without
+a user name or password, and connects only when every address the host name resolves to is public. It connects to the
+address it checked instead of asking for the name again, and checks every redirect the same way. A link to a server in
+the home network is therefore refused on purpose. Certificates are verified. Links often carry a secret in the query:
+the full address stays in `fetches.json` (readable by the agent's user only) until the download ends or is removed, and
+isn't logged or returned by the API. Guests can't use it.
+
 ## Remote access: options for the future
 
 Don't expose port 8765 on the router. Without TLS and with a single token, that's asking for trouble. Sensible

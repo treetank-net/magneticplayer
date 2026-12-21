@@ -94,7 +94,7 @@ class Uploads:
     def available(self):
         return self.target_dir() is not None
 
-    def _dirs(self):
+    def dirs(self):
         target = self.target_dir()
         if not target:
             raise UploadError(T("the server has no folder for uploaded files (no upload_dir or library folder)",
@@ -166,7 +166,7 @@ class Uploads:
     def status(self, uid):
         """GET /api/upload/<id> → {received, size, done, name}; 404 when the server knows nothing about it."""
         self._check_id(uid)
-        target, state = self._dirs()
+        target, state = self.dirs()
         meta = self._read_meta(os.path.join(state, uid + ".json"))
         if not meta:
             raise UploadError(T("no such upload", "nie ma takiego przesyłania"), 404, {"received": 0})
@@ -191,7 +191,7 @@ class Uploads:
         if size < 0 or offset < 0 or length < 0 or offset + length > size:
             raise UploadError(T("chunk goes past the file size", "kawałek wychodzi poza rozmiar pliku"), 400)
         name = clean_name(q.get("name"))
-        target, state = self._dirs()
+        target, state = self.dirs()
         lock = self._lock(uid)
         # the previous connection for the same file may still be hanging (the phone lost Wi-Fi): wait until it expires
         if not lock.acquire(timeout=READ_TIMEOUT + 10):
@@ -250,16 +250,23 @@ class Uploads:
                 raise UploadError(T("connection interrupted", "połączenie przerwane w trakcie"), 400, {"received": received})
             if received < size:
                 return {"received": received, "size": size, "done": False, "name": name}
-            final = free_name(target, name)
-            os.replace(part_p, safe_join(target, final))
+            final = self.take(part_p, name, target, uid, size, meta.get("device") or device)
             meta.update(done=True, done_at=time.time(), final=final)
             self._write_meta(meta_p, meta)
-            self._remember({"id": uid, "name": final, "dir": target, "device": meta.get("device") or device,
-                            "size": size, "at": time.time(), "state": "new"})
             self.log(f"uploaded from phone: {final} → {target}")
             return {"received": size, "size": size, "done": True, "name": final}
         finally:
             lock.release()
+
+    def take(self, part, name, target, uid, size, device, host=None):
+        """A complete .part becomes a file in the target directory, waiting to be put away. `host`: the site it was
+        downloaded from (mp_fetch), None for a file sent by a device. Returns the final name."""
+        with self._guard:  # two finishing at once must not pick the same free name
+            final = free_name(target, name)
+            os.replace(part, safe_join(target, final))
+        self._remember({"id": uid, "name": final, "dir": target, "device": device, "size": size, "at": time.time(),
+                        "state": "new", **({"host": host} if host else {})})
+        return final
 
     # ---- history: what landed on the server and where it went
 

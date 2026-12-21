@@ -678,6 +678,9 @@ private fun TorrentsTab(api: Api, srv: Server, online: Boolean, snack: SnackbarH
     val dver by CatDownloads.version  // which torrents have a title ("Title page" in the menu)
 
     val uploads = rememberUploads(api, online, srv.hasCatalog)
+    val sending = rememberSending(api.srv.key)
+    LaunchedEffect(api.srv.key, online) { if (online) Uploads.sendWaiting(ctx, api.srv) }
+    val canAdd = srv.takesFiles || srv.hasFetchLink
     LaunchedEffect(online, refresh, onlyMine) {
         var n = 0
         while (online && srv.hasTorrent) {
@@ -713,11 +716,16 @@ private fun TorrentsTab(api: Api, srv: Server, online: Boolean, snack: SnackbarH
         when {
             !online -> Hint(stringResource(R.string.main_connecting))
             error != null -> Hint(error!!)
-            else -> LazyColumn(contentPadding = PaddingValues(12.dp, 4.dp, 12.dp, 88.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            else -> LazyColumn(contentPadding = PaddingValues(12.dp, 0.dp, 12.dp, if (canAdd) 152.dp else 88.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                // the list keeps its position by the first visible item: without this one a section that appears at the
+                // top ("Sending from this phone") would land above the screen
+                item(key = "top") { Spacer(Modifier.height(1.dp)) }
+                arrivingSections(api, sending, uploads, snack)
                 uploadSections(api, uploads, snack, recent = false)
-                val hasUploads = uploads.data.value?.items.orEmpty().isNotEmpty()
+                val arriving = sending.isNotEmpty() || uploads.links.value.isNotEmpty()
+                val hasUploads = arriving || uploads.data.value?.items.orEmpty().isNotEmpty()
                 // a heading only to set torrents apart from the phone's uploads above
-                val uploadsAbove = uploads.data.value?.items.orEmpty().any { it.state == "new" || it.state == "moving" }
+                val uploadsAbove = arriving || uploads.data.value?.items.orEmpty().any { it.state == "new" || it.state == "moving" }
                 if (srv.hasCatalog && srv.hasTorrent && uploadsAbove) item(key = "torrents/head") {
                     Text(stringResource(R.string.up_torrents), style = MaterialTheme.typography.titleSmall,
                         modifier = Modifier.padding(top = 8.dp, start = 4.dp))
@@ -775,6 +783,9 @@ private fun TorrentsTab(api: Api, srv: Server, online: Boolean, snack: SnackbarH
                 uploadSections(api, uploads, snack, recent = true)
             }
         }
+        Column(Modifier.align(Alignment.BottomEnd).padding(16.dp), horizontalAlignment = Alignment.End,
+            verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (canAdd) AddFileOrLinkButton(srv)
         ExtendedFloatingActionButton(
             onClick = {
                 val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
@@ -787,10 +798,10 @@ private fun TorrentsTab(api: Api, srv: Server, online: Boolean, snack: SnackbarH
                         .setType("text/plain").putExtra(Intent.EXTRA_TEXT, m))
                 }
             },
-            icon = { Icon(Icons.Filled.ContentPaste, null) },
+            icon = { Icon(Icons.Filled.ContentPaste, stringResource(R.string.main_paste_magnet)) },
             text = { Text(stringResource(R.string.main_paste_magnet)) },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(16.dp),
         )
+        }
     }
 }
 

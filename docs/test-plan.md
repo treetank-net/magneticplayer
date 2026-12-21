@@ -2046,3 +2046,22 @@ encode, the goal is no processor noise; underclocked processors (the profile fol
       paths and reasons. Cancel a long check. Compare original hashes before and after.
 - [ ] Encode a clip with broken NAL units. Even if FFmpeg exits successfully the original stays in place.
       An encoder failure on a clean file should have its own reason.
+
+### Sending files and links by hand (agent 1.45.0)
+
+- [x] Web page: two files picked at once arrive intact, a text file is refused, progress and "To put away" in PL and EN
+      (2026-12-21, headless Chrome, throwaway agent on the laptop). A 59 MB public-domain film from a link on
+      archive.org downloads to the end; a home network address is refused.
+- [x] Web page: dropping a file on it (from the Library tab too), Cancel, closing the page mid-file (the browser warns)
+      and picking the same file again: goes on from where it stopped, identical bytes; "Move" to the suggested folder
+      (2026-12-21, headless Chrome through a slow proxy).
+- [x] App (emulator, Android 13, debug build, 2026-12-21/22): "File or link" → one and two files from the system picker
+      (`Download/` and `Movies/`); progress visible at once above "To put away", Cancel, sending again goes on from the
+      same place. The server stopped mid-file and the app's process killed → opening Downloads with the server back
+      sends the rest at once, identical bytes.
+- [x] App: Share → "Send to server" from the Files app with two files; "Download from a link": wrong text's error, a link
+      shared as text from another app, progress, Remove. PL and EN.
+- [x] An older agent (1.44.0, no `fetch_link`): only "Send a file from the phone".
+- [ ] App on a real phone: the same over real Wi-Fi with a file of a few GB; Share from the gallery; a file that isn't a
+      video; the 15-minute retry without opening the app; a link in the clipboard fills the dialog.
+- [ ] A link download interrupted by an agent restart (so far only in `test_fetch.py`); a guest sees neither button.

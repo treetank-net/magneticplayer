@@ -50,9 +50,13 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.FileInputStream
@@ -80,8 +84,15 @@ object Uploads {
     const val CH_ASK = "upload_ask"
     const val CH_PROGRESS = "upload_progress"
     private const val SCAN_WORK = "upload-scan"
-    private const val TAG_UPLOAD = "upload"
+    const val TAG_UPLOAD = "upload"
     const val TAG_NOTIF = "upload"
+    const val TAG_SERVER = "server:"
+    const val TAG_ID = "id:"
+    const val TAG_SIZE = "size:"
+    const val TAG_NAME = "name:"
+    const val TAG_SRC = "src:"
+    const val TAG_ADDED = "added:"
+    const val TAG_DELETE = "delete:"
     private const val MIN_SIZE = 1L shl 20
     private const val WINDOW_SEC = 7 * 86400L
     const val WAIT_MIN = 15L
@@ -89,8 +100,44 @@ object Uploads {
     const val ACTION_UPLOAD = "net.treetank.magneticplayer.UPLOAD"
     const val ACTION_CANCEL = "net.treetank.magneticplayer.UPLOAD_CANCEL"
 
-    data class PhoneVideo(val id: Long, val name: String, val size: Long, val added: Long) {
-        val uri: Uri get() = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
+    /** [src]: address of a file picked or shared by hand ([SendActivity]); null = a MediaStore video found by [scan]. */
+    data class PhoneVideo(val id: Long, val name: String, val size: Long, val added: Long, val src: String? = null) {
+        val uri: Uri get() = src?.let { Uri.parse(it) } ?: ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
+    }
+
+    /**
+     * Shared files whose access Android gives only to the receiving window: an open descriptor outlives the window (but
+     * not the app's process), so the worker reads through it. Picked files don't need it, their access is lasting.
+     */
+    private val held = java.util.concurrent.ConcurrentHashMap<Long, android.os.ParcelFileDescriptor>()
+
+    fun hold(v: PhoneVideo, fd: android.os.ParcelFileDescriptor) { held.put(v.id, fd)?.close() }
+
+    fun open(ctx: Context, v: PhoneVideo): android.os.ParcelFileDescriptor? =
+        held[v.id]?.dup() ?: ctx.contentResolver.openFileDescriptor(v.uri, "r")
+
+    /** The upload is over (or cancelled): give back the access to a picked or shared file. */
+    fun release(ctx: Context, v: PhoneVideo) {
+        held.remove(v.id)?.let { runCatching { it.close() } }
+        if (v.src != null) runCatching { ctx.contentResolver.releasePersistableUriPermission(v.uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
+    }
+
+    /** The question about these files was dismissed: access goes back, unless the same file is already on its way. */
+    fun dismiss(ctx: Context, videos: List<PhoneVideo>) {
+        val app = ctx.applicationContext
+        Thread {
+            videos.forEach { v ->
+                val busy = runCatching { WorkManager.getInstance(app).getWorkInfosForUniqueWork("upload:${v.id}").get().any { !it.state.isFinished } }
+                if (!busy.getOrDefault(true)) release(app, v)
+            }
+        }.start()
+    }
+
+    /** Id for a file outside MediaStore: the same file picked again resumes the same upload. The high bit keeps it away
+     *  from MediaStore ids. */
+    fun idFor(uri: Uri, name: String, size: Long): Long {
+        val d = MessageDigest.getInstance("SHA-1").digest("$uri|$name|$size".toByteArray())
+        return (java.nio.ByteBuffer.wrap(d).long and (1L shl 62) - 1) or (1L shl 62)
     }
 
     private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("uploads", Context.MODE_PRIVATE)
@@ -250,10 +297,10 @@ object Uploads {
     }
 
     private fun Intent.putVideo(v: PhoneVideo) = putExtra("id", v.id).putExtra("name", v.name)
-        .putExtra("size", v.size).putExtra("added", v.added)
+        .putExtra("size", v.size).putExtra("added", v.added).putExtra("src", v.src)
 
     private fun Intent.video() = PhoneVideo(getLongExtra("id", -1), getStringExtra("name") ?: "film",
-        getLongExtra("size", 0), getLongExtra("added", 0))
+        getLongExtra("size", 0), getLongExtra("added", 0), getStringExtra("src"))
 
     private fun receiverIntent(ctx: Context, action: String, v: PhoneVideo, del: Boolean, req: Int) =
         PendingIntent.getBroadcast(ctx, req, Intent(ctx, UploadReceiver::class.java).setAction(action).putVideo(v)
@@ -291,14 +338,14 @@ object Uploads {
         return d.joinToString("") { "%02x".format(it) }.take(32)
     }
 
-    fun enqueue(ctx: Context, v: PhoneVideo, delete: Boolean, delay: Long = 0) {
-        val srv = target(ctx) ?: run {
+    fun enqueue(ctx: Context, v: PhoneVideo, delete: Boolean, delay: Long = 0, to: Server? = null) {
+        val srv = to ?: target(ctx) ?: run {
             Toast.makeText(ctx, ctx.getString(R.string.media_upload_no_server), Toast.LENGTH_LONG).show()
             return
         }
         val data = Data.Builder().putLong("id", v.id).putString("name", v.name).putLong("size", v.size)
             .putLong("added", v.added).putBoolean("delete", delete).putString("server", srv.key)
-            .putString("upload_id", uploadId(ctx, v)).build()
+            .putString("src", v.src).putString("upload_id", uploadId(ctx, v)).build()
         enqueueData(ctx, data, ExistingWorkPolicy.REPLACE, delay)
         waiting(ctx, v, srv.name)
     }
@@ -311,13 +358,32 @@ object Uploads {
             .setInitialDelay(delay, TimeUnit.MINUTES)
             .setInputData(data)
             .addTag(TAG_UPLOAD)
+            // what the Downloads tab shows about it: WorkInfo carries tags, not the input data
+            .addTag(TAG_SERVER + data.getString("server")).addTag(TAG_ID + data.getLong("id", -1))
+            .addTag(TAG_SIZE + data.getLong("size", 0)).addTag(TAG_NAME + data.getString("name"))
+            .addTag(TAG_ADDED + data.getLong("added", 0)).addTag(TAG_DELETE + data.getBoolean("delete", false))
+            .apply { data.getString("src")?.let { addTag(TAG_SRC + it) } }
             .build()
         WorkManager.getInstance(ctx).enqueueUniqueWork("upload:${data.getLong("id", -1)}", policy, req)
+    }
+
+    /** The server answers and somebody is looking at it: files waiting for it (or for another try after
+     *  a broken connection) go now, not at the next quarter of an hour. */
+    suspend fun sendWaiting(ctx: Context, srv: Server) {
+        WorkManager.getInstance(ctx).getWorkInfosByTagFlow(TAG_SERVER + srv.key).first()
+            .filter { it.state == WorkInfo.State.ENQUEUED && it.nextScheduleTimeMillis > System.currentTimeMillis() }
+            .forEach { w ->
+                fun tag(p: String) = w.tags.firstOrNull { it.startsWith(p) }?.removePrefix(p)
+                val v = PhoneVideo(tag(TAG_ID)?.toLongOrNull() ?: return@forEach, tag(TAG_NAME) ?: return@forEach,
+                    tag(TAG_SIZE)?.toLongOrNull() ?: return@forEach, tag(TAG_ADDED)?.toLongOrNull() ?: return@forEach, tag(TAG_SRC))
+                enqueue(ctx, v, tag(TAG_DELETE) == "true", to = srv)
+            }
     }
 
     fun cancel(ctx: Context, v: PhoneVideo) {
         WorkManager.getInstance(ctx).cancelUniqueWork("upload:${v.id}")
         cancelNotif(ctx, v.id)
+        release(ctx, v)
     }
 
     /** "Waiting for jmpc — will upload when the phone is on its network". */
@@ -334,7 +400,8 @@ object Uploads {
             .build())
     }
 
-    fun videoOf(d: Data) = PhoneVideo(d.getLong("id", -1), d.getString("name") ?: "film", d.getLong("size", 0), d.getLong("added", 0))
+    fun videoOf(d: Data) = PhoneVideo(d.getLong("id", -1), d.getString("name") ?: "film", d.getLong("size", 0), d.getLong("added", 0),
+        d.getString("src"))
     fun intentVideo(i: Intent) = i.video()
 }
 
@@ -398,19 +465,21 @@ class UploadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
     }
 
     private fun failed(text: String): Result {
+        Uploads.release(ctx, v)
         finish(ctx.getString(R.string.media_upload_failed_title, v.name), text)
         return Result.failure()
     }
 
-    override suspend fun doWork(): Result = withContext(Dispatchers.IO) { work() }
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) { slots.withPermit { work() } }
 
     private suspend fun work(): Result {
         val d = inputData
         val srv = Servers.get(ctx, d.getString("server")) ?: return failed(ctx.getString(R.string.media_upload_err_server_gone))
         val api = Api(Settings(ctx), srv)
         val id = d.getString("upload_id") ?: return Result.failure()
-        val size = runCatching { ctx.contentResolver.openFileDescriptor(v.uri, "r")?.use { it.statSize } }.getOrNull()
-        if (size == null || size < 0) return failed(ctx.getString(R.string.media_upload_err_file_gone))
+        val size = runCatching { Uploads.open(ctx, v)?.use { it.statSize } }.getOrNull()
+        if (size == null || size < 0) return failed(ctx.getString(
+            if (v.src != null) R.string.send_err_access else R.string.media_upload_err_file_gone))
         if (size != v.size) return failed(ctx.getString(R.string.media_upload_err_file_changed, humanBytes(v.size), humanBytes(size)))
         if (!api.ping(3000)) {
             // off the server's network: next attempt in a quarter of an hour; a new job instead of retry(), because linear backoff grows
@@ -435,7 +504,7 @@ class UploadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
                 if (c0 == 507) return failed(ctx.getString(R.string.media_upload_err_no_space, srv.name, r0.optString("error")))
                 if (c0 == 409) { if (++conflicts > 3) return Result.retry(); continue }
                 if (c0 >= 400) return failed(r0.optString("error").ifEmpty { "HTTP $c0" })
-                ctx.contentResolver.openFileDescriptor(v.uri, "r")?.use { pfd ->
+                Uploads.open(ctx, v)?.use { pfd ->
                     FileInputStream(pfd.fileDescriptor).use { input ->
                         input.channel.position(off)
                         while (off < size) {
@@ -446,6 +515,7 @@ class UploadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
                                 val now = System.currentTimeMillis()
                                 if (now - lastNotify > 1000) {
                                     lastNotify = now
+                                    setProgressAsync(Data.Builder().putLong("sent", start + sent).build())
                                     val pn = progressNotif(start + sent, srv.name)
                                     if (fg) setForegroundAsync(fgInfo(start + sent, srv.name))
                                     else Uploads.notify(ctx, nid, pn, tag = null)
@@ -474,6 +544,7 @@ class UploadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
 
     private fun done(srv: Server, name: String): Result {
         val shown = name.ifEmpty { v.name }
+        Uploads.release(ctx, v)
         if (!inputData.getBoolean("delete", false)) {
             finish(ctx.getString(R.string.media_upload_done_title, srv.name), ctx.getString(R.string.media_upload_done_text, shown))
         } else if (Uploads.deleteSilently(ctx, v)) {
@@ -491,6 +562,8 @@ class UploadWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx
 
     companion object {
         private const val CHUNK = 64L shl 20
+        /** A season picked at once goes two files at a time, not all together. */
+        private val slots = Semaphore(2)
     }
 }
 

@@ -41,6 +41,7 @@ pipe instead of a unix socket.
 | `mp_access.py` | access requests from the home network: a request without a token, the list and a household member's decision, handing a pairing code to the requester |
 | `mp_install.py` | installing the agent on another computer: join code, the `/i/<code>` script (templates `join.sh`, `join.ps1`, shared with the phone), the bundle, registering the new server with a pairing code for the phone |
 | `mp_upload.py` | receiving videos from the phone (`/api/upload/<id>`): resumable chunks in `.mp-upload/`, free space, name collisions, the `upload_dir` folder or `Z telefonu` ("From phone") in the library; history of received files (`uploads.json`) with keep / move to a library folder |
+| `mp_fetch.py` | videos the server downloads itself from an http(s) link (`/api/fetches`, agent 1.45+): a queue of one at a time (`fetches.json`), public addresses only, resuming, then `mp_upload` takes the file over |
 | `mp_catalog.py` | the library as films (agent 1.8+): `Catalog` groups library files into titles, recognises them (`mp_ident`), reads audio and subtitle languages, adds Wikidata details by IMDb id (cast, directors, topics, age) and answers title, person and "what next"; `Wishlist` is the shared want-to-watch list |
 | `mp_dlstate.py` | downloads tied to titles (agent 1.34+): the IMDb id a download was started for (or a sure recognition), its progress for the catalog's `downloads`; a completed torrent makes the catalog redo the items under it and walk at once; the "Downloaded" notification data for the phone that added it |
 | `mp_watch.py` | positions, "watched" marks and subtitle choices synced from phones (agent 1.18+, `watch.json`): per device, the newer change per video wins on the agent's clock; a subtitle choice made offline becomes the default unless the server's subtitles changed after it |
@@ -774,19 +775,31 @@ registers itself, opens `/oauth/authorize` in the browser, and that page files a
 page then pairs, the client exchanges the code (PKCE) for an ordinary device token, which the phone can revoke.
 Changing tools only make plans; `start_task` runs one after the user has seen it.
 
-### Uploading downloaded videos from the phone
+### Uploading videos to the server
 A setting, off by default (details and decisions: [plan-upload.md](plan-upload.md)).
 1. The browser finishes downloading to `Download/`. A WorkManager MediaStore trigger (also when the app is closed)
    or a ContentObserver notices the new video (`IS_PENDING = 0`, added after the setting was turned on, not in
    `DCIM/`).
 2. A notification right away: "Send" or "Send and delete from phone".
-3. `UploadWorker` (Wi-Fi only): when the server doesn't answer `ping`, it waits and retries every 15 min. Then
+3. `UploadWorker` (Wi-Fi only): when the server doesn't answer `ping`, it waits and retries every 15 min; opening Downloads while the server
+   answers sends the waiting files at once (`Uploads.sendWaiting`). Then
    `GET /api/upload/<id>` and `PUT` in 64 MB chunks from `received`.
 4. The agent (`mp_upload.py`) assembles the file in `.mp-upload/<id>.part` and moves it to `Z telefonu` in the
    library. The history (`uploads.json`) keeps who sent it; Downloads in the app offers "Keep here" or "Move" to a
    library folder suggested from recognition (agent 1.8+).
 5. With deletion: "Tap to delete from phone" → the system confirmation `MediaStore.createDeleteRequest`
    (Android 11+).
+
+Without that setting, or for any other file (agent 1.45+ for links, the rest works with older agents):
+- **Downloads → "File or link" → "Send a file from the phone"**: the system file picker, one or more videos from any
+  folder, no permission needed. The app takes lasting access to the picked files, so the job can wait for the home Wi-Fi.
+- **Share → "Send to server"** from a file manager or the gallery (`SendActivity`, `video/*`). Android gives access to a
+  shared file only to the window that received it. The app keeps the file open instead, which lasts as long as its
+  process; when that ends first, the notification says to pick the file in the app.
+- **"Download from a link"** (also by sharing a link from the browser): `POST /api/fetches`, the server downloads it.
+- **Web page**: "Send files from this computer…" or drop them on the page; the same `PUT` chunks, resumed when the same
+  file is picked again.
+All of them end up under "To put away". Files picked or shared by hand are never deleted from the phone.
 
 ### Sleep
 - Every 20 s `SleepGuard` checks whether something is downloading or playing. If so, it holds
@@ -881,6 +894,7 @@ agent errors come back in the same language.
 | `InstallShare.kt` | the phone as the installer source: an HTTP server for the duration of the install dialog with the agent bundled in the APK (same routes as `mp_install.py`) |
 | `AgentBundle.kt` | the agent bundle for `InstallShare`: from the APK or a newer one from a GitHub release (manifest signed with ECDSA P-256, sha256 of the bundle, minimal tar reader) |
 | `InstallUi.kt` | "Install on another computer": the command with a join code, waiting for the new server and pairing with it |
+| `SendActivity.kt` | "Send to a server?": files picked in Downloads ("File or link") or shared from another app, and the dialog for a link the server downloads |
 | `UploadOverlay.kt` | the "Send to server?" pop-up over the browser ("Display over other apps" permission) |
 | `Uploads.kt` | uploading videos downloaded by the browser to a server: detection (WorkManager with a MediaStore trigger, ContentObserver), the question in a notification, `UploadWorker` (waits for the server's Wi-Fi, resumes), `UploadDeleteActivity`, settings |
 

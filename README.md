@@ -33,7 +33,9 @@ docs/     documentation (in Polish for now)
   - hand a video over from the phone to the computer at the same position;
   - Chromecast and DLNA TVs, with subtitles; videos the TV can't play can be transcoded first (“Prepare”,
     hardware-accelerated where available);
-  - download videos to the phone for offline viewing, and send them from the phone back to a computer.
+  - download videos to the phone for offline viewing, and send them from the phone back to a computer;
+  - send any video file (from the phone or, on the web page, from another computer) or paste a link to one and the
+    server downloads it itself.
 - **Remote:** for mpv, Chromecast and DLNA: pause, seek, volume (also with the phone's volume keys), audio, subtitle
   and video tracks, subtitle delay, turning the computer's screen on.
 - **Subtitles:** search by file hash and name via subliminal (OpenSubtitles.com, BSPlayer, Podnapisi,
