@@ -317,6 +317,13 @@ data class SubsProgress(
     val providers: List<SubsProvider>, val elapsed: Double, val done: Boolean, val error: String?, val found: SubsFound?,
 )
 
+/** A subtitle download (or re-timing) on the server, whoever started it (agent 1.46+ knows [lang], [key], [pct], [eta]). */
+data class SubsJob(
+    val id: String, val kind: String, val lang: String, val key: String, val phase: String,
+    /** the sound analysis: per cent and seconds left, null when unknown */
+    val pct: Int?, val eta: Long?, val done: Boolean, val error: ApiException?, val result: SubsDownloaded?,
+)
+
 data class SubResult(
     val id: String, val provider: String, val lang: String, val release: String, val score: Int,
     val hashMatch: Boolean, val hi: Boolean,
@@ -991,31 +998,57 @@ class Api(val s: Settings, srv: Server) {
             o.optString("error").takeIf { it.isNotEmpty() }, found)
     }
 
-    /** Downloads subtitles; agent 1.9+ then fits them to the film's speech while we wait (~30 s the first time). */
-    fun subsDownload(ref: MediaRef, r: SubResult, title: String? = null, year: Int? = null, langs: String? = null,
-                     onPhase: (String) -> Unit = {}): SubsDownloaded {
-        val fit = srv.hasSubsFit
-        val body = subsBody(ref, title, year, langs).put("id", r.id).put("provider", r.provider).apply { if (fit) put("fit", "wait") }
-        val o = if (srv.hasSubsDownloadJob) {
-            // agent 1.12.1+: a job, so the app can say "downloading" and then "fitting" (that can take a minute)
-            val id = JSONObject(call("POST", "/api/subs/download", body.put("async", true))).getString("job")
-            var res: JSONObject? = null
-            val until = System.currentTimeMillis() + 300_000
-            while (res == null) {
-                val j = JSONObject(call("GET", "/api/subs/job?id=$id"))
-                j.optStr("error")?.let { throw ApiException(it, 500, j.optStr("detail")) }
-                if (j.optBoolean("done")) res = j.optJSONObject("result") ?: throw ApiException("no result")
-                else {
-                    onPhase(j.optString("phase"))
-                    if (System.currentTimeMillis() > until) throw ApiException("timeout")
-                    Thread.sleep(700)
-                }
-            }
-            res
-        } else JSONObject(call("POST", "/api/subs/download", body, if (fit) 240000 else 90000))
+    private fun subsDownloaded(o: JSONObject): SubsDownloaded {
         val f = o.optJSONObject("fit")
         return SubsDownloaded(o.optString("name"), f?.optStr("verdict"), f?.optBoolean("changed") ?: false, o.optString("provider"),
             f?.optBoolean("weak") ?: false, f?.optStr("reason"), f?.optStr("error"))
+    }
+
+    private fun parseSubsJob(o: JSONObject): SubsJob {
+        val kind = o.optString("kind", "download")
+        return SubsJob(o.optString("id"), kind, o.optString("lang"), "${o.optString("provider")}:${o.optString("sub")}",
+            o.optString("phase"), if (o.has("pct")) o.optInt("pct") else null, if (o.has("eta")) o.optLong("eta") else null,
+            o.optBoolean("done"), o.optStr("error")?.let { ApiException(it, 500, o.optStr("detail")) },
+            if (kind == "download") o.optJSONObject("result")?.let(::subsDownloaded) else null)
+    }
+
+    /** Agent 1.46+: this video's subtitle downloads, running or finished in the last half an hour, the newest first. */
+    fun subsJobs(ref: MediaRef): List<SubsJob> {
+        if (!srv.hasSubsJobs) return emptyList()
+        val a = JSONObject(call("GET", "/api/subs/jobs?${ref.query()}")).getJSONArray("jobs")
+        return List(a.length()) { parseSubsJob(a.getJSONObject(it)) }.filter { it.kind == "download" }
+    }
+
+    /** Waits for a download job, whoever started it. Giving up here stops nothing: the server carries on. */
+    suspend fun subsAwait(id: String, onPhase: (SubsJob) -> Unit = {}): SubsDownloaded {
+        // an older agent says nothing about progress: don't wait for ever
+        val from = System.currentTimeMillis()
+        while (true) {
+            val j = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                parseSubsJob(JSONObject(call("GET", "/api/subs/job?id=$id")))
+            }
+            if (j.done || j.error != null) SubsSeen.add(id)
+            j.error?.let { throw it }
+            if (j.done) return j.result ?: throw ApiException("no result")
+            onPhase(j)
+            val reports = srv.hasSubsJobs || j.lang.isNotEmpty()
+            if (System.currentTimeMillis() - from > if (reports) 3_600_000 else 300_000) throw ApiException("timeout")
+            kotlinx.coroutines.delay(700)
+        }
+    }
+
+    /** Downloads subtitles; agent 1.9+ then fits them to the film's speech while we wait (minutes the first time for a
+     * big film on a slow disk). */
+    suspend fun subsDownload(ref: MediaRef, r: SubResult, title: String? = null, year: Int? = null, langs: String? = null,
+                     onPhase: (SubsJob) -> Unit = {}): SubsDownloaded {
+        val fit = srv.hasSubsFit
+        val body = subsBody(ref, title, year, langs).put("id", r.id).put("provider", r.provider).apply { if (fit) put("fit", "wait") }
+        if (srv.hasSubsDownloadJob) {
+            // agent 1.12.1+: a job, so the app can say "downloading" and then "fitting" (that can take a minute)
+            val id = JSONObject(call("POST", "/api/subs/download", body.put("async", true))).getString("job")
+            return subsAwait(id, onPhase)
+        }
+        return subsDownloaded(JSONObject(call("POST", "/api/subs/download", body, if (fit) 240000 else 90000)))
     }
 
     fun openSubsConfig(): JSONObject = JSONObject(call("GET", "/api/config/opensubtitles"))
@@ -1252,6 +1285,13 @@ fun humanBytes(b: Long): String {
     var i = 0
     while (v >= 1024 && i < units.lastIndex) { v /= 1024; i++ }
     return String.format(java.util.Locale.getDefault(), if (v < 10) "%.1f %s" else "%.0f %s", v, units[i])
+}
+
+/** Subtitle jobs whose end this phone has shown already (while the app runs). */
+object SubsSeen {
+    private val ids = java.util.Collections.synchronizedSet(HashSet<String>())
+    fun add(id: String) { ids.add(id) }
+    operator fun contains(id: String) = id in ids
 }
 
 fun humanTime(sec: Long): String = when {

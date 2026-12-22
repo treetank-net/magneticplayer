@@ -16,4 +16,12 @@
     <string name="subsux_on_error">Napisy włączone, niedopasowane (%2$s): %1$s</string>
     <string name="subsux_wait_download">Poczekaj, aż pobieranie się skończy</string>
     <string name="subsux_chip_downloading">Pobieram napisy…</string>
+    <!-- agent 1.46+: the download is known to the server, with the fit's progress -->
+    <string name="subsux_fit_pct">Dopasowuję do Twojej kopii filmu: %1$d%%…</string>
+    <string name="subsux_fit_pct_left">Dopasowuję do Twojej kopii filmu: %1$d%%, zostało ok. %2$s…</string>
+    <string name="subsux_can_close">Możesz zamknąć to okno, komputer sam dokończy.</string>
+    <string name="subsux_ready">Napisy są gotowe: %1$s</string>
+    <string name="subsux_ready_good">Napisy są gotowe i pasują do Twojej kopii: %1$s</string>
+    <string name="subsux_ready_bad">Napisy są pobrane, ale nie pasują do Twojej kopii: %1$s</string>
+    <string name="subsux_ready_unsure">Napisy są gotowe, ale mogą nie pasować do Twojej kopii: %1$s</string>
 </resources>

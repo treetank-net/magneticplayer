@@ -456,8 +456,7 @@ class Subtitles:
         jid = uuid.uuid4().hex[:12]
         job = {"id": jid, "phase": "file", "started": time.time(), "done": False}
         with self.lock:
-            for k in [k for k, j in self.jobs.items() if time.time() - j["started"] > 1800]:
-                del self.jobs[k]
+            self._drop_old_jobs()
             self.jobs[jid] = job
 
         def run():
@@ -472,12 +471,26 @@ class Subtitles:
         threading.Thread(target=bind(run), daemon=True).start()
         return jid
 
-    def start_job(self, fn, phase):
+    def _drop_old_jobs(self):
+        """Finished jobs are forgotten after half an hour (a running one never); with self.lock held."""
+        for k in [k for k, j in self.jobs.items() if time.time() - j.get("ended", j["started"]) > 1800
+                  and (j["done"] or "of" not in j)]:
+            del self.jobs[k]
+
+    def start_job(self, fn, phase, of=None):
         """Some work in the background with progress the app polls (/api/subs/job): `fn(job)` returns the result and may
-        set job["phase"]."""
+        set job["phase"]. `of` (agent 1.46+): what it works on, {"full", "kind", "lang", "provider", "sub"}: the video's
+        jobs are listed by `jobs_of`, and the same thing asked for again while it runs joins the running job."""
         jid = uuid.uuid4().hex[:12]
         job = {"id": jid, "phase": phase, "started": time.time(), "done": False}
+        if of:
+            job["of"] = dict(of, full=os.path.realpath(of["full"]))
         with self.lock:
+            if of:
+                for k, j in self.jobs.items():
+                    if not j["done"] and j.get("of") == job["of"]:
+                        return k
+            self._drop_old_jobs()
             self.jobs[jid] = job
 
         def run():
@@ -488,9 +501,30 @@ class Subtitles:
             except Exception as e:  # noqa: BLE001 — the app shows it
                 _unexpected(job, e)
             job["phase"] = "done"
+            job["ended"] = time.time()
             job["done"] = True
         threading.Thread(target=bind(run), daemon=True).start()
         return jid
+
+    def _job_view(self, j):
+        out = {k: v for k, v in j.items() if k != "of"}
+        out["elapsed"] = round((j.get("ended") or time.time()) - j["started"], 1)
+        of = j.get("of")
+        if of:
+            out.update({k: v for k, v in of.items() if k != "full" and v})
+            if j.get("phase") == "fit":
+                import mp_subsync  # it imports this module
+                out.update({k: v for k, v in (mp_subsync.analysis(of["full"]) or {}).items() if v is not None})
+        return out
+
+    def jobs_of(self, full):
+        """Downloads and re-timings of this video's subtitles, running or finished in the last half an hour, the newest
+        first (agent 1.46+): a phone that stopped waiting finds them again."""
+        real = os.path.realpath(full)
+        with self.lock:
+            js = [j for j in self.jobs.values() if (j.get("of") or {}).get("full") == real
+                  and (not j["done"] or time.time() - j["ended"] < 1800)]
+        return [self._job_view(j) for j in sorted(js, key=lambda j: -j["started"])]
 
     def stop(self, jid):
         """\"Enough\": don't wait for slow providers, show what is already there (no second round)."""
@@ -503,9 +537,8 @@ class Subtitles:
         j = self.jobs.get(jid)
         if not j:
             raise SubsError(T("no such search (did the agent restart?)", "nie ma takiego wyszukiwania (agent restartował?)"), 404)
-        out = dict(j)
+        out = self._job_view(j)
         out["providers"] = {k: dict(v) for k, v in (j.get("providers") or {}).items()}
-        out["elapsed"] = round(time.time() - j["started"], 1)
         return out
 
     def search(self, full, languages, title=None, year=None, progress=None, known=None):

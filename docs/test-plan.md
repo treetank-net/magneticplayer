@@ -2062,6 +2062,30 @@ encode, the goal is no processor noise; underclocked processors (the profile fol
 - [x] App: Share → "Send to server" from the Files app with two files; "Download from a link": wrong text's error, a link
       shared as text from another app, progress, Remove. PL and EN.
 - [x] An older agent (1.44.0, no `fetch_link`): only "Send a file from the phone".
-- [ ] App on a real phone: the same over real Wi-Fi with a file of a few GB; Share from the gallery; a file that isn't a
+- [x] App on a real phone: a 7.8 GB file sent over Wi-Fi from a Samsung (2026-12-22).
+- [ ] App on a real phone: Share from the gallery; a file that isn't a
       video; the 15-minute retry without opening the app; a link in the clipboard fills the dialog.
 - [ ] A link download interrupted by an agent restart (so far only in `test_fetch.py`); a guest sees neither button.
+
+### A subtitle download the server remembers (agent 1.46.0 + the next app)
+
+Seen in use: fitting subtitles to a 7.8 GB film took 4 minutes with no progress shown, was given up twice, and the second
+try waited for the first and did the work again. 2 min 40 s of it was reading the whole file for a subtitle track it
+doesn't have.
+
+- [x] Server (`test_subjobs.py`, throwaway agent on the laptop, a public-domain film shifted by 3 s, a stub subtitle
+      provider, 2026-12-22): the same request while it runs returns the same job; `pct` and `eta`; a film that was just
+      sent is analysed by itself; the fit asked for again takes ~2.5 s instead of a minute.
+- [x] Web page (headless Chrome, PL and EN): the window opened during a job shows it, also after closing and opening it
+      again, and says how it ended.
+- [x] App (emulator, debug build): the line on the title's page and in the subtitle sheet; the player opened during a job
+      shows it over the picture and loads the subtitles when it ends.
+- [x] App: Back while typing in the Library's search closes the keyboard, the next Back clears the search (EN, Back key;
+      also after returning from a result). On a busy emulator two quick Backs sometimes left the app (they queue up);
+      at a normal pace each one is one step.
+- [x] App (emulator, PL): a download that ended while nobody looked is told on the title's page; one started elsewhere with
+      the page open appears by itself; the sheet closed and opened again during a job; a result tapped in the sheet.
+- [ ] On a real phone: Back by gesture while typing; the whole flow on a big film on jmpc's USB disk (how long the fit
+      takes now, whether the time left is near the truth from the start).
+- [x] App (emulator): a failed download's message on the title's page.
+- [ ] A failed download's message in the sheet; an older agent (no `subs_jobs`); a guest.

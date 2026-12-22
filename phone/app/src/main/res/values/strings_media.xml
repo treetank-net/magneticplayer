@@ -95,7 +95,7 @@
     <string name="media_subs_have">Already here: %1$s</string>
     <string name="media_subs_done">Downloaded: %1$s — playing on the computer? They turned on automatically. On the phone: open the video again.</string>
     <string name="media_subs_phase_download">Downloading the subtitles…</string>
-    <string name="media_subs_phase_fit">Downloaded. Fitting them to your copy of the film (up to a minute the first time)…</string>
+    <string name="media_subs_phase_fit">Downloaded. Fitting them to your copy of the film (a few minutes the first time for a big file)…</string>
     <string name="media_subs_fitting">Fitting them to your copy of the film…</string>
     <string name="media_subs_fit_fixed">Shifted to fit your copy of the film.</string>
     <string name="media_subs_fit_good">They fit your copy of the film.</string>

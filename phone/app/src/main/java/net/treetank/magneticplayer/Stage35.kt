@@ -129,9 +129,10 @@ fun WithOptimise(show: Boolean, onOptimise: () -> Unit, content: @Composable () 
     if (!show) return content()
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val wide = maxWidth >= 440.dp
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        // level with the 48 dp buttons, also when a line follows them (a subtitle download going on)
+        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Box(Modifier.weight(1f)) { content() }
-            OptimiseButton(onOptimise, withText = wide)
+            Box(Modifier.height(48.dp), contentAlignment = Alignment.Center) { OptimiseButton(onOptimise, withText = wide) }
         }
     }
 }

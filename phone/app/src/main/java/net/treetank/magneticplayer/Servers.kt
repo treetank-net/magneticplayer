@@ -94,6 +94,8 @@ data class Server(
     val hasSubsShift get() = features?.optBoolean("subs_shift", false) ?: false
     /** agent 1.12.1+: POST /api/subs/download with "async" → a job with "download" / "fit" phases */
     val hasSubsDownloadJob get() = features?.optBoolean("subs_download_job", false) ?: false
+    /** agent 1.46+: GET /api/subs/jobs, a video's subtitle downloads running or just finished, with the fit's progress */
+    val hasSubsJobs get() = features?.optBoolean("subs_jobs", false) ?: false
     /** /api/player/open takes `sub_lang` (agent 1.12.1+) */
     val hasPlayerSubLang get() = features?.optBoolean("player_sub_lang", false) ?: false
     /** /api/player/open takes `audio`, the remembered audio choice (agent 1.13.3+) */

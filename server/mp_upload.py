@@ -72,6 +72,7 @@ class Uploads:
         self._locks = {}
         self._guard = threading.Lock()
         self.history_path = history
+        self.on_new = None  # (full path) → called when a file has arrived whole; set by the agent
         self.hlock = threading.Lock()
         try:
             with open(history) as f:
@@ -266,6 +267,8 @@ class Uploads:
             os.replace(part, safe_join(target, final))
         self._remember({"id": uid, "name": final, "dir": target, "device": device, "size": size, "at": time.time(),
                         "state": "new", **({"host": host} if host else {})})
+        if self.on_new:
+            self.on_new(safe_join(target, final))
         return final
 
     # ---- history: what landed on the server and where it went

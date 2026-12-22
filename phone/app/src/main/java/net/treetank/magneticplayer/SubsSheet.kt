@@ -65,6 +65,7 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -329,6 +330,7 @@ fun SubtitlesSheet(
     /** a download of the sheet itself (no player): the result's key, the phase */
     var localBusy by remember { mutableStateOf<String?>(null) }
     var localPhase by remember { mutableStateOf<String?>(null) }
+    var localLang by remember { mutableStateOf<String?>(null) }
 
     suspend fun reload() {
         files = withContext(Dispatchers.IO) {
@@ -351,7 +353,7 @@ fun SubtitlesSheet(
     }
     val failure = rowError ?: downloads?.failed
     /** the language whose download runs: its versions and timing wait */
-    val busyLang = downloads?.lang ?: (if (localBusy != null || fetching != null) page else null)
+    val busyLang = downloads?.lang ?: localLang ?: (if (localBusy != null || fetching != null) page else null)
 
     fun picked(p: SubPick, msg: String?) {
         onPick(p, msg)
@@ -418,9 +420,37 @@ fun SubtitlesSheet(
         }
     }
 
+    // a download this phone (or another one) asked for earlier: the server still has it. A running one is taken over,
+    // the end of one nobody waited for is told once
+    LaunchedEffect(ref) {
+        val jobs = withContext(Dispatchers.IO) { runCatching { (Api.of(ctx, api.srv.key) ?: api).subsJobs(ref) }.getOrDefault(emptyList()) }
+        val j = jobs.firstOrNull { !it.done } ?: jobs.firstOrNull() ?: return@LaunchedEffect
+        if (localBusy != null || fetching != null || downloads?.running == true || j.id in SubsSeen) return@LaunchedEffect
+        if (j.done) {
+            SubsSeen.add(j.id)
+            j.error?.let { error = ctx.getString(R.string.subsux_dl_failed, it.message ?: "") }
+            j.result?.let { message = subsReadyMessage(ctx, it) }
+            return@LaunchedEffect
+        }
+        if (downloads != null) {
+            downloads.start(j.lang, j.key) { onStatus -> api.subsAwait(j.id) { onStatus(phaseText(ctx, it)) } }
+            return@LaunchedEffect
+        }
+        localBusy = j.key; localLang = j.lang; localPhase = phaseText(ctx, j)
+        try {
+            val d = api.subsAwait(j.id) { localPhase = phaseText(ctx, it) }
+            reload()
+            message = subsReadyMessage(ctx, d)
+        } catch (e: ApiException) {
+            error = ctx.getString(R.string.subsux_dl_failed, e.message ?: "")
+        } finally {
+            localBusy = null; localLang = null; localPhase = null
+        }
+    }
+
     /** One search result: downloaded and fitted (a job on the agent), then it becomes the language's default and is on. */
     fun download(r: SubResult, override: Pair<String?, Int?>, lang: String) {
-        error = null; rowError = null
+        error = null; rowError = null; message = null
         downloads?.let { dl ->
             dl.start(lang, r.key) { onStatus ->
                 withContext(Dispatchers.IO) {
@@ -429,7 +459,7 @@ fun SubtitlesSheet(
             }
             return
         }
-        localBusy = r.key; localPhase = null
+        localBusy = r.key; localLang = lang; localPhase = null
         scope.launch {
             try {
                 val d = withContext(Dispatchers.IO) {
@@ -440,7 +470,7 @@ fun SubtitlesSheet(
             } catch (e: ApiException) {
                 rowError = r.key to e
             } finally {
-                localBusy = null; localPhase = null
+                localBusy = null; localLang = null; localPhase = null
             }
         }
     }
@@ -471,6 +501,11 @@ fun SubtitlesSheet(
                 Spacer(Modifier.height(8.dp))
                 message?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = GREEN, modifier = Modifier.padding(horizontal = 16.dp)) }
                 error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = 16.dp)) }
+                // the download that runs, on every page of the sheet
+                val busyKey = downloads?.key ?: localBusy
+                if (busyKey != null) SubsBusyLine((busyLang ?: "").takeIf { it.isNotEmpty() && ',' !in it }?.let { langName(it, ui) },
+                    (if (downloads?.key != null) downloads.status else localPhase) ?: stringResource(R.string.media_subs_phase_download),
+                    canClose = downloads != null || api.srv.hasSubsJobs)
                 listError?.let { e ->
                     ErrorBox(ctx.getString(R.string.subsux_list_failed, e.message ?: ""), e.detail) { scope.launch { reload() } }
                 }
@@ -832,8 +867,6 @@ private fun LanguagePage(
                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (f.results.isEmpty()) Text(stringResource(R.string.media_subs_nothing, f.query, langName(lang, ui)),
                     style = MaterialTheme.typography.bodyMedium)
-                if (busyKey != null && api.srv.hasSubsFit) Text(phase ?: stringResource(R.string.media_subs_fitting),
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
                 f.results.sortedWith(SUB_RANK).forEach { r ->
                     val mine = haveByKey[r.key]
                     val go = {
@@ -920,10 +953,80 @@ internal fun SearchProgress(p: SubsProgress?) {
 }
 
 /** What the agent is doing with a download (agent 1.12.1+ jobs). */
-private fun phaseText(ctx: android.content.Context, phase: String): String? = when (phase) {
+internal fun phaseText(ctx: android.content.Context, j: SubsJob): String? = when (j.phase) {
     "download" -> ctx.getString(R.string.media_subs_phase_download)
-    "fit" -> ctx.getString(R.string.media_subs_phase_fit)
+    "fit" -> when {
+        j.pct == null -> ctx.getString(R.string.media_subs_phase_fit)
+        j.eta == null || j.eta <= 0 -> ctx.getString(R.string.subsux_fit_pct, j.pct)
+        else -> ctx.getString(R.string.subsux_fit_pct_left, j.pct, humanTime(if (j.eta < 60) j.eta else (j.eta + 59) / 60 * 60))
+    }
     else -> null
+}
+
+/** The end of a download nobody waited for (the sheet opened again). */
+private fun subsReadyMessage(ctx: android.content.Context, d: SubsDownloaded): String = ctx.getString(when (d.fit) {
+    "good" -> R.string.subsux_ready_good
+    "bad" -> R.string.subsux_ready_bad
+    "unsure" -> R.string.subsux_ready_unsure
+    else -> R.string.subsux_ready
+}, d.name)
+
+/** The language and what is happening to its subtitles, with a spinner; [canClose] adds that the window may be closed. */
+@Composable
+internal fun SubsBusyLine(language: String?, status: String, canClose: Boolean) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            language?.let { Text(it, style = MaterialTheme.typography.labelLarge) }
+            Text(status, style = MaterialTheme.typography.bodyMedium)
+            if (canClose) Text(stringResource(R.string.subsux_can_close), style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}
+
+/** On a title's page: a subtitle download running on the server for this video, or how it ended when nobody waited for it
+ * (until the page is left or the subtitle sheet shows it), else nothing. [again] changes when it may have started (the
+ * subtitle sheet closed). */
+@Composable
+fun SubsJobLine(api: Api, ref: MediaRef, again: Any?) {
+    val ctx = LocalContext.current
+    val ui = LocalConfiguration.current.locales[0]
+    var job by remember(ref) { mutableStateOf<SubsJob?>(null) }
+    val lifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(ref, again) {
+        lifecycle.currentStateFlow.collectLatest { st ->  // on screen again (back from the player): asked again
+            if (!st.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)) return@collectLatest
+            while (true) {
+                // no answer: the last known state stays. The server as known now: `api` is from when the page opened, and
+                // an agent updated or back since then can do more
+                withContext(Dispatchers.IO) { runCatching { (Api.of(ctx, api.srv.key) ?: api).subsJobs(ref) }.getOrNull() }?.let { all ->
+                    job = all.firstOrNull { !it.done } ?: all.firstOrNull()?.takeIf { it.id !in SubsSeen }
+                }
+                delay(if (job?.done == false) 1500 else 10_000)  // none now: one may be started from another phone
+            }
+        }
+    }
+    val j = job ?: return
+    val head = ctx.getString(R.string.media_subs_title) +
+        (j.lang.takeIf { it.isNotEmpty() && ',' !in it }?.let { " (" + langName(it, ui) + ")" } ?: "")
+    if (!j.done) return SubsBusyLine(head, phaseText(ctx, j) ?: ctx.getString(R.string.media_subs_phase_download), canClose = false)
+    // seen: on screen for a while (the page is also built anew when the catalog refreshes, e.g. right after the download)
+    androidx.compose.runtime.DisposableEffect(j.id) {
+        val at = android.os.SystemClock.elapsedRealtime()
+        onDispose { if (android.os.SystemClock.elapsedRealtime() - at > 5000) SubsSeen.add(j.id) }
+    }
+    val bad = j.error != null || j.result?.fit == "bad"
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (bad) Icons.Filled.ErrorOutline else Icons.Filled.CheckCircle, null, Modifier.size(18.dp),
+            tint = if (bad) MaterialTheme.colorScheme.error else GREEN)
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(head, style = MaterialTheme.typography.labelLarge)
+            Text(j.error?.let { ctx.getString(R.string.subsux_dl_failed, it.message ?: "") } ?: j.result?.let { subsReadyMessage(ctx, it).removeSuffix(": " + it.name) } ?: "", style = MaterialTheme.typography.bodyMedium)
+        }
+    }
 }
 
 @Composable

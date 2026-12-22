@@ -70,8 +70,7 @@ def subs_search(req, a, **_):
     args = (a.resolve_ref(b), langs, (b.get("title") or "").strip() or None, b.get("year") or None)
     args += (None if args[2] else a.catalog.known_for(args[0]),)  # the catalog's titles and IMDb id: a last round
     if mp_subsync.available():  # while the user looks at the results: the embedded track's times for fitting
-        threading.Thread(target=bind(lambda f: (mp_subsync.embedded(f) if os.path.exists(f) else None)),
-                         args=(args[0],), daemon=True).start()
+        threading.Thread(target=a.warm_fit, args=(args[0],), daemon=True).start()
     if b.get("async"):  # the app shows progress by polling /api/subs/job
         return req.send_json({"job": a.subs.start_search(*args)})
     return req.send_json(a.subs.search(*args[:4], known=args[4]))
@@ -79,6 +78,11 @@ def subs_search(req, a, **_):
 
 def subs_job(req, a, qd, **_):
     return req.send_json(a.subs.job(qd.get("id", "")))
+
+
+# this video's downloads and re-timings, running or just finished (agent 1.46+)
+def subs_jobs(req, a, qd, **_):
+    return req.send_json({"jobs": a.subs.jobs_of(a.resolve_ref(qd))})
 
 
 def subs_job_stop(req, a, **_):
@@ -90,7 +94,9 @@ def subs_download(req, a, **_):
     b = req.body()
     full = a.resolve_ref(b)
     if b.get("async"):  # agent 1.12.1+: {"job"} right away; /api/subs/job says "download", then "fit"
-        return req.send_json({"job": a.subs.start_job(lambda job: a.download_subs(full, b, job), "download")})
+        return req.send_json({"job": a.subs.start_job(lambda job: a.download_subs(full, b, job), "download", {
+            "full": full, "kind": "download", "lang": (b.get("languages") or "").strip().lower(), "provider": b.get("provider"),
+            "sub": str(b.get("id"))})})
     return req.send_json(a.download_subs(full, b))
 
 
@@ -132,7 +138,8 @@ def subs_retime(req, a, **_):
     if b.get("name") not in {x["name"] for x in sidecar_subs(full)}:
         raise ApiError(T("no such subtitles", "nie ma takich napisów"), 404)
     if b.get("async"):
-        return req.send_json({"job": a.subs.start_job(lambda job: a.retime_subs(full, b["name"], job), "retime")})
+        return req.send_json({"job": a.subs.start_job(lambda job: a.retime_subs(full, b["name"], job), "retime", {
+            "full": full, "kind": "retime", "lang": mp_retime.language_of(b["name"]), "sub": b["name"]})})
     return req.send_json(a.retime_subs(full, b["name"]))
 
 

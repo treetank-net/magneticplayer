@@ -355,7 +355,8 @@ reads those itself, but the phone and browsers showed nothing. The file on disk 
 **Fitting to the film (agent 1.9+, `mp_subsync.py`, `features.subs_fit`).** Subtitles found online are often made for
 another release: shifted (another intro) or timed for another frame rate (23.976 vs 25 fps: seconds off at the start,
 minutes by the end), even with a hash match. The agent detects speech in the video's sound (ffmpeg → 16 kHz mono →
-a speech detector, 10 ms frames, cached per video in `~/.cache/magneticplayer/speech/`, ~20–30 s for a film), turns the
+a speech detector, 10 ms frames, cached per video in `~/.cache/magneticplayer/speech/`, ~20–30 s for a film,
+minutes for a big file on a slow disk: all of it is read), turns the
 cues into the same kind of signal for each usual frame-rate ratio, and cross-correlates them (FFT, lags up to ±5 min).
 Agent 1.19.1+: the speech detector is Silero VAD (`onnxruntime`, its 1.2 MB model fetched once to
 `~/.cache/magneticplayer/`, checked by SHA-256) when the venv has it, else webrtcvad, which takes music and noise for
@@ -371,6 +372,12 @@ ratio), < 4.5 = doesn't fit this copy, in between = unsure (left alone). A text 
 being seeded). It runs after every download (the app waits with `"fit": "wait"`, older clients get it in the
 background), on `POST /api/subs/fit`, and for the whole library as the "Subtitles" task (`kind: subs`). The player
 labels tracks (✓ / "don't fit") and picks the best-fitting file of each language as the default.
+Agent 1.46+: nobody has to wait at the window. A download is a job on the server that goes on whoever asks about it;
+`GET /api/subs/jobs` lists the video's jobs, so the subtitle sheet, the title's page, the player and the web page take
+over one that runs (language, per cent and time left) and say how it ended. The same request while it runs joins it,
+and two analyses of one film share the result. A film without a subtitle track isn't read in search of one. A film that
+has just arrived (sent from a phone, a link) has its sound analysed ahead (`warm_new`: one film at a time, not while
+somebody watches). The cache is keyed by the file's name, size and time, so moving a film keeps its analysis.
 Agent 1.18.8+: while the film is still downloading (a torrent's missing pieces are zeros), nothing is fitted: the
 subtitle file waits in `<config>/subs-refit.json` and is fitted once the torrent is complete (checked every ~20 s with
 the sleep guard), and `/api/subs/list` shows it as `pending` / `incomplete`. In the phone's player a download started

@@ -16,4 +16,12 @@
     <string name="subsux_on_error">Subtitles on, not fitted (%2$s): %1$s</string>
     <string name="subsux_wait_download">Wait for the download to finish</string>
     <string name="subsux_chip_downloading">Downloading subtitles…</string>
+    <!-- agent 1.46+: the download is known to the server, with the fit's progress -->
+    <string name="subsux_fit_pct">Fitting them to your copy of the film: %1$d%%…</string>
+    <string name="subsux_fit_pct_left">Fitting them to your copy of the film: %1$d%%, about %2$s left…</string>
+    <string name="subsux_can_close">You can close this window, the computer will finish by itself.</string>
+    <string name="subsux_ready">The subtitles are ready: %1$s</string>
+    <string name="subsux_ready_good">The subtitles are ready and fit your copy: %1$s</string>
+    <string name="subsux_ready_bad">The subtitles are downloaded, but they don\'t fit your copy: %1$s</string>
+    <string name="subsux_ready_unsure">The subtitles are ready, but they may not fit your copy: %1$s</string>
 </resources>

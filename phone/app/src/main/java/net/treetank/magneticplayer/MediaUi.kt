@@ -148,7 +148,7 @@ fun MediaActions(api: Api, ref: MediaRef, snack: SnackbarHostState, onPlayingOnP
             }, leadingIcon = { Icon(Icons.Filled.AutoFixHigh, null) })
         }
     }
-    if (big) Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+    if (big) Column { Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         androidx.compose.material3.Button({ onPlay?.invoke() ?: ctx.startActivity(PlayerActivity.intent(ctx, ref, imdb)) },
             Modifier.weight(1f).height(48.dp), contentPadding = PaddingValues(horizontal = 12.dp)) {
             Icon(Icons.Filled.PlayArrow, null); Spacer(Modifier.width(4.dp))
@@ -180,6 +180,8 @@ fun MediaActions(api: Api, ref: MediaRef, snack: SnackbarHostState, onPlayingOnP
             }
             moreMenu(withDownload = false)
         }
+    }
+        SubsJobLine(api, ref, subsDialog)  // a subtitle download going on without its window
     } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         FilledTonalButton({ ctx.startActivity(PlayerActivity.intent(ctx, ref, imdb)) }) {
             Icon(Icons.Filled.Smartphone, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(stringResource(R.string.media_phone_button))

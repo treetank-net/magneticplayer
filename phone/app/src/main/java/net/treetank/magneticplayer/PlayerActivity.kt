@@ -367,6 +367,7 @@ class PlayerActivity : ComponentActivity() {
             p.playWhenReady = true
             prefetchJob = prefetch(p)
             showDiskAhead(p)
+            if (reachable && saved.isEmpty() && settings.subChoice != "off") adoptSubsDownload()
         }
         loadSegments()
         loadEpisodes()
@@ -1022,6 +1023,16 @@ class PlayerActivity : ComponentActivity() {
         }, onFail = { e ->
             showChip(Chip(getString(R.string.subsux_dl_failed, e.message ?: "")), CHIP_MS)
         })
+    }
+
+    /** Subtitles asked for before the film was opened (its page, an earlier start of the player) and still being
+     * prepared on the server: the line over the picture follows them and they are switched on when done. */
+    private suspend fun adoptSubsDownload() {
+        val j = withContext(Dispatchers.IO) { runCatching { api.subsJobs(ref) }.getOrDefault(emptyList()) }
+            .firstOrNull { !it.done } ?: return
+        if (isFinishing || subsDownloads.running) return
+        ensureSubsChip()
+        subsDownloads.start(j.lang, j.key) { onStatus -> api.subsAwait(j.id) { onStatus(phaseText(this, it)) } }
     }
 
     private fun showChip(c: Chip?, ms: Long = 0) {

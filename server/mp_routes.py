@@ -147,6 +147,7 @@ ROUTES = [
     (("GET", "HEAD"), "/sub", subs.sub_file, {}),
     ("POST", "/api/subs/search", subs.subs_search, {}),
     ("GET", "/api/subs/job", subs.subs_job, {}),
+    ("GET", "/api/subs/jobs", subs.subs_jobs, {}),  # agent 1.46+
     ("POST", "/api/subs/job/stop", subs.subs_job_stop, {}),
     ("POST", "/api/subs/download", subs.subs_download, {}),
     ("POST", "/api/subs/default", subs.subs_default, {}),

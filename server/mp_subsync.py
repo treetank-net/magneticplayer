@@ -57,6 +57,7 @@ MIN_SHIFT = 0.4  # seconds: smaller corrections are within the jitter of speech 
 _vad_lock = threading.Semaphore(1)  # one sound analysis at a time (CPU)
 _rec_lock = threading.Lock()
 _emb_lock = threading.Lock()
+_analysing = {}  # real path -> {"at" (the first sound came), "from", "seconds", "total"} of the sound analysis running now (`analysis`)
 
 
 class SyncError(Exception):
@@ -163,10 +164,12 @@ def cache_dir():
     return os.path.join(base, "speech")
 
 
-def _key(video, detector, track=0):
+def _key(video, detector, track=0, by_path=False):
+    """The cache entry's name. Agent 1.46+: the file's name, size and time without its folder, so a film analysed in the
+    upload folder keeps its entry when it is put away; `by_path`: the older name, still read."""
     st = os.stat(video)
     # "a2": decoded with the gaps in the sound filled (agent 1.19.1); older entries are computed again
-    key = f"{os.path.realpath(video)}|{st.st_size}|{int(st.st_mtime)}"
+    key = f"{os.path.realpath(video) if by_path else os.path.basename(video)}|{st.st_size}|{int(st.st_mtime)}"
     if detector != "webrtc-old":
         key += f"|a2|{detector}"
     if track:
@@ -203,6 +206,38 @@ def audio_track(video, lang=None):
     return min(range(len(streams)), key=rank)
 
 
+def analysis(video):
+    """How far the sound analysis of `video` running now is (whoever started it): {"pct", "eta"} (agent 1.46+), or None
+    when none runs. `eta` in seconds, None in the first moments: measured from the first sound that came (a disk waking
+    up isn't the pace of the work) and not before 3%, where it said minutes too many."""
+    r = _analysing.get(os.path.realpath(video))
+    if not r:
+        return None
+    pct = min(0.99, r["seconds"] / r["total"]) if r["total"] else None
+    spent, heard = time.time() - (r["at"] or time.time()), r["seconds"] - r["from"]
+    return {"pct": round(pct * 100) if pct is not None else None,
+            "eta": round(spent * max(0, r["total"] - r["seconds"]) / heard) if pct and pct >= 0.03 and spent > 3 and heard > 0 else None}
+
+
+def _duration(video):
+    extra = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
+    try:
+        return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video],
+                                    capture_output=True, text=True, timeout=30, **extra).stdout.strip() or 0)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 0.0
+
+
+def _cached_speech(np, *paths):
+    for path in paths:
+        try:
+            with np.load(path) as z:
+                return np.unpackbits(z["bits"])[: int(z["n"])]
+        except (OSError, ValueError, KeyError):
+            continue
+    return None
+
+
 def speech(video, progress=None, track=None):
     """Speech (1) / no speech (0) every 10 ms of the video's sound, as a numpy uint8 array; cached. `track`: the audio
     track (0-based among audio tracks); by default `audio_track()` (not audio description, agent 1.21+)."""
@@ -212,49 +247,65 @@ def speech(video, progress=None, track=None):
     sess = _silero()
     if track is None:
         track = audio_track(video)
-    path = os.path.join(cache_dir(), _key(video, "silero" if sess is not None else "webrtc", track) + ".npz")
-    try:
-        with np.load(path) as z:
-            return np.unpackbits(z["bits"])[: int(z["n"])]
-    except (OSError, ValueError, KeyError):
-        pass
+    detector = "silero" if sess is not None else "webrtc"
+    path = os.path.join(cache_dir(), _key(video, detector, track) + ".npz")
+    arr = _cached_speech(np, path, os.path.join(cache_dir(), _key(video, detector, track, by_path=True) + ".npz"))
+    if arr is not None:
+        return arr
     with _vad_lock:
-        cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-i", video, "-map", f"0:a:{track}", "-vn", "-sn",
-               "-af", "aresample=async=1:first_pts=0", "-ac", "1", "-ar", "16000", "-f", "s16le", "-"]
-        if sys.platform != "win32" and shutil.which("nice"):
-            cmd = ["nice", "-n", "15", *cmd]
-        extra = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
-        p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **extra)
-        vad = webrtcvad.Vad(3)
-        sil = _SileroStream(np, sess) if sess is not None else None
-        frame = 320  # 10 ms of 16 kHz 16-bit mono
-        out = bytearray()
-        buf = b""
-        total = 0
-        while True:
-            chunk = p.stdout.read(frame * 500 * (8 if sil else 1))
-            if not chunk:
-                break
-            total += len(chunk)
-            if sil is not None:
-                sil.feed(chunk)
-            else:
-                buf += chunk
-                n = len(buf) // frame
-                for i in range(n):
-                    out.append(1 if vad.is_speech(buf[i * frame:(i + 1) * frame], 16000) else 0)
-                buf = buf[n * frame:]
-            if progress is not None:
-                progress["seconds"] = total / 32000
-        p.wait()
-    arr = sil.frames(total / 32000) if sil is not None else np.frombuffer(bytes(out), dtype=np.uint8)
-    if len(arr) < 60 * SAMPLE or arr.mean() < 0.02:
-        raise SyncError("no speech found in the sound")
-    os.makedirs(cache_dir(), exist_ok=True)
-    tmp = path + ".tmp.npz"
-    np.savez_compressed(tmp, bits=np.packbits(arr), n=len(arr))
-    os.replace(tmp, path)
+        # whoever held the lock may have analysed this very film (the same subtitles asked for twice): not again
+        arr = _cached_speech(np, path)
+        if arr is not None:
+            return arr
+        real = os.path.realpath(video)
+        _analysing[real] = {"at": None, "from": 0.0, "seconds": 0.0, "total": _duration(video)}
+        try:
+            arr = _analyse(np, webrtcvad, sess, video, track, progress, _analysing[real])
+        finally:
+            _analysing.pop(real, None)
+        if len(arr) < 60 * SAMPLE or arr.mean() < 0.02:
+            raise SyncError("no speech found in the sound")
+        os.makedirs(cache_dir(), exist_ok=True)
+        tmp = path + ".tmp.npz"
+        np.savez_compressed(tmp, bits=np.packbits(arr), n=len(arr))
+        os.replace(tmp, path)  # before the lock goes: the next one waiting finds it
     return arr
+
+
+def _analyse(np, webrtcvad, sess, video, track, progress, state):
+    """The video's whole sound through the speech detector: 1/0 every 10 ms."""
+    cmd = ["ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-i", video, "-map", f"0:a:{track}", "-vn", "-sn",
+           "-af", "aresample=async=1:first_pts=0", "-ac", "1", "-ar", "16000", "-f", "s16le", "-"]
+    if sys.platform != "win32" and shutil.which("nice"):
+        cmd = ["nice", "-n", "15", *cmd]
+    extra = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
+    p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, **extra)
+    vad = webrtcvad.Vad(3)
+    sil = _SileroStream(np, sess) if sess is not None else None
+    frame = 320  # 10 ms of 16 kHz 16-bit mono
+    out = bytearray()
+    buf = b""
+    total = 0
+    while True:
+        chunk = p.stdout.read(frame * 500 * (8 if sil else 1))
+        if not chunk:
+            break
+        total += len(chunk)
+        if sil is not None:
+            sil.feed(chunk)
+        else:
+            buf += chunk
+            n = len(buf) // frame
+            for i in range(n):
+                out.append(1 if vad.is_speech(buf[i * frame:(i + 1) * frame], 16000) else 0)
+            buf = buf[n * frame:]
+        state["seconds"] = total / 32000
+        if state["at"] is None:
+            state.update({"at": time.time(), "from": total / 32000})
+        if progress is not None:
+            progress["seconds"] = total / 32000
+    p.wait()
+    return sil.frames(total / 32000) if sil is not None else np.frombuffer(bytes(out), dtype=np.uint8)
 
 
 def embedded(video):
@@ -262,16 +313,26 @@ def embedded(video):
     few), or [] when there is none with enough lines. Cached per video."""
     path = os.path.join(cache_dir(), _key(video, "webrtc-old") + ".subs.json")
     with _emb_lock:  # the warm-up at a search and a fit right after it: one ffprobe, the other waits for its cache
-        try:
-            with open(path) as f:
-                return [tuple(x) for x in json.load(f)]
-        except (OSError, ValueError):
-            pass
+        for p in (path, os.path.join(cache_dir(), _key(video, "webrtc-old", by_path=True) + ".subs.json")):
+            try:
+                with open(p) as f:
+                    return [tuple(x) for x in json.load(f)]
+            except (OSError, ValueError):
+                continue
         return _embedded(video, path)
 
 
 def _embedded(video, path):
     extra = {"creationflags": subprocess.CREATE_NO_WINDOW} if sys.platform == "win32" else {}
+    try:
+        # no subtitle track at all: known from the header. Asking for packets then read the whole file for nothing
+        # (2 min 40 s for a 7.8 GB film on a USB disk)
+        r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "s", "-show_entries", "stream=index",
+                            "-of", "csv=p=0", video], capture_output=True, text=True, timeout=60, **extra)
+        if r.returncode == 0 and not r.stdout.strip():
+            return []
+    except (OSError, subprocess.SubprocessError):
+        pass  # the full read below decides
     try:
         out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "s", "-show_entries",
                               "packet=stream_index,pts_time,duration_time,size", "-of", "json", video],

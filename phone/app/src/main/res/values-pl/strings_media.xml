@@ -95,7 +95,7 @@
     <string name="media_subs_have">Już są: %1$s</string>
     <string name="media_subs_done">Pobrano: %1$s — gra na komputerze? Włączyły się same. W telefonie: otwórz film jeszcze raz.</string>
     <string name="media_subs_phase_download">Pobieram napisy…</string>
-    <string name="media_subs_phase_fit">Pobrane. Dopasowuję do Twojej kopii filmu (za pierwszym razem do minuty)…</string>
+    <string name="media_subs_phase_fit">Pobrane. Dopasowuję do Twojej kopii filmu (za pierwszym razem przy dużym pliku parę minut)…</string>
     <string name="media_subs_fitting">Dopasowuję do Twojej wersji filmu…</string>
     <string name="media_subs_fit_fixed">Przesunięte, żeby pasowały do Twojej wersji filmu.</string>
     <string name="media_subs_fit_good">Pasują do Twojej wersji filmu.</string>

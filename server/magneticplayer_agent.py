@@ -74,7 +74,7 @@ import mp_subfiles
 import mp_watch
 import mp_where
 
-VERSION = "1.45.0"
+VERSION = "1.46.0"
 API_LEVEL = 2  # /api/info: id, features, power; device tokens, tickets, player/open with a url
 
 
@@ -82,7 +82,7 @@ API_LEVEL = 2  # /api/info: id, features, power; device tokens, tickets, player/
 # stay closed to guests until someone deliberately adds them here.
 GUEST_ALLOWED = {
     "GET": ("/api/info", "/api/announce", "/api/app/version", "/app/MagneticPlayer.apk", "/api/library",
-            "/api/library/browse", "/api/library/episodes", "/api/library/segments", "/api/library/search", "/api/library/cover", "/lib/", "/media/", "/sub", "/api/subs/list", "/api/subs/job", "/api/media/probe", "/api/media/title", "/api/media/live",
+            "/api/library/browse", "/api/library/episodes", "/api/library/segments", "/api/library/search", "/api/library/cover", "/lib/", "/media/", "/sub", "/api/subs/list", "/api/subs/job", "/api/subs/jobs", "/api/media/probe", "/api/media/title", "/api/media/live",
             "/api/media/converts", "/api/jobs", "/api/player/status", "/api/cast/status", "/api/cast/devices",
             "/api/renderers", "/api/torrents"),
     "POST": ("/api/media/ticket", "/api/player/open", "/api/player/cmd", "/api/cast/play", "/api/cast/cmd",
@@ -139,6 +139,8 @@ class App:
         self.announce.start()
         # uploading videos from the phone, with a history of what landed where (Downloads screen)
         self.uploads = mp_upload.Uploads(cfg, self.library, log, os.path.join(CONFIG_DIR, "uploads.json"))
+        self.warm_lock = threading.Lock()  # films prepared for subtitles one at a time (warm_new)
+        self.uploads.on_new = lambda full: threading.Thread(target=self.warm_new, args=(full,), daemon=True).start()
         # videos the server downloads itself from an http(s) link; finished ones join the uploads (agent 1.45+)
         self.fetches = mp_fetch.Fetches(self.uploads, os.path.join(CONFIG_DIR, "fetches.json"), log)
         self.fetches.start()
@@ -231,6 +233,28 @@ class App:
             pass
         out += [{"path": j["path"], "kind": "convert"} for j in self.convert.all() if j["state"] in ("queued", "running")]
         return out
+
+    def warm_fit(self, full):
+        """What fitting subtitles to this video needs, ahead of time (agent 1.46+ also its speech): the embedded track's
+        times, else the whole sound analysed (minutes for a big file on a slow disk). Cached; errors don't matter here,
+        the fit itself reports them."""
+        try:
+            if not mp_subsync.available() or not os.path.exists(full) or self.downloading_part(full):
+                return
+            if not mp_subsync.embedded(full):
+                mp_subsync.speech(full)
+        except Exception as e:  # noqa: BLE001 — a file without sound, moved away meanwhile…
+            log("preparing for subtitles:", os.path.basename(full), e)
+
+    def warm_new(self, full):
+        """A film that just arrived (sent from a phone, a link): ready for subtitles before somebody asks. One at a
+        time, and not while somebody watches (the disk)."""
+        with self.warm_lock:
+            for _ in range(720):  # 6 h at most
+                if not self.tasks.streaming():
+                    break
+                time.sleep(30)
+            self.warm_fit(full)
 
     def fit_subs(self, full, name, path=None):
         """Fits a subtitle file next to `full` to the film's speech (mp_subsync). A file of a seeded torrent is only
@@ -589,7 +613,7 @@ class App:
                 "shrink_encoder": self.cfg.get("shrink_encoder") or "auto",
                 "shrink_while_watching": self.cfg.get("shrink_while_watching") or "continue",
                 "shrink_when_idle": bool(self.cfg.get("shrink_when_idle")),  # agent 1.37+: the setting exists (and is on)
-                "library_episodes": True, "segments": mp_segments.available(), "subs_versions": True, "subs_shift": True, "subs_download_job": True, "player_sub_lang": True, "player_audio": True, "task_remove": True, "subs_get_task": True,  # intro / credits (agent 1.11+)
+                "library_episodes": True, "segments": mp_segments.available(), "subs_versions": True, "subs_shift": True, "subs_download_job": True, "subs_jobs": True, "player_sub_lang": True, "player_audio": True, "task_remove": True, "subs_get_task": True,  # intro / credits (agent 1.11+)
                 "library_covers": True,  # GET /api/library/cover (agent 1.6+)
                 # /api/catalog, /api/wishlist, /api/uploads, /api/config/search (agent 1.8+)
                 "catalog": True,

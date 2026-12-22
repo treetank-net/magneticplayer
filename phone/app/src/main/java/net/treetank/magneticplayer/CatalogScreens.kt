@@ -279,8 +279,15 @@ private fun CatalogAreaBody(api: Api, snack: SnackbarHostState, onPlayingOnPc: (
     // leave the app); composed after MainScreen's tab handler, so it acts first
     // (clearing the search also leaves the field: its focus brought the keyboard back after another app, seen on the Pixel)
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val view = androidx.compose.ui.platform.LocalView.current
     BackHandler(enabled = searchQ.value.isNotEmpty() || mode != "discover") {
-        if (searchQ.value.isNotEmpty()) { searchQ.value = ""; focus.clearFocus() } else onMode("discover")
+        // this handler turns on with the first letter typed, after the keyboard registered its own Back, so it gets the
+        // gesture first: an open keyboard closes before anything else
+        val typing = androidx.core.view.ViewCompat.getRootWindowInsets(view)
+            ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+        if (typing) keyboard?.hide()
+        else if (searchQ.value.isNotEmpty()) { searchQ.value = ""; focus.clearFocus() } else onMode("discover")
     }
     Column(Modifier.fillMaxSize()) {
         if (offline) {
