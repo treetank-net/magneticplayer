@@ -126,7 +126,7 @@ object PhoneEgress {
     }
 }
 
-fun countryName(cc: String): String = java.util.Locale("", cc).displayCountry.ifEmpty { cc }
+fun countryName(cc: String): String = java.util.Locale.forLanguageTag("und-$cc").displayCountry.ifEmpty { cc }
 
 /** Up to 50 titles from the agent's cache: offers by IMDb id; titles still being checked are left out. */
 fun Api.whereMany(ids: List<String>): Map<String, List<WhereOffer>> {

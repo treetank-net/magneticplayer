@@ -383,8 +383,8 @@ private fun CastFormat(ref: MediaRef, casts: List<CastTarget>, onCast: (CastTarg
                 } else if (vLang.isNotEmpty() && audios > 1) {
                     // an older agent: by language only
                     val wantLang = api.audioPref(ref)?.substringAfter('|', "")?.takeIf { it.isNotEmpty() }
-                    fun iso3(l: String) = runCatching { java.util.Locale(l).isO3Language }.getOrDefault(l)
-                    fun name(l: String) = java.util.Locale(l).getDisplayLanguage(java.util.Locale.getDefault()).ifEmpty { l }
+                    fun iso3(l: String) = runCatching { java.util.Locale.forLanguageTag(l).isO3Language }.getOrDefault(l)
+                    fun name(l: String) = java.util.Locale.forLanguageTag(l).getDisplayLanguage(java.util.Locale.getDefault()).ifEmpty { l }
                     Text(stringResource(R.string.srv_cast_audio, name(vLang)), style = small, color = muted)
                     if (wantLang != null && iso3(wantLang) != iso3(vLang)) TextButton({ again() }) {
                         Text(stringResource(R.string.srv_cast_audio_again, name(wantLang)))
@@ -774,7 +774,7 @@ private fun ServerDetailsDialog(key: String, snack: SnackbarHostState, onChanged
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text(d.optString("name") + (if (d.optString("role") == "guest") " · " + stringResource(R.string.srv_dev_guest) +
-                                    (if (d.optDouble("expires", 0.0) > 0) " " + stringResource(R.string.srv_dev_until, java.text.SimpleDateFormat("d.MM", java.util.Locale("pl"))
+                                    (if (d.optDouble("expires", 0.0) > 0) " " + stringResource(R.string.srv_dev_until, java.text.SimpleDateFormat("d.MM", java.util.Locale.forLanguageTag("pl"))
                                         .format(java.util.Date((d.optDouble("expires") * 1000).toLong()))) else "") else "") +
                                     if (d.optBoolean("current")) " · " + stringResource(R.string.srv_dev_this_phone) else "")
                                 Text(lastSeen(ctx, d), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

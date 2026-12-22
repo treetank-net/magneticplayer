@@ -83,7 +83,7 @@ fun subLanguageChoices(s: Settings): List<String> =
         .map { it.trim().lowercase() }.filter { it.length in 2..3 }.distinct()
 
 fun langName(code: String, ui: java.util.Locale = java.util.Locale.getDefault()): String =
-    java.util.Locale(code).getDisplayLanguage(ui).replaceFirstChar { it.titlecase(ui) }.ifEmpty { code }
+    java.util.Locale.forLanguageTag(code).getDisplayLanguage(ui).replaceFirstChar { it.titlecase(ui) }.ifEmpty { code }
 
 /**
  * Subtitles in `lang` without the user picking: search that language, try the best results that aren't on disk yet
@@ -720,8 +720,8 @@ private fun embeddedLabel(e: EmbeddedSub, ui: java.util.Locale): Pair<String?, T
         .replace(Regex("""\s+"""), " ").trim(' ', '-', ',', '.', '|')
     val code = e.langKey
     val names = if (code.isEmpty()) emptySet() else
-        setOf(code, java.util.Locale(code).isO3Language, java.util.Locale(code).getDisplayLanguage(java.util.Locale.ENGLISH),
-            java.util.Locale(code).getDisplayLanguage(ui), java.util.Locale(code).getDisplayLanguage(java.util.Locale(code)))
+        setOf(code, java.util.Locale.forLanguageTag(code).isO3Language, java.util.Locale.forLanguageTag(code).getDisplayLanguage(java.util.Locale.ENGLISH),
+            java.util.Locale.forLanguageTag(code).getDisplayLanguage(ui), java.util.Locale.forLanguageTag(code).getDisplayLanguage(java.util.Locale.forLanguageTag(code)))
             .map { it.lowercase() }.toSet()
     if (rest.lowercase() in names || rest.lowercase() in setOf("und", "unknown", "subtitles", "napisy")) rest = ""
     return rest.ifEmpty { null } to TrackFlags(sdh, forced)

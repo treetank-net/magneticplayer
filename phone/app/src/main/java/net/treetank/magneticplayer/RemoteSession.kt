@@ -84,7 +84,7 @@ class RemotePlayer(private val ctx: Context, val kind: String) : SimpleBasePlaye
                 TvQueue.tick(ctx, kind, q, if (q === s) idle else q == null)
                 idlePolls = if (idle && !TvQueue.holds(kind) && !(q != null && TvQueue.current.value?.kind == kind)) idlePolls + 1 else 0
                 // device name in the system (tile, card in the panel) instead of "This phone"
-                RemoteRoutes.set(ctx, kind, if (s != null && r != null) r.name else null)
+                RemoteRoutes.set(ctx, kind, if (s != null) r.name else null)
                 invalidateState()
                 if (n++ % 2 == 0) announce(r, s)
                 delay(1500)

@@ -292,7 +292,7 @@ fun whyLabel(ctx: android.content.Context, why: String): String {
 /** A two-letter language code in the phone's language ("pl" → "Polish"/"polski"); `?` = unknown. */
 @Composable
 fun langName(code: String): String = if (code == "?" || code.isBlank()) stringResource(R.string.cat_lang_unknown)
-    else Locale(code).getDisplayLanguage(Locale.getDefault()).ifEmpty { code }
+    else Locale.forLanguageTag(code).getDisplayLanguage(Locale.getDefault()).ifEmpty { code }
 
 /** ★ 7.8 with the phone's decimal separator. */
 fun ratingText(r: Double) = "★ " + String.format(Locale.getDefault(), "%.1f", r)
